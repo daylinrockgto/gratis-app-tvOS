@@ -1193,6 +1193,9 @@ extension VideoPlayer {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             super.touchesBegan(touches, with: event)
 
+            // Gratis: touching the remote brings back the Skip button.
+            viewState.gratisRemotePress(canUsePress: false)
+
             guard !(viewState.presentation == .hidden && viewState.isPresentingOverlayActions) else { return }
 
             let now = CACurrentMediaTime()
@@ -1288,6 +1291,9 @@ extension VideoPlayer {
         private func handlePlayPauseEnded() {
             guard mediaSession.canControlPlayback else { return }
 
+            // Gratis: any press brings back the Skip button. Play/Pause still does its own job.
+            viewState.gratisRemotePress(canUsePress: false)
+
             if viewState.isScrubbing {
                 viewState.cancelScrub()
                 return
@@ -1312,6 +1318,11 @@ extension VideoPlayer {
         }
 
         private func handleSelectEnded(_ press: UIPress, event: UIPressesEvent?) {
+            // Gratis: a press that brings back the Skip button does nothing else.
+            if viewState.gratisRemotePress() {
+                return
+            }
+
             if viewState.isOverlayActionFocused {
                 forwardPressesEnded([press], event: event)
                 return
@@ -1401,6 +1412,46 @@ extension VideoPlayer.UIContainerViewController: UIGestureRecognizerDelegate {
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
         true
+    }
+}
+#endif
+
+// MARK: - Gratis debug remote
+
+#if DEBUG && os(tvOS)
+// Gratis: `GratisDebugRemote` runs the press handlers in a Simulator that has no remote.
+extension VideoPlayer.UIContainerViewController {
+
+    func gratisDebugPress(_ type: UIPress.PressType) {
+        switch type {
+        case .playPause:
+            handlePlayPauseEnded()
+
+        case .menu:
+            handleMenuEnded()
+
+        case .select:
+            if viewState.gratisRemotePress() {
+                return
+            }
+
+            // A real press reaches a focused button through the focus engine.
+            if let action = viewState.overlayActions.first(where: {
+                viewState.focusCoordinator.focusedIDs.contains($0.id.focusID)
+            }), viewState.isOverlayActionFocused {
+                viewState.performOverlayAction(action.id)
+            } else {
+                handleSelectEnded(UIPress(), event: nil)
+            }
+
+        default:
+            onPressEvent.send(.init(type: type, phase: .began) {})
+            onPressEvent.send(.init(type: type, phase: .ended) {})
+        }
+    }
+
+    func gratisDebugTouch() {
+        touchesBegan([], with: nil)
     }
 }
 #endif

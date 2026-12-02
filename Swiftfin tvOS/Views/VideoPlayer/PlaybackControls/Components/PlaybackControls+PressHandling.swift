@@ -13,6 +13,12 @@ extension VideoPlayer.PlaybackControls {
     func handlePressEvent(_ press: VideoPlayer.UIContainerViewController.PressEvent) {
         let isSeekPress = press.type == .leftArrow || press.type == .rightArrow
 
+        // Gratis: a press that brings back the Skip button does nothing else.
+        if press.phase == .began, viewState.gratisRemotePress(isSeek: isSeekPress) {
+            press.resolve(.handled)
+            return
+        }
+
         if isSeekPress, viewState.isOverlayActionFocused {
             press.resolve(.fallback)
             return

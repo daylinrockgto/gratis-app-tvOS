@@ -122,7 +122,8 @@ struct MediaPlaybackConfiguration {
         if let continued = continuation?.selection(for: item, in: source) {
             selectTracks(
                 audio: audioStreamIndex == nil ? continued.audio : nil,
-                subtitle: subtitleStreamIndex == nil ? continued.subtitle : nil
+                // Gratis: the server chooses the subtitle track for each episode.
+                subtitle: subtitleStreamIndex == nil && !GratisPlayback.subtitlesFollowServer ? continued.subtitle : nil
             )
         }
 

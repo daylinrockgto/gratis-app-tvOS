@@ -137,6 +137,11 @@ extension VideoPlayer {
             dismissedOverlayActions.insert(id)
         }
 
+        // Gratis: a remote press brings back a Skip button that was swiped away.
+        func restoreDismissedOverlayActions() {
+            dismissedOverlayActions.removeAll()
+        }
+
         #if os(tvOS)
         private func focusPlaybackControls() {
             focusCoordinator.focus(mediaSession?.item.isLiveStream == true ? Focus.controls : Focus.progress)
@@ -736,9 +741,15 @@ extension VideoPlayer {
             let wasPresentingSupplement = isPresentingSupplement
             let wasPresentingProgress = isPresentingProgress
             let previousSupplementID = selectedSupplementID
+            let wasHidden = self.presentation == .hidden
 
             self.presentation = presentation
             freezePlaybackTimeIfHidden()
+
+            // Gratis: the Skip button comes up when the controls leave the screen.
+            if presentation == .hidden, !wasHidden {
+                gratisControlsDidHide()
+            }
 
             if selectedSupplementID != guestSupplement?.id {
                 guestSupplement = nil
