@@ -8,41 +8,53 @@
 
 import SwiftUI
 
-/// The Gratis name wherever upstream showed its own logo.
+/// The Gratis logo wherever upstream showed its own.
 ///
-/// This is plain type on purpose. The logo is source artwork and must not be
-/// redrawn, so swap the text for the lockup image here once the files arrive.
+/// The images are generated from the source artwork by `Tools/Gratis/GenerateArtwork.swift`.
 struct GratisLogo: View {
 
     enum Size {
 
-        /// For toolbars.
+        /// The mark alone, for toolbars.
         case compact
-        /// For the splash and the side of settings forms.
+        /// The lockup, for the splash and the side of settings forms.
         case large
     }
+
+    @AdaptiveLayout
+    private var viewLayout
 
     var size: Size = .large
     var showsMakerLine: Bool = true
 
     @ContentBuilder
     var body: some View {
-        VStack(spacing: size == .large ? 12 : 2) {
-            Text(verbatim: GratisBrand.name)
-                .font(size == .large ? .largeTitle : .headline)
-                .fontWeight(.heavy)
-                .foregroundStyle(.primary)
+        VStack(spacing: 12) {
+            switch size {
+            case .compact:
+                Image(.gratisMark)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: viewLayout.value(standard: 30, large: 100))
+
+            case .large:
+                Image(.gratisLockup)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 400)
+            }
 
             if showsMakerLine {
                 Text(verbatim: GratisBrand.makerLine)
                     .font(size == .large ? .callout : .caption2)
                     .fontWeight(.medium)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
-        .lineLimit(1)
-        .fixedSize()
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: GratisBrand.name))
     }
 }
 
