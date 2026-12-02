@@ -19,7 +19,7 @@ struct RootView: View {
         ZStack {
             switch rootCoordinator.state {
             case .initial:
-                ProgressView()
+                GratisSplashView()
             case .error:
                 ErrorView(error: rootCoordinator.error ?? ErrorMessage(L10n.unknownError))
             case .ready:

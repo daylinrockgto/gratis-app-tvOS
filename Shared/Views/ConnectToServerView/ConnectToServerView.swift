@@ -24,7 +24,7 @@ struct ConnectToServerView: View {
     private var duplicateServer: ServerState? = nil
 
     @State
-    private var url: String = ""
+    private var url: String = GratisServerPreset.address ?? ""
 
     @StateObject
     private var viewModel = ConnectToServerViewModel()

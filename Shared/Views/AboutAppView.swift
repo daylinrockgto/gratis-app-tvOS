@@ -19,22 +19,24 @@ struct AboutAppView: View {
 
     @ContentBuilder
     var body: some View {
-        Form(image: .jellyfinBlobBlue) {
+        GratisForm {
             if !viewLayout.isLarge {
                 Section {
                     VStack(alignment: .center, spacing: 10) {
-                        Image(.jellyfinBlobBlue)
-                            .resizable()
-                            .aspectRatio(1, contentMode: .fit)
-                            .frame(height: 150)
-
-                        Text(verbatim: "Swiftfin")
-                            .fontWeight(.semibold)
-                            .font(.title2)
+                        GratisLogo()
                     }
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }
+            }
+
+            Section {
+                LabeledContent(
+                    GratisBrand.name,
+                    value: GratisBrand.makerLine
+                )
+            } footer: {
+                Text(L10n.gratisCredits)
             }
 
             Section {

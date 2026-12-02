@@ -120,9 +120,10 @@ private struct BackportGlassButtonStyleBody: View {
 
     @ContentBuilder
     private var buttonLabel: some View {
-        if prominence == .prominent, isEnabled {
+        if prominence == .prominent {
+            // Gratis: a disabled label keeps the overlay colour, because the default light label is unreadable on acid.
             configuration.label
-                .foregroundStyle(prominentTint.overlayColor)
+                .foregroundStyle(prominentTint.overlayColor.opacity(isEnabled ? 1 : 0.45))
         } else {
             configuration.label
         }

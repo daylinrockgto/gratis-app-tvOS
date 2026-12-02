@@ -23,7 +23,7 @@ struct UserSessionRootView: View {
         ZStack {
             switch userSessionManager.state {
             case .initial:
-                ProgressView()
+                GratisSplashView()
 
             case .signedOut:
                 NavigationInjectionView(coordinator: .init()) {

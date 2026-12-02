@@ -59,8 +59,8 @@ struct AppSettingsView: View {
 
     @ContentBuilder
     var body: some View {
-        Form(image: .jellyfinBlobBlue) {
-            Section(L10n.swiftfin) {
+        GratisForm {
+            Section(GratisBrand.name) {
                 ChevronButton(L10n.aboutApp) {
                     router.route(to: .aboutApp)
                 }

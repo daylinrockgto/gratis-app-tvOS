@@ -808,6 +808,8 @@ internal enum L10n {
   internal static let goToItem = L10n.tr("Localizable", "goToItem", fallback: "Go to item")
   /// Go to series
   internal static let goToSeries = L10n.tr("Localizable", "goToSeries", fallback: "Go to series")
+  /// Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.
+  internal static let gratisCredits = L10n.tr("Localizable", "gratisCredits", fallback: "Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.")
   /// Green
   internal static let green = L10n.tr("Localizable", "green", fallback: "Green")
   /// Grid
@@ -1456,8 +1458,8 @@ internal enum L10n {
   internal static let quickConnectCode = L10n.tr("Localizable", "quickConnectCode", fallback: "Quick Connect code")
   /// Enter the 6 digit code from your other device.
   internal static let quickConnectCodeInstruction = L10n.tr("Localizable", "quickConnectCodeInstruction", fallback: "Enter the 6 digit code from your other device.")
-  /// Open the Jellyfin app on your phone or web browser and sign in with your account
-  internal static let quickConnectStep1 = L10n.tr("Localizable", "quickConnectStep1", fallback: "Open the Jellyfin app on your phone or web browser and sign in with your account")
+  /// Open Gratis on your phone or web browser and sign in with your account
+  internal static let quickConnectStep1 = L10n.tr("Localizable", "quickConnectStep1", fallback: "Open Gratis on your phone or web browser and sign in with your account")
   /// Open the user menu and go to the Quick Connect page
   internal static let quickConnectStep2 = L10n.tr("Localizable", "quickConnectStep2", fallback: "Open the user menu and go to the Quick Connect page")
   /// Enter the following code:

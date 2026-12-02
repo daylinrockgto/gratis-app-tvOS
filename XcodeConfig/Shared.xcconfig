@@ -7,6 +7,11 @@
 //
 
 DEVELOPMENT_TEAM = 
-PRODUCT_BUNDLE_IDENTIFIER = org.jellyfin.swiftfin
+PRODUCT_BUNDLE_IDENTIFIER = com.daylinrockwood.gratis
+
+// Gratis: the server a fresh install connects to. Leave it empty here.
+// Set it in DevelopmentTeam.xcconfig, which git ignores. Write the slashes
+// as https:/$()/host because xcconfig reads two slashes as a comment.
+GRATIS_SERVER_URL =
 
 #include? "DevelopmentTeam.xcconfig"
