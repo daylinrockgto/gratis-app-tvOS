@@ -71,6 +71,11 @@ struct MediaPlaybackPreferences {
     }
 
     private func preferredSubtitle(in streams: [MediaStream], defaultIndex: Int?, audioLanguage: String?) -> Int? {
+        // Gratis: the server's choice stands. The Apple TV's caption settings do not replace it.
+        if GratisPlayback.subtitlesFollowServer {
+            return defaultIndex
+        }
+
         // Missing stream metadata can be filled by the playback-info response. Leave negotiation to the server.
         guard streams.isNotEmpty else { return defaultIndex }
 

@@ -19,10 +19,19 @@ import JellyfinAPI
 /// - `movie`, `series` open the newest item of that type
 /// - `item:<id>` opens an item by id
 /// - `play` plays the newest film
+/// - `play:<id>` plays an item by id, and `play:<id>@<seconds>` starts it at that position
+///
+/// The same launch also starts the debug remote and sends any `-GratisDebugGET` requests.
 @MainActor
 enum GratisDebugScreen {
 
     static func open(in tabCoordinator: TabCoordinator) async {
+        #if os(tvOS)
+        GratisDebugRemote.listen()
+        #endif
+
+        await GratisDebugRequest.run()
+
         guard let name = UserDefaults.standard.string(forKey: "GratisDebugScreen") else { return }
 
         // Let the first tab settle before anything is pushed.
@@ -62,12 +71,25 @@ enum GratisDebugScreen {
             await tabCoordinator.route(to: .item(id: argument))
 
         case "play":
-            guard let item = await newestItem(of: .movie),
-                  let userSession = Container.shared.currentUserSession()
-            else { return }
+            guard let userSession = Container.shared.currentUserSession() else { return }
+
+            let target = argument?.split(separator: "@").map(String.init) ?? []
+            let found = if let id = target.first {
+                try? await userSession.client.send(Paths.getItem(itemID: id, userID: userSession.user.id)).value
+            } else {
+                await newestItem(of: .movie)
+            }
+
+            guard let item = found else { return }
+
+            var configuration = MediaPlaybackConfiguration()
+
+            if target.count > 1, let seconds = Double(target[1]) {
+                configuration.startSeconds = .seconds(seconds)
+            }
 
             let session = Container.shared.mediaPlayerManager().play(
-                intent: PlaybackIntent(item: item),
+                intent: PlaybackIntent(item: item, configuration: configuration),
                 userSession: userSession
             )
             await tabCoordinator.route(to: .videoPlayer(session: session))

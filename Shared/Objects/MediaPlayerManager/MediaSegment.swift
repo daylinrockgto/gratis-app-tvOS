@@ -34,7 +34,8 @@ struct MediaSegment: Identifiable, Hashable, Sendable {
     }
 
     func skipTarget(at position: Duration, duration: Duration?) -> Duration? {
-        guard type == .intro || type == .outro else { return nil }
+        // Gratis: recaps offer Skip too.
+        guard GratisPlayback.skippableSegments.contains(type) else { return nil }
 
         let target = duration.map { min(end, $0) } ?? end
         guard position >= start, position < target else { return nil }

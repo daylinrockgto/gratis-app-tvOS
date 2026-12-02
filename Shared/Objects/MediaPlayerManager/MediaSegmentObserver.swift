@@ -23,6 +23,9 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
     private weak var mediaSession: MediaSession?
     private(set) var segments: [MediaSegment] = []
 
+    // Gratis: decides when the Skip button shows and when credits skip by themselves.
+    let gratisSkip = GratisSkipController()
+
     @ObservationIgnored
     private var request: AnyCancellable?
 
@@ -36,6 +39,8 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
         self.mediaSession = mediaSession
         item = mediaSession.playbackItem
 
+        let gratisObservation = gratisSkip.observe(mediaSession) { [weak self] in self?.segments ?? [] }
+
         if let item,
            !item.baseItem.isLiveStream,
            item.baseItem.mediaType != .audio,
@@ -48,6 +53,7 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
                     guard !Task.isCancelled, let self, let item, self.mediaSession?.playbackItem === item else { return }
 
                     segments = MediaSegment.segments(from: values, itemID: itemID)
+                    gratisSkip.update()
                 } catch {
                     guard !Task.isCancelled else { return }
 
@@ -59,6 +65,7 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
 
         return AnyCancellable { [self] in
             MainActor.assumeIsolated {
+                gratisObservation.cancel()
                 request = nil
                 segments = []
                 self.mediaSession = nil
@@ -77,9 +84,15 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
 
         let duration = mediaSession.playbackState.duration ?? mediaSession.item.runtime
 
-        guard let segment = segments.first(where: { $0.skipTarget(at: mediaSession.seconds, duration: duration) != nil }) else { return [] }
+        // Gratis: overlapping segments offer the one that skips furthest, and the button comes and goes.
+        guard let segment = GratisPlayback.segment(in: segments, at: mediaSession.seconds, duration: duration),
+              gratisSkip.isOffering(segment) else { return [] }
 
-        return [VideoPlayerOverlayAction(id: segment.id, title: L10n.skip, systemImage: "forward.end.fill") { [
+        return [VideoPlayerOverlayAction(
+            id: segment.id,
+            title: GratisPlayback.skipTitle(for: segment.type),
+            systemImage: "forward.end.fill"
+        ) { [
             weak self,
             weak item
         ] in
