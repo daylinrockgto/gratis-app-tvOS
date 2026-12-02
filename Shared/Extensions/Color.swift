@@ -10,7 +10,8 @@ import SwiftUI
 
 extension Color {
 
-    static let jellyfinPurple = Color(red: 172 / 255, green: 92 / 255, blue: 195 / 255, opacity: 1)
+    /// Gratis: the default accent is acid. The upstream name stays so upstream code keeps compiling.
+    static let jellyfinPurple = Color.gratisAcid
 
     var uiColor: UIColor {
         UIColor(self)

@@ -24,19 +24,20 @@ The Apple TV app, scheme `Swiftfin tvOS`. The ordered plan is `docs/TVOS-ROADMAP
 
 Use Xcode 27.1 or a newer 27 release. Check with `xcodebuild -version`.
 
+This is the exact command that built the `Swiftfin tvOS` scheme on this Mac with Xcode 27.2 on 2026-12-02.
+
 ```sh
-brew bundle --file Brewfile
-xcrun simctl list devices available | grep -i "apple tv"
 xcodebuild -project Swiftfin.xcodeproj -scheme "Swiftfin tvOS" \
   -configuration Debug \
-  -destination "platform=tvOS Simulator,name=<a name from the list above>" \
-  -skipMacroValidation build
+  -destination "platform=tvOS Simulator,name=Apple TV 4K (4th generation)" \
+  -derivedDataPath ~/Developer/gratis-derived \
+  -skipMacroValidation -skipPackagePluginValidation build
 ```
 
-- `-skipMacroValidation` is required from the command line because the project uses Swift macros. Upstream CI passes the same flag.
-- The first build resolves Swift packages and takes a long time. Later builds are incremental.
+- Keep `-derivedDataPath ~/Developer/gratis-derived` so builds stay incremental. The built app is `~/Developer/gratis-derived/Build/Products/Debug-appletvsimulator/Swiftfin.app`.
+- `-skipMacroValidation` and `-skipPackagePluginValidation` are required from the command line because the project uses Swift macros and package plugins.
+- Run `brew bundle --file Brewfile` once on a new machine. It installs SwiftFormat and SwiftLint, which the build runs.
 - If packages fail to resolve, clear the Swift package cache and try again before changing anything.
-- These commands come from upstream's CI and docs. Once a build has succeeded on this Mac, replace this note with the exact command that worked.
 
 ## Run and look
 

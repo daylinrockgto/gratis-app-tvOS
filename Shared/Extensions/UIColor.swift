@@ -20,6 +20,6 @@ extension UIColor {
 
         let brightness = ((red * 299) + (green * 587) + (blue * 114)) / 1000
 
-        return brightness < 0.5 ? .white : .black
+        return brightness < 0.5 ? .white : .gratisInk
     }
 }

@@ -352,6 +352,24 @@ struct UserSignInView: View {
                 focusedTextField = user == nil ? .username : .password
                 viewModel.getPublicData()
             }
+            #if DEBUG
+            // Gratis: a debug launch with `-GratisAutoQuickConnect YES` opens Quick Connect by itself,
+            // so sign in can be tested in a Simulator that has no remote.
+            .onChange(of: viewModel.isQuickConnectEnabled) {
+                guard viewModel.isQuickConnectEnabled,
+                      user == nil,
+                      UserDefaults.standard.bool(forKey: "GratisAutoQuickConnect")
+                else { return }
+
+                router.route(
+                    to: .quickConnect(
+                        client: viewModel.server.client
+                    ) { secret in
+                        await viewModel.signInQuickConnect(secret: secret)
+                    }
+                )
+            }
+            #endif
             .alert(
                 L10n.duplicateUser,
                 isPresented: $isPresentingExistingUser,

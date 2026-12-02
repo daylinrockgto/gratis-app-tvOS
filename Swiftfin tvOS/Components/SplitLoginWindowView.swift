@@ -46,10 +46,7 @@ struct SplitLoginWindowView<Leading: View, Trailing: View>: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Image(uiImage: .jellyfinBlobBlue)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: 100)
+                GratisLogo(size: .compact, showsMakerLine: false)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 if isLoading {

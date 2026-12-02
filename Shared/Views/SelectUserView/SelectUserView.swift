@@ -300,7 +300,7 @@ struct SelectUserView: View {
 
             case .content:
                 if viewModel.servers.isEmpty {
-                    ConnectToJellyfinView()
+                    GratisServerPresetView()
                         #if os(tvOS)
                             .coordinatedFocus(.fallback)
                         #endif
@@ -328,10 +328,9 @@ struct SelectUserView: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Image(.jellyfinBlobBlue)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .frame(width: viewLayout.value(standard: 30, large: 100))
+                if viewModel.servers.isNotEmpty {
+                    GratisLogo(size: .compact, showsMakerLine: false)
+                }
             }
 
             #if os(iOS)
