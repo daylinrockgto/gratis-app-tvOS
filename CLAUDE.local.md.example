@@ -1,0 +1,22 @@
+# Local values for this clone
+
+Copy this file to `CLAUDE.local.md` and fill it in. Git ignores `CLAUDE.local.md`, so private values stay on this Mac.
+
+## Server
+
+- Gratis server address
+- Test account to sign in with. Never write a password here. Use Quick Connect.
+
+## Apple
+
+- Team ID. It also goes in `XcodeConfig/DevelopmentTeam.xcconfig`.
+- Name of the Apple TV paired with Xcode
+- Name of the tvOS Simulator device used for builds
+
+## Assets
+
+- Where the source logo files are on this Mac
+
+## Notes
+
+- Anything about this machine that Claude Code should know, such as other heavy apps to quit before a build
