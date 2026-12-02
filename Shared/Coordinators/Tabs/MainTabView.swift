@@ -148,6 +148,12 @@ struct MainTabView: View {
                 FocusedPosterCinematicBackgroundView()
             }
             #endif
+            #if DEBUG
+            // Gratis: a debug launch with `-GratisDebugScreen <name>` opens that screen by itself.
+            .task {
+                await GratisDebugScreen.open(in: tabCoordinator)
+            }
+            #endif
     }
 }
 

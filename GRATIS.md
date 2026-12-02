@@ -22,8 +22,8 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | --- | --- |
 | `.gitignore` | Ignores `CLAUDE.local.md` |
 | `XcodeConfig/Shared.xcconfig` | Gratis bundle identifier and the empty `GRATIS_SERVER_URL` default |
-| `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis and the `GratisServerURL` key |
-| `Swiftfin/Resources/Info.plist` | The `GratisServerURL` key |
+| `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme in place of `swiftfin` and `jellyfin` |
+| `Swiftfin/Resources/Info.plist` | The `GratisServerURL` key, the `gratis` URL scheme and the Gratis lockup on the launch screen |
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
@@ -32,6 +32,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
+| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>` |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
 | `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo |
@@ -51,9 +52,9 @@ List each finished feature with the milestone it belongs to.
 | --- | --- | --- |
 | Clean upstream build runs in the tvOS Simulator | M1 | Builds and runs on Xcode 27.2 in the Apple TV 4K (4th generation) simulator. Build command is in `CLAUDE.md` |
 | Server preset. A fresh install connects to the address in `GRATIS_SERVER_URL` and opens sign in. If it cannot connect, the server screen opens with the address filled in | M3 | Done in the Simulator. Not yet checked on a real Apple TV |
-| Display name Gratis and bundle identifier `com.daylinrockwood.gratis` | M2 | Done |
-| Acid accent by default with ink on anything drawn over acid | M2 | Done on the sign in flow and the home screen in the Simulator. Other signed in screens not yet walked |
-| Maker line on the splash and in About. Credit to Jellyfin and Swiftfin in About | M2 | Splash checked in the Simulator. About not yet looked at |
+| Display name Gratis, bundle identifier `com.daylinrockwood.gratis` and URL scheme `gratis` | M2 | Done |
+| Acid accent by default with ink on anything drawn over acid | M2 | Checked in the Simulator on sign in, home, film and series pages, the TV shows library, search, settings and About |
+| Maker line on the splash and in settings. Credit to Jellyfin and Swiftfin in About | M2 | Checked in the Simulator |
 | App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon, splash and sign in checked in the Simulator. Top Shelf checked as an image only. Not yet checked on a real Apple TV |
 
 ## Server preset
@@ -68,6 +69,8 @@ Write `https:/$()/` because xcconfig reads two slashes as a comment. The value r
 
 To sign in to a Simulator that has no remote, delete the app, install it and launch a debug build with `-GratisAutoQuickConnect YES`. The Quick Connect code appears by itself. Read it from a screenshot and approve it on the server.
 
+To look at a screen after sign in, launch a debug build with `-GratisDebugScreen <name>`. The names are listed in `Shared/Gratis/GratisDebugScreen.swift`. The player overlay and anything that needs a remote press cannot be reached this way.
+
 New Gratis code is in `Shared/Gratis`. `GratisLogo` is the one view that shows the logo.
 
 ## Artwork
@@ -79,6 +82,10 @@ xcrun --sdk macosx swift Tools/Gratis/GenerateArtwork.swift <path to the Logo fo
 ```
 
 The script scales the source files and places them on ink. It does not redraw anything.
+
+## M2 check still owed
+
+M2 is done when the app installs on a real Apple TV as Gratis. That install, the layered icon, the Top Shelf image and the player overlay have not been checked on a device yet.
 
 ## Upstream branding still to remove
 
