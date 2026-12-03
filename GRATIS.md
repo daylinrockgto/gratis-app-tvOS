@@ -51,7 +51,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/VideoPlayer/Components/VideoPlayer+OverlayActions.swift` | The focused Skip button is ink on acid |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
-| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions` |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about |
 
 ## Gratis features
 
@@ -64,12 +64,13 @@ List each finished feature with the milestone it belongs to.
 | Display name Gratis, bundle identifier `com.daylinrockwood.gratis` and URL scheme `gratis` | M2 | Done. The app installs on a real Apple TV as Gratis, checked on 2026-12-02 |
 | Acid accent by default with ink on anything drawn over acid | M2 | Checked in the Simulator on sign in, home, film and series pages, the TV shows library, search, settings and About |
 | Maker line on the splash and in settings. Credit to Jellyfin and Swiftfin in About | M2 | Checked in the Simulator |
-| App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon and its layers checked on a real Apple TV on 2026-12-02. The Top Shelf image is not confirmed on the device yet |
-| Skip button for intros, recaps and credits. It shows for 8 seconds when the segment starts and returns on any remote press while the segment lasts | M4 | Simulator only, with presses sent by the debug remote. Not checked with a real remote |
-| Credits skip by themselves on an episode when another episode follows and the account has next episode autoplay on. Films and the last episode keep their credits and offer Skip | M4 | Simulator only. Not checked on a real Apple TV |
-| The subtitle track on every item is the one the server chooses for the account | M4 | Simulator only. Not checked on a real Apple TV |
-| Library playback survey, direct play against transcode | M4 | Done in the Simulator and on a real Apple TV on 2026-12-02. See Playback notes. The device run was read from the player's own report. Nobody watched or listened |
-| MPV keeps one cached stretch of the file, so playback no longer freezes after Skip and a jump back | M4 | Fixed in the Simulator. Not checked on a real Apple TV |
+| App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon and its layers checked on a real Apple TV on 2026-12-02. A screen capture on 2026-12-03 shows the icon first in the top row of the tvOS home screen. The Top Shelf image is still not confirmed, because the capture was taken with another app focused |
+| Skip button for intros, recaps and credits. It shows for 8 seconds when the segment starts and returns on any remote press while the segment lasts | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and one screen capture. Not checked with a real remote, so focus is not proven |
+| Credits skip by themselves on an episode when another episode follows and the account has next episode autoplay on. Films and the last episode keep their credits and offer Skip | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. Not watched by a person |
+| The subtitle track on every item is the one the server chooses for the account | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. A track changed or turned off during an episode did not carry over to the next one. Not watched by a person |
+| Library playback survey, direct play against transcode | M4 | Done in the Simulator and on a real Apple TV on 2026-12-02 and again on 2026-12-03. See Playback notes. The device runs were read from the player's own report and from screen captures. Nobody watched or listened |
+| MPV keeps one cached stretch of the file, so playback no longer freezes after Skip and a jump back | M4 | Fixed on a real Apple TV. On 2026-12-03 the build without the fix froze there in two of three tries and the build with the fix carried on in three of three. Read from the player's report |
+| The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
 ## Server preset
 
@@ -95,7 +96,11 @@ A debug build on tvOS also stands in for the remote. `Shared/Gratis/Debug/Gratis
 xcrun simctl spawn booted notifyutil -p gratis.debug.<command>
 ```
 
-The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch` and `status`. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
+The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`, `subtitleNext`, `subtitleOff` and `status`. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `subtitleNext` and `subtitleOff` call what the subtitle menu calls, without opening the menu. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
+
+Since 2026-12-03 `status` also holds the device clock, so a position can be timed against it, and a `display` part with what tvOS says about the screen. That is whether content matching is on, whether a mode switch is in progress, the refresh rate and dynamic range the player asked for, and the refresh rate the screen is running at. The dynamic range is read as a number. On this Apple TV it was 1 for SDR, 4 for HDR10 and HDR10+ and 5 for Dolby Vision. The engine part also has the subtitle track MPV has selected, whether a first frame has been drawn, the frames dropped by the decoder and by the output, the file's frame rate and the time the last start and the last seek took.
+
+If the app is not running, the status file on disk is the last one written. Check that its `count` changed before trusting it.
 
 To read from the server as the signed in user, launch a debug build with `-GratisDebugGET "<path>|<path>"`. Only `GET` is sent, so it cannot change the server. Each response is written next to `status.json`. This is how the segment data and the library formats were surveyed without taking a token out of the app.
 
@@ -121,14 +126,30 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | --- | --- | --- |
 | Installs as Gratis with the Gratis icon on the home screen | M2 | Pass |
 | The icon's layers move when focused | M2 | Pass |
-| Top Shelf image shows when the app is in the top row | M2 | Not confirmed. The answer given was about the home page inside the app, which has no banner or trailer slider yet. That is M5 work |
+| Top Shelf image shows when the app is in the top row | M2 | Not confirmed. The answer given was about the home page inside the app, which has no banner or trailer slider yet. That is M5 work. A screen capture on 2026-12-03 shows Gratis first in the top row, but another app had focus, so the Top Shelf shown was not Gratis's. Focus on the tvOS home screen cannot be moved from the Mac, so this needs the remote |
 | A fresh install goes straight to sign in with no server prompt | M3 | Pass. The server screen can still be reached to pick another server, and the Gratis server is already selected |
 | Sign in with Quick Connect and the library loads | M3 | Pass |
 | Twenty format samples play | M4 | All 20 played for ten seconds each with the position moving. 17 direct play and 3 transcode. Read from the player's report, not watched. See Playback notes |
 | Dolby Vision | M4 | The player reports the system decoder and Dolby Vision accepted on all four Dolby Vision samples. No Dolby Vision badge or picture mode switch was seen on the TV when one episode was watched, so what the TV receives is not confirmed |
-| First play by hand of a Dolby Vision episode | M4 | Stayed on its first frame once. The player reported playing with the position at zero. Every later start of the same episode played, four from the Mac and one by hand. Not explained and not reproduced |
+| First play by hand of a Dolby Vision episode | M4 | Stayed on its first frame once. The player reported playing with the position at zero. Every later start of the same episode played, four from the Mac and one by hand. Not reproduced in 17 more cold starts on 2026-12-03. Every start does hold on the first frame for about 6 seconds while tvOS switches display mode, which is the likely explanation. See Playback notes |
+| Freeze after Skip Intro and a jump back | M4 | 2026-12-03. The build without the fix froze in 2 of 3 tries. The build with the fix carried on in 3 of 3. Player's report, debug remote |
+| Jumps back and forward on a direct play episode, a transcoded film and two 2160p films | M4 | 2026-12-03. Every jump resumed. Under 1 second on direct play at ordinary bitrates, up to 2.8 seconds on the 46 Mbps film and up to 4.8 seconds on the transcode. Player's report |
+| Skip Intro, the 8 second timeout, the button returning on a press, credits into the next episode, two credits segments, a film's credits and the last episode of a series | M4 | 2026-12-03. All behaved as designed. Player's report and one screen capture, debug remote. Focus with a real remote is not proven |
+| Subtitle track after the next episode starts | M4 | 2026-12-03. The server's English track, also after the track was changed or turned off in the episode before. Player's report |
+| Twenty format samples again on the build with the fix | M4 | 2026-12-03. All 20 played. 17 direct play and 3 transcode, the same as on 2026-12-02. A screen capture of each shows a picture |
+| Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-03. 21 to 43 frames dropped in the first 3 seconds of each start, then none for four minutes. Player's report. Not watched |
 
 To build for the device, take its id from `xcodebuild -showdestinations` and use `-destination "platform=tvOS,id=<id>"` with `-allowProvisioningUpdates`. Selecting it by name fails because it is listed twice. Install the app from `Debug-appletvos` with `xcrun devicectl device install app`. The debug remote works on the device too. Post a command with `xcrun devicectl device notification post --name gratis.debug.<command>` and fetch `status.json` with `xcrun devicectl device copy from`.
+
+To see what the Apple TV is drawing without being in the room, capture its screen from the Mac.
+
+```sh
+xcrun devicectl device capture screenshot --device <id> --destination <file>.png
+```
+
+The capture is what the Apple TV draws, at 3840 by 2160. It is not a photo of the TV, so it says nothing about the picture mode the TV chose, its brightness or its colour. On 2160p Dolby Vision titles the capture sometimes fails with "connection was invalidated", because tvOS stops its own capture helper for using too much memory. Gratis keeps playing when that happens. Try again.
+
+A launch from the Mac with the play flag twice left the tvOS home screen showing instead of Gratis on 2026-12-03. No crash report was written and it did not happen when tried on purpose. Read the status or take a capture to be sure a launch worked.
 
 ## Upstream branding still to remove
 
@@ -140,7 +161,9 @@ To build for the device, take its id from `xcodebuild -showdestinations` and use
 
 ### Read this first
 
-Most of this section was measured on 2026-12-02 in the Apple TV 4K (4th generation) simulator on a Mac. **Simulator results are not Apple TV results.** The Simulator has no hardware video decoder, no Dolby Vision, no HDR display and no audio passthrough, and it reports different abilities to the server than a real Apple TV does. The server decides direct play or transcode from what the device reports. The same samples were then run on a real Apple TV, and those results have their own table below. Where the two differ, the Apple TV table is the one to trust. What is still owed is under M4 check still owed.
+Most of this section was measured on 2026-12-02 in the Apple TV 4K (4th generation) simulator on a Mac. **Simulator results are not Apple TV results.** The Simulator has no hardware video decoder, no Dolby Vision, no HDR display and no audio passthrough, and it reports different abilities to the server than a real Apple TV does. The server decides direct play or transcode from what the device reports. The same samples were then run on a real Apple TV, and those results have their own table below. Where the two differ, the Apple TV table is the one to trust. A second Apple TV run on 2026-12-03 checked the freeze fix, jumps, Skip, the start of a Dolby Vision episode and dropped frames. It has its own section. What is still owed is under M4 check still owed.
+
+**No Apple TV result in this file comes from a person watching the TV.** Each one is the player's own report, what tvOS reports, or a capture of the screen the Apple TV draws, read on the Mac. The few things a person did see are named as such.
 
 The player was the default, MPV. The native player was not sampled.
 
@@ -228,9 +251,57 @@ What changed from the Simulator.
 
 Still open on the device.
 
-- When one Dolby Vision episode was watched by hand, no Dolby Vision badge showed and the TV did not change picture mode. The player's report says the display can show HDR. Check that Match Dynamic Range is on in the Apple TV's video settings, then look again.
+- When one Dolby Vision episode was watched by hand, no Dolby Vision badge showed and the TV did not change picture mode. The player's report says the display can show HDR. On 2026-12-03 tvOS reported that content matching is on, that the player asked for Dolby Vision at 23.98 Hz, and that a mode switch ran and the screen then ran at 24 frames a second. So the Apple TV says it switched. Whether the TV showed Dolby Vision still has to be seen on the TV.
 - Passed through means the player handed the original E-AC-3 or AC-3 to the system. Whether a receiver shows Atmos for the E-AC-3 Atmos samples has to be read off the receiver.
 - TrueHD and DTS-HD are decoded in the app. That is expected on Apple TV, which has no way to pass them through.
+
+### Apple TV run on 2026-12-03
+
+Run from the Mac on the same Apple TV with nobody in the room. **Nobody watched the TV, listened to it or held the remote.** Every result is the player's report, tvOS's report or a screen capture. Every press was sent by the debug remote, which does not go through the focus engine, so none of this proves how a real remote behaves.
+
+The freeze after Skip and a jump back was tried first on the build from 2026-12-02, which did not have the fix, and then on a build with it. That is written up under the freeze below.
+
+**Jumps back and forward with the fix.** Left and Right were pressed several times in a row with the controls hidden. The time is from the press until the position ran in step with the device clock again.
+
+| Title | Jump back | Jump forward |
+| --- | --- | --- |
+| Episode, H.264 1080p, direct play | 0.7 to 1.0 seconds | 0.7 to 0.8 seconds |
+| Film, HEVC 2160p HDR10 at 12 Mbps, direct play | 0.6 to 0.9 seconds | 0.6 to 0.7 seconds |
+| Film, Dolby Vision 2160p at 46 Mbps, direct play | 1.6 to 2.8 seconds | 2.1 seconds |
+| Film, AV1 1080p, transcode | 3.5 to 4.8 seconds when the jump lands before the point the transcode started from. 0.9 seconds otherwise | 0.9 seconds |
+
+Every jump resumed. Reading from the server again costs under a second at ordinary bitrates. The slow ones are the 46 Mbps film and a jump back on a transcode, where the server has to start a new transcode.
+
+**Skip.** On an episode with an intro, a recap, credits and a next episode.
+
+- Skip Intro came up when the controls left, with the button focused as the app reports it. Left alone it went after 7.6 and 8.4 seconds in two tries.
+- After it had gone, each of Up, Down, Select, a touch, Left, Right and Play/Pause brought it back. Select, Up, Down and the touch changed nothing else. Left and Right also jumped 15 seconds. Play/Pause also brought the controls up.
+- Select with the button up skipped to the end of the intro.
+- The credits skipped by themselves and the next episode started with the server's English subtitle track.
+- On the episode with two credits segments, the first skipped, the scene between them played, the second skipped and the next episode started, with Skip Recap on offer.
+- On a film, the credits played and Skip Credits was offered for about 8 seconds and came back on Up. Select on it went to the end and the player closed.
+- On the last episode of a series, the credits played and Skip Credits was offered. Nothing followed.
+- With the track changed to another one, and again with subtitles turned off, the next episode still started with the server's English track. MPV reported the same track.
+- Back with the Skip button up and the controls hidden closed the player. With the controls up, the first Back hid them and the second closed the player. A capture after it shows the Gratis home page.
+
+**The start of a Dolby Vision episode.** The episode that stayed on its first frame once was cold started 17 times. It played every time, with no errors or warnings in the console.
+
+Every start has a hold. The first frame is drawn, the position stays at 0.2 seconds for about 6 seconds, and then playback runs. During the hold tvOS reports a display mode switch. The player first asks for HDR10 at 23.98 Hz and then for Dolby Vision. MPVUI, the package that wraps MPV, pauses MPV for as long as tvOS says a switch is in progress and reports playing while it does. It has no time limit on that wait. SDR titles hold for about 1.5 seconds and HDR10 titles for about 5.
+
+This is the likely explanation for the first frame that stayed on 2026-12-02. It looked the same in the player's report, playing with the position not moving. It is not proven, because the hold always ended here. If tvOS ever failed to report the end of a switch, playback would stay held. That was not seen.
+
+One thing was wrong and is fixed. Upstream's native player sets `isWaitingForDisplay` during this hold and the MPV player never did, so the app thought it was playing. `GratisDisplaySwitch` now reads the same tvOS state and the MPV player sets it. In 12 cold starts before the change it was never true. In 5 after, it was true through the hold and false once playback ran. The controls stayed up through the hold. By the code, the app also tells the system's Now Playing that the position is not advancing while the flag is true. That part was read in the code and not measured. The hold is no shorter. Shortening it would mean turning display matching off or changing MPVUI, and neither was done.
+
+**Dropped frames on the 46 Mbps Dolby Vision film.** The film is 59.94 frames a second and the screen ran at 60. In four starts the player counted 43, 32, 30 and 21 dropped frames, all in the first 3 seconds, around the mode switch. One start was then left for four minutes. The count did not rise, the decoder dropped none, and the position kept step with the clock. tvOS wrote one CPU usage report for Gratis while this film played, 63 percent averaged over 142 seconds, with no action taken.
+
+**The twenty samples again.** All twenty played on the build with the fix. 17 direct play and 3 transcode. Against the run from 2026-12-02, 18 gave the same answer on every field compared. Those were the state, direct play or transcode with the server's reason, the decoder, the audio path, Dolby Vision, dropped frames and the subtitle track. One film's decoder answer went from unknown to hardware. The 46 Mbps film dropped 32 frames at its start where it had dropped 57.
+
+A screen capture was taken of each sample while it played, and two captures a few seconds apart differed on every one. The captures show a picture with normal colour on all twenty, the English subtitle drawn where a line was being spoken, and the Skip button in ink on acid at the bottom right. A capture cannot show what the TV did with the signal.
+
+**Other things seen.**
+
+- With the controls hidden, the first Play/Pause press only brings the controls up and a second press pauses. That is upstream's behaviour and was left alone.
+- The test plays left resume points and watched marks on the test account, as any playback does.
 
 ### Subtitles
 
@@ -268,10 +339,11 @@ Gaps on the server side. None of these can be fixed from the app.
 - While the segment lasts, any remote press brings the button back for another 8 seconds. When nothing else is on screen, a Select, Up or Down press only brings the button back. Play/Pause, Left, Right and a touch also do their own job.
 - On iPhone and iPad the button stays up for the whole segment. There is no remote to bring it back.
 - Credits skip by themselves once. If the viewer seeks back into them they play, with Skip on offer.
+- Back with the Skip button up and the controls hidden closes the player, as Back does at any other time with the controls hidden. The button does not trap the viewer. Seen on the Apple TV with the debug remote only.
 
 ### Playback froze after Skip and a jump back
 
-Found in the Simulator on 2026-12-02 and repeated seven times across two series. Fixed in the Simulator the same day. Not checked on a real Apple TV, with or without the fix.
+Found in the Simulator on 2026-12-02 and repeated seven times across two series. Fixed in the Simulator the same day. Confirmed on a real Apple TV on 2026-12-03, both the freeze and the fix. See the end of this section.
 
 1. Play an episode into its intro and press Skip Intro.
 2. Within about ten seconds press Left once, so playback jumps back to before the point Skip landed on.
@@ -285,24 +357,48 @@ The fix is the MPV option `demuxer-seekable-cache=no`, set in `GratisPlayback.mp
 
 The Skip button uses the same seek upstream's Skip button uses, so upstream 1.7.1 very likely has the freeze too. That was not checked on an upstream build.
 
+On the Apple TV on 2026-12-03 the same steps were run with the debug remote and read from the player's report. Nobody was watching.
+
+- The build without the fix froze in two of three tries. The position stopped just past the point Skip landed on and stayed there for more than 20 seconds while the player reported playing, with two cached ranges. The third try carried on.
+- The build with the fix carried on past the point in three of three tries, and MPV reported no kept ranges.
+
 ## M4 check still owed
 
-M4 is done when these pass on a real Apple TV with a remote. Items 1 and 2 have been run from the Mac and read from the player's report. Nothing below has been checked by a person watching the TV with a remote in hand.
+M4 is done when the list under Needs a person passes on a real Apple TV with a remote.
 
-1. One title for each row of the Apple TV table plays with a good picture and sound. The device run showed that all twenty start and keep playing. It did not show how they look or sound.
-2. A Dolby Vision title plays and the TV switches to Dolby Vision. The player reports Dolby Vision accepted. The TV did not show it the one time someone looked. Check Match Dynamic Range first.
-3. An E-AC-3 Atmos title shows Atmos on the receiver. A TrueHD title gives 7.1 sound.
-4. On an episode with an intro, Skip Intro appears focused, Select skips, and the button leaves by itself after 8 seconds when left alone.
-5. After the button has left, each of Select, Up, Down, Left, Right, Play/Pause and a touch on the clickpad brings it back.
-6. With the button focused, Left and Right behave sensibly and Back does not trap the viewer.
-7. On an episode with credits and a next episode, the credits skip and the next episode starts with English subtitles.
-8. On a film, the credits play and Skip Credits is offered. Select on it ends the film.
-9. On the last episode of a series, the credits play and Skip Credits is offered.
-10. Changing the subtitle track during an episode does not carry over to the next episode.
-11. Press Skip Intro, then press Left once within ten seconds. Playback must carry on past the point Skip landed on. See the freeze above.
-12. Jump back several times in a row in a 2160p film. Each jump now reads from the server again, so note any that take more than a couple of seconds to resume.
-13. Start the Dolby Vision episode that stayed on its first frame a few times from the home page. Note it if it happens again.
-14. Watch the start of the 46 Mbps Dolby Vision film for stutter. The player counted dropped frames there.
+On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV. **None of it was checked by a person.** The results are the player's report, tvOS's report and screen captures, and the presses were the debug remote, which does not go through the focus engine. Details are in the Apple TV run on 2026-12-03.
+
+### Run from the Mac, not seen by a person
+
+| Check | Result |
+| --- | --- |
+| All twenty samples start and keep playing | Pass, twice. A screen capture of each shows a picture |
+| The player and tvOS report Dolby Vision | Pass. The player reports Dolby Vision accepted and tvOS reports a switch to Dolby Vision at 23.98 Hz |
+| Skip Intro appears, Select skips, the button leaves after 8 seconds | Pass with the debug remote |
+| Each of Select, Up, Down, Left, Right, Play/Pause and a touch brings the button back | Pass with the debug remote |
+| Back does not trap the viewer while the button is up | Pass with the debug remote |
+| Credits skip and the next episode starts with English subtitles | Pass |
+| The episode with two credits segments plays the scene between them | Pass |
+| A film's credits play and offer Skip Credits. Select ends the film | Pass with the debug remote |
+| The last episode of a series plays its credits and offers Skip Credits | Pass |
+| A subtitle track changed or turned off does not carry over to the next episode | Pass |
+| Skip Intro then Left does not freeze | Pass, three of three. The build without the fix froze in two of three |
+| Jumps back in a 2160p film resume | Pass. Under a second at 12 Mbps and up to 2.8 seconds at 46 Mbps |
+| The Dolby Vision episode starts | Pass, 17 of 17. Each start holds on the first frame for about 6 seconds during the mode switch |
+| Dropped frames on the 46 Mbps Dolby Vision film | 21 to 43 in the first 3 seconds of a start, then none for four minutes |
+
+### Needs a person
+
+These need the remote in hand, eyes on the TV or the receiver's display.
+
+1. With the real remote, Skip Intro takes focus when it appears and Select on it skips. After it has left, a press on the clickpad brings it back. Left, Right and Back behave sensibly while it is up. The debug remote cannot show where focus is.
+2. The TV shows Dolby Vision on a Dolby Vision title, by its badge or its picture mode. tvOS says it switched. Nobody has seen the TV do it.
+3. The receiver shows Atmos on an E-AC-3 Atmos title, and a TrueHD title gives 7.1 sound.
+4. One title for each row of the Apple TV table looks and sounds right. The screen captures show a normal picture from the Apple TV. They cannot show what the TV made of it, and nothing has been heard.
+5. The start of an item. Each start holds on the first frame while the TV changes mode, about 1.5 seconds for SDR and about 6 for Dolby Vision. Say whether that looks acceptable or needs work.
+6. The start of the 46 Mbps Dolby Vision film. Say whether the dropped frames in the first 3 seconds show as stutter.
+7. With the controls hidden, the first Play/Pause press brings the controls up and a second press pauses. That is upstream's behaviour. Say whether Gratis should pause on the first press.
+8. The Top Shelf image shows when Gratis is focused in the top row of the tvOS home screen. This one is M2.
 
 ## Upstream updates
 

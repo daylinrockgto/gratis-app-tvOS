@@ -7,6 +7,7 @@
 //
 
 #if DEBUG && os(tvOS)
+import AVKit
 import FactoryKit
 import Foundation
 import JellyfinAPI
@@ -18,15 +19,28 @@ import UIKit
 /// Post one from the Mac with
 /// `xcrun simctl spawn booted notifyutil -p gratis.debug.<command>`.
 ///
-/// Commands: `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`
-/// and `status`. A press runs the handler a real press reaches. It does not go
-/// through the focus engine, so it is not proof of how a real remote behaves.
+/// Commands: `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`,
+/// `subtitleNext`, `subtitleOff` and `status`. A press runs the handler a real press
+/// reaches. It does not go through the focus engine, so it is not proof of how a real
+/// remote behaves. The two subtitle commands call what the subtitle menu calls.
 /// `status` writes what the player is doing to
 /// `Library/Caches/GratisDebug/status.json` in the app's data container.
 @MainActor
 enum GratisDebugRemote {
 
-    private static let commands = ["select", "playPause", "menu", "up", "down", "left", "right", "touch", "status"]
+    private static let commands = [
+        "select",
+        "playPause",
+        "menu",
+        "up",
+        "down",
+        "left",
+        "right",
+        "touch",
+        "subtitleNext",
+        "subtitleOff",
+        "status",
+    ]
     private static var isListening = false
 
     static func listen() {
@@ -72,11 +86,34 @@ enum GratisDebugRemote {
             container?.gratisDebugPress(.rightArrow)
         case "touch":
             container?.gratisDebugTouch()
+        case "subtitleNext":
+            selectSubtitle(next: true)
+        case "subtitleOff":
+            selectSubtitle(next: false)
         case "status":
             writeStatus(container: container)
         default:
             break
         }
+    }
+
+    // MARK: - Subtitles
+
+    /// Picks the next subtitle track, or none, the way the subtitle menu does.
+    private static func selectSubtitle(next: Bool) {
+        guard let item = Container.shared.mediaPlayerManager().currentSession?.playbackItem else { return }
+        guard next else {
+            item.setSubtitleTrack(index: -1, secondary: false)
+            return
+        }
+
+        let indexes = item.subtitleStreams.compactMap(\.index)
+
+        guard indexes.isNotEmpty else { return }
+
+        let current = indexes.firstIndex(of: item.selectedSubtitleStreamIndex ?? -1) ?? -1
+
+        item.setSubtitleTrack(index: indexes[(current + 1) % indexes.count], secondary: false)
     }
 
     // MARK: - Status
@@ -86,7 +123,13 @@ enum GratisDebugRemote {
     private static func writeStatus(container: VideoPlayer.UIContainerViewController?) {
         statusCount += 1
 
-        var status: [String: Any] = ["count": statusCount, "hasPlayerScreen": container != nil]
+        var status: [String: Any] = [
+            "count": statusCount,
+            // The device's clock, so two reads can be compared without the delay of fetching them.
+            "time": Date().timeIntervalSince1970,
+            "hasPlayerScreen": container != nil,
+            "display": describeDisplay(),
+        ]
 
         status["device"] = [
             "isHDRCapable": UIDevice.PlaybackCapabilities.isDeviceHDRCapable,
@@ -147,6 +190,8 @@ enum GratisDebugRemote {
                 "isPaused": player.isPaused,
                 "isPlaybackReady": player.isPlaybackReady,
                 "position": player.position.seconds,
+                "hasVideoFrame": player.hasVideoFrame,
+                "subtitle": player.selectedSubtitle().map { "\($0)" } ?? "none",
                 "dolbyVision": "\(player.dolbyVisionStatus)",
                 "renderColor": "\(player.renderColorStatus)",
                 "hdr": "\(player.mediaInformation.hdr)",
@@ -155,6 +200,14 @@ enum GratisDebugRemote {
                 "decodedFramesPerSecond": player.playbackDiagnostics.estimatedDecodedFramesPerSecond ?? -1,
                 "displayFramesPerSecond": player.playbackDiagnostics.estimatedDisplayFramesPerSecond ?? -1,
                 "droppedFrames": player.playbackDiagnostics.outputDroppedFrames ?? -1,
+                "decoderDroppedFrames": player.playbackDiagnostics.decoderDroppedFrames ?? -1,
+                "mistimedFrames": player.playbackDiagnostics.mistimedFrames ?? -1,
+                "delayedFrames": player.playbackDiagnostics.delayedFrames ?? -1,
+                "containerFramesPerSecond": player.playbackDiagnostics.containerFramesPerSecond ?? -1,
+                "nominalDisplayFramesPerSecond": player.playbackDiagnostics.nominalDisplayFramesPerSecond ?? -1,
+                "audioVideoDriftSeconds": player.playbackDiagnostics.audioVideoDriftSeconds ?? -1,
+                "startLatencySeconds": player.playbackDiagnostics.startLatencySeconds ?? -1,
+                "seekLatencySeconds": player.playbackDiagnostics.seekLatencySeconds ?? -1,
                 "fallbackReasons": player.playbackDiagnostics.fallbackReasons,
                 "lastError": player.lastError.map { "\($0)" } ?? "",
             ]
@@ -219,6 +272,46 @@ enum GratisDebugRemote {
             value["transcodePath"] = components?.path ?? ""
         } else {
             value["method"] = "direct play"
+        }
+
+        return value
+    }
+
+    // MARK: - Display
+
+    /// What tvOS says about the TV connection. The player asks tvOS to match the
+    /// display to the video, and pauses while tvOS reports a mode switch in progress.
+    private static func describeDisplay() -> [String: Any] {
+        var value: [String: Any] = ["eligibleForHDRPlayback": AVPlayer.eligibleForHDRPlayback]
+
+        let windows = UIApplication.shared
+            .connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return value }
+
+        let manager = window.avDisplayManager
+        let screen = window.screen
+
+        value["isMatchingEnabled"] = manager.isDisplayCriteriaMatchingEnabled
+        value["isModeSwitchInProgress"] = manager.isDisplayModeSwitchInProgress
+        value["currentEDRHeadroom"] = Double(screen.currentEDRHeadroom)
+        value["potentialEDRHeadroom"] = Double(screen.potentialEDRHeadroom)
+        value["maximumFramesPerSecond"] = screen.maximumFramesPerSecond
+        value["nativePixels"] = "\(Int(screen.nativeBounds.width))x\(Int(screen.nativeBounds.height))"
+
+        if let criteria = manager.preferredDisplayCriteria {
+            // The criteria has no public getters. These two are read by name, in debug builds only.
+            var requested: [String: Any] = ["description": "\(criteria)"]
+
+            for key in ["refreshRate", "videoDynamicRange"] where criteria.responds(to: Selector(key)) {
+                requested[key] = (criteria.value(forKey: key) as? NSNumber)?.doubleValue ?? -1
+            }
+
+            value["requested"] = requested
+        } else {
+            value["requested"] = "none"
         }
 
         return value
