@@ -1302,6 +1302,9 @@ extension VideoPlayer {
             if viewState.presentation == .hidden {
                 if mediaSession.playbackRequestStatus == .paused {
                     mediaSession.setPlaybackRequestStatus(status: .playing)
+                } else if GratisPlayback.playPausePausesWithControlsHidden {
+                    // Gratis: the first press pauses. Upstream only brings the controls up.
+                    mediaSession.setPlaybackRequestStatus(status: .paused)
                 }
 
                 viewState.showControls()

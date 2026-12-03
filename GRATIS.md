@@ -46,7 +46,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Objects/MediaPlayerManager/MediaSegment.swift` | Which segment types offer Skip comes from `GratisPlayback`, so recaps offer it too |
 | `Shared/Objects/MediaPlayerManager/MediaSegmentObserver.swift` | Owns a `GratisSkipController`. The Skip button shows only while the controller offers it and is titled for the segment |
 | `Shared/Views/VideoPlayer/Container/VideoPlayer+ViewState.swift` | Adds `restoreDismissedOverlayActions()` and tells Gratis when the controls hide, so the Skip button can come up |
-| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator |
+| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. With the controls hidden, the first Play/Pause press pauses, when `GratisPlayback.playPausePausesWithControlsHidden` says so. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator |
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackControls+PressHandling.swift` | Arrow presses tell Gratis about the press so the Skip button returns |
 | `Shared/Views/VideoPlayer/Components/VideoPlayer+OverlayActions.swift` | The focused Skip button is ink on acid |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
@@ -70,6 +70,7 @@ List each finished feature with the milestone it belongs to.
 | The subtitle track on every item is the one the server chooses for the account | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. A track changed or turned off during an episode did not carry over to the next one. Not watched by a person |
 | Library playback survey, direct play against transcode | M4 | Done in the Simulator and on a real Apple TV on 2026-12-02 and again on 2026-12-03. See Playback notes. The device runs were read from the player's own report and from screen captures. Nobody watched or listened |
 | MPV keeps one cached stretch of the file, so playback no longer freezes after Skip and a jump back | M4 | Fixed on a real Apple TV. On 2026-12-03 the build without the fix froze there in two of three tries and the build with the fix carried on in three of three. Read from the player's report |
+| Play/Pause with the controls hidden pauses on the first press and brings the controls up. Upstream only brought the controls up | M4 | Checked in the Simulator on 2026-12-03 with the debug remote. Not yet checked on the Apple TV or with a real remote. See How Play/Pause behaves |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
 ## Server preset
@@ -300,7 +301,7 @@ A screen capture was taken of each sample while it played. On 18 of them two cap
 
 **Other things seen.**
 
-- With the controls hidden, the first Play/Pause press only brings the controls up and a second press pauses. That is upstream's behaviour and was left alone.
+- With the controls hidden, the first Play/Pause press only brought the controls up and a second press paused. That was upstream's behaviour. Gratis changed it later the same day. See How Play/Pause behaves.
 - The test plays left resume points and watched marks on the test account, as any playback does.
 
 ### Subtitles
@@ -340,6 +341,26 @@ Gaps on the server side. None of these can be fixed from the app.
 - On iPhone and iPad the button stays up for the whole segment. There is no remote to bring it back.
 - Credits skip by themselves once. If the viewer seeks back into them they play, with Skip on offer.
 - Back with the Skip button up and the controls hidden closes the player, as Back does at any other time with the controls hidden. The button does not trap the viewer. Seen on the Apple TV with the debug remote only.
+
+### How Play/Pause behaves
+
+Daylin decided on 2026-12-03 that Gratis pauses on the first press. The Gratis Android TV app and Apple's own player do the same.
+
+- With the controls hidden and the picture running, one Play/Pause press pauses and brings the controls up. Upstream brought the controls up and needed a second press to pause.
+- With the controls up, a press pauses or resumes, as upstream does.
+- With the controls hidden and the picture paused, a press resumes and brings the controls up, as upstream does. That state is reached by pausing and then pressing Back.
+- The controls stay up for as long as the picture is paused. After a resume they leave after 10 seconds.
+- The rule is `GratisPlayback.playPausePausesWithControlsHidden`. It is tvOS only. iPhone and iPad have no Play/Pause button on a remote.
+
+Pausing inside an intro, a recap or credits. This is what the app does today. It was reported to Daylin and not changed.
+
+- The controls come up and the Skip button goes. On Apple TV the Skip button is not drawn while the full controls are up, which is upstream's layout.
+- Focus moves from the Skip button to the progress bar. Select then resumes playback. It does not skip.
+- Nothing brings the Skip button back while the picture is paused, because the controls stay up.
+- After a resume the controls leave after 10 seconds and the Skip button comes back with focus, if the segment is still running.
+- The Gratis Android TV app differs. There the Skip button stays focused above the controls during a pause, and OK skips and resumes.
+
+Checked in the Simulator on 2026-12-03 with the debug remote and two screenshots.
 
 ### Playback froze after Skip and a jump back
 
@@ -397,7 +418,7 @@ These need the remote in hand, eyes on the TV or the receiver's display.
 4. One title for each row of the Apple TV table looks and sounds right. The screen captures show a normal picture from the Apple TV. They cannot show what the TV made of it, and nothing has been heard.
 5. The start of an item. Each start holds on the first frame while the TV changes mode, about 1.5 seconds for SDR and about 6 for Dolby Vision. Say whether that looks acceptable or needs work.
 6. The start of the 46 Mbps Dolby Vision film. Say whether the dropped frames in the first 3 seconds show as stutter.
-7. With the controls hidden, the first Play/Pause press brings the controls up and a second press pauses. That is upstream's behaviour. Say whether Gratis should pause on the first press.
+7. With the controls hidden, one Play/Pause press on the real remote pauses the picture and brings the controls up, and a second press resumes. Daylin decided on 2026-12-03 that Gratis pauses on the first press, so this now checks the new behaviour.
 8. The Top Shelf image shows when Gratis is focused in the top row of the tvOS home screen. This one is M2.
 
 ## Upstream updates
