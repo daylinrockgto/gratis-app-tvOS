@@ -142,7 +142,7 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | Twenty format samples again on the build with the fix | M4 | 2026-12-03. All 20 played. 17 direct play and 3 transcode, the same as on 2026-12-02. A screen capture of each shows a picture |
 | Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-03. 21 to 43 frames dropped in the first 3 seconds of each start, then none for four minutes. Player's report. Not watched |
 | Play/Pause with the controls hidden pauses on the first press | M4 | 2026-12-03, on the build of `main` after pull request 6. One press paused and brought the controls up in 2 of 2 tries, and the position stayed put for 13 seconds. A second press resumed. Player's report and screen captures, debug remote |
-| Skip during a pause | M4 | 2026-12-03, on the build of the branch before it merged. A pause in the intro kept Skip Intro up with focus above the controls for 13 seconds in 2 of 2 tries, and Select jumped to the end of the intro and played on. After Back it stayed in its corner with focus and Select did the same. Play/Pause resumed without skipping. A film's credits behaved the same up to the resume. Player's report and screen captures, debug remote |
+| Skip during a pause | M4 | 2026-12-03, on the builds of pull requests 8 and 9 before each merged. A pause in the intro kept Skip Intro up with focus above the controls for 13 seconds in 3 of 3 tries, and a pause just after a Left jump did the same, and Select jumped to the end of the intro and played on. After Back it stayed in its corner with focus and Select did the same. Play/Pause resumed without skipping. A film's credits behaved the same up to the resume. Player's report and screen captures, debug remote |
 
 To build for the device, take its id from `xcodebuild -showdestinations` and use `-destination "platform=tvOS,id=<id>"` with `-allowProvisioningUpdates`. Selecting it by name fails because it is listed twice. Install the app from `Debug-appletvos` with `xcrun devicectl device install app`. The debug remote works on the device too. Post a command with `xcrun devicectl device notification post --name gratis.debug.<command>` and fetch `status.json` with `xcrun devicectl device copy from`.
 
@@ -385,14 +385,15 @@ Daylin decided on 2026-12-03 that the Apple TV matches the Gratis Android TV app
 
 How it is built. The Apple TV controls draw a second copy of the Skip button above themselves. Only one copy draws at a time, and each has its own focus name so focus is tracked while one leaves and the other arrives. `gratisUpdateSkipFocus` asks for focus and checks again shortly after, because a button that is new on screen cannot take focus in the same pass.
 
-Checked in the Simulator on 2026-12-03 with the debug remote and screenshots. The pause, Back, resume and outside a segment lines below passed there too. The film and Select with no pause were run on the Apple TV only.
+Checked in the Simulator on 2026-12-03 with the debug remote and screenshots. The pause, Back, resume, Left then pause and outside a segment lines below passed there too. The film and Select with no pause were run on the Apple TV only.
 
-Checked on the Apple TV the same day, on the build of the branch before it merged. **Nobody watched the TV or held the remote.** The presses were the debug remote, and the results are the player's report and screen captures.
+Checked on the Apple TV the same day, on the build of each branch before it merged. The first branch was pull request 8. The second, pull request 9, added the pause with only the progress bar up, and every line below bar the film was run again on it and passed. **Nobody watched the TV or held the remote.** The presses were the debug remote, and the results are the player's report and screen captures.
 
-- Skip Intro up with focus, controls hidden, then Play/Pause. Twice. The picture paused, the controls came up, and Skip Intro was still offered with focus, under the focus name of the copy above the controls. Thirteen seconds later nothing had changed and the position had not moved. A capture shows the controls with the paused mark at 0:47 and Skip Intro above the round buttons on the right, ink on acid.
+- Skip Intro up with focus, controls hidden, then Play/Pause. Three times over the two builds. The picture paused, the controls came up, and Skip Intro was still offered with focus, under the focus name of the copy above the controls. Thirteen seconds later nothing had changed and the position had not moved. A capture shows the controls with the paused mark at 0:47 and Skip Intro above the round buttons on the right, ink on acid.
 - Select then jumped from 0:47 to 1:37, past the end of the intro at 1:36. The picture played on in step with the clock and the controls were gone.
 - Pause, then Back. The controls left, the picture stayed paused and Skip Intro stayed in its corner with focus for 11 seconds. A capture shows it there, ink on acid. Select jumped to 1:37 and played on.
 - Pause, then Play/Pause. Playback carried on from the same place, the controls stayed with focus on the progress bar, and 10 seconds later they left and Skip Intro came back with focus.
+- Left inside the intro, then Play/Pause while only the progress bar was up. The full controls came up with Skip Intro above them with focus. A capture shows it, paused at 0:50. Ten seconds later it was still there. Select jumped to 1:37 and played on. Before pull request 9 this left focus on the progress bar and Select resumed without skipping. That was found in the Simulator and never ran on the Apple TV.
 - With no pause, Select on Skip Intro still jumped to 1:37.
 - In a film's credits, Play/Pause paused with Skip Credits above the controls with focus. A capture shows it. Eleven seconds later it was still there. Play/Pause resumed.
 - A pause outside a segment behaved as before. One press paused with focus on the progress bar and a second resumed.
@@ -450,8 +451,9 @@ On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV
 | Dropped frames on the 46 Mbps Dolby Vision film | 21 to 43 in the first 3 seconds of a start, then none for four minutes |
 | With the controls hidden, one Play/Pause press pauses and brings the controls up | Pass with the debug remote, two of two |
 | Paused with the controls hidden, one Play/Pause press resumes | Pass with the debug remote |
-| A pause in the intro keeps Skip Intro up with focus above the controls, past its 8 seconds | Pass with the debug remote, two of two |
-| Select on it during the pause skips the intro and plays on | Pass with the debug remote, two of two |
+| A pause in the intro keeps Skip Intro up with focus above the controls, past its 8 seconds | Pass with the debug remote, three of three |
+| Select on it during the pause skips the intro and plays on | Pass with the debug remote, three of three |
+| A pause just after a Left jump, with only the progress bar up, does the same | Pass with the debug remote |
 | After Back during the pause, Skip Intro stays with focus and Select skips and plays on | Pass with the debug remote |
 | Play/Pause during the pause resumes without skipping, and the button returns when the controls leave | Pass with the debug remote |
 | A pause in a film's credits keeps Skip Credits up with focus | Pass with the debug remote |
