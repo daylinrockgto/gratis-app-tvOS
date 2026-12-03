@@ -79,7 +79,7 @@ List each finished feature with the milestone it belongs to.
 | A title's page opens with focus on Play. Upstream asks for that once, before the page has its content, and on Apple TV focus could land on a genre chip. Daylin decided on 2026-12-04 that it must be Play every time | M4 | Works on a real Apple TV on 2026-12-04. 33 title pages were opened from the home page with a real Select on a card, in three runs. In the last two runs focus was on Play at 1.6 seconds and at 4.8 seconds after Select on 22 of 22. In the first run it was on Play at about 5 seconds on 10 of 11, and one page had focus on nothing then. That run followed 2160p playback with the Apple TV short of memory, a capture of that page failed, and the same card opened on Play in the next run. Focus was never on a genre chip or any other control. tvOS focus engine as the app reports it, and screen captures of three pages showing Play lit |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
-| The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. The banner card focus rests on plays its trailer with no sound. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator on 2026-12-03 from the app's own report and screenshots. The rows and the still banner were also run briefly on the real Apple TV that day. The trailers were not. Nobody held a remote and nobody watched the screen. See Home page |
+| The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. The banner card focus rests on plays its trailer with no sound. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator and in two short runs on the real Apple TV on 2026-12-03, from the app's own report and screen captures. Nobody held a remote, watched the screen or listened. See Home page |
 
 ## Server preset
 
@@ -621,7 +621,7 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 ## Home page
 
-M5 work. It lives on the `gratis/m5-home` branch and is not merged. Three slices are built: the rows, the banner of spotlight titles, and the banner's trailers. The trailers have only run in the Simulator. The Apple TV pass and the checks that need a person are still to do.
+M5 work. It lives on the `gratis/m5-home` branch and is not merged. Three slices are built: the rows, the banner of spotlight titles, and the banner's trailers. All three have run in the Simulator and, driven from the Mac, on the real Apple TV. The checks that need a person with the remote are still to do.
 
 ### What it does
 
@@ -732,7 +732,7 @@ The banner, the same day and the same way:
 - The no spotlight list switch gave the page with no banner and all its rows, with focus on the first Continue Watching card.
 - The slow spotlight list switch showed the spinner, then gave the page with no banner after 12.14 seconds.
 
-The trailers, the same day and the same way. **Simulator only. No trailer has played on a real Apple TV.**
+The trailers, the same day and the same way. This part is the Simulator. The Apple TV runs are under the next heading.
 
 - The trailer stream plays in the system player. Seven different titles' trailers played across the runs. The sizes read were 1920 by 1080 and 1440 by 1080.
 - The wait ended 3.0 to 3.3 seconds after focus came to rest, and the first frame was drawn 3.2 to 4.5 seconds after focus.
@@ -752,7 +752,9 @@ One trailer file has black bars at its sides inside the picture, so its card sho
 
 ### Checked on the real Apple TV on 2026-12-03
 
-A short run, driven from the Mac, of the build with the rows and the still banner. The trailers were written after it and have not been on the device. Nobody held a remote and nobody watched the screen. Results are the app's own report and screen captures. The main build was put back on the Apple TV straight after.
+Two short runs, driven from the Mac. Nobody held a remote, nobody watched the screen and nobody listened. Results are the app's own report and screen captures. The main build was put back on the Apple TV straight after each run.
+
+The first run, of the rows and the still banner:
 
 - The page was the banner with 15 cards, Continue Watching, Next Up and 17 server rows. The row check passed: 19 rows on the page, 19 handed over, every server row matching in order, title, shape and card count.
 - The rows took 0.97 to 1.26 seconds to fetch and the spotlight list 0.15 seconds.
@@ -760,10 +762,26 @@ A short run, driven from the Mac, of the build with the rows and the still banne
 - With the hold cut to a minute and focus on the first banner card, opening tvOS Settings and coming back swapped the server's rows, 17 rows for 16. The banner kept its cards, and focus was on the same card before and after.
 - The plugin off switch gave the stock home with its full screen row and no banner.
 
+The second run, of the trailers. No film was played, so no watch state changed.
+
+- Three titles' trailers played inside their cards, at 1920 by 1080 and 1440 by 1080, each with one picture track and no sound track. Three captures of a trailer in its card were taken and two were looked at.
+- The wait ended 3.0 to 3.1 seconds after focus came to rest and the first frame was drawn 3.3 to 3.5 seconds after focus.
+- With the trailer cut to ten seconds it played to its end and the still came back.
+- Moving focus along the banner with the debug command stopped a playing trailer and started the next card's three seconds.
+- One title on the list had no trailer file. It kept its still and nothing was shown.
+- Opening tvOS Settings let the player go. Coming back started the three seconds again and the trailer played from the start.
+- The display report showed no mode switch in progress and no requested mode at every read, with mode matching switched on in tvOS.
+- tvOS reported video previews on and Reduce Motion off. With the previews off switch no trailer started and no player was made.
+- At launch the tab menu holds focus for several seconds before it closes. The first card's three seconds start when it closes, so the first trailer began 13 to 18 seconds after launch. Main does the same with its menu.
+
+Against Android TV, check 2 of the plan, from the first run's report. The order patch 0006 would draw from the same server answer is the banner, Continue Watching, Next Up, library tiles, then the server's rows in the server's order. With the library tiles left out, the Apple TV drew the same rows in the same positions with the same titles, and the banner held the same set of titles as the spotlight list. No Android TV was looked at.
+
 ### Not checked
 
 - On the real Apple TV: memory, how scrolling feels, and anything a person has to see or do. Only what is listed above was run there.
-- Trailers on the real Apple TV, all of it. Whether they play there, how they look, and that a film started straight after a trailer starts as it does today. The single player is let go before the main player opens, but that has only been read in the code and seen for a film opened by the debug launch.
+- A film started straight after a trailer on the real Apple TV, which is check 10 of the plan. It cannot be done from the Mac, because a film can only be opened there by a launch that ends the app first. The single player is let go when the main player opens, but that has only been read in the code.
+- How a trailer looks to a person on the television: the fade, the crop and whether motion is smooth.
+- A trailer playing to its own end on the Apple TV. Only the ten second cut was watched to its end there.
 - That a trailer is silent to the ear and leaves another app's music playing. The player's item has no sound track, which is why it should. Nobody listened.
 - Focus leaving the banner for a row, which should stop the trailer, and focus being nowhere for a moment, which should not. Neither can be done from the Mac.
 - Opening a title from a banner card while its trailer plays, and coming back.
