@@ -79,7 +79,7 @@ List each finished feature with the milestone it belongs to.
 | A title's page opens with focus on Play. Upstream asks for that once, before the page has its content, and on Apple TV focus could land on a genre chip. Daylin decided on 2026-12-04 that it must be Play every time | M4 | Works on a real Apple TV on 2026-12-04. 33 title pages were opened from the home page with a real Select on a card, in three runs. In the last two runs focus was on Play at 1.6 seconds and at 4.8 seconds after Select on 22 of 22. In the first run it was on Play at about 5 seconds on 10 of 11, and one page had focus on nothing then. That run followed 2160p playback with the Apple TV short of memory, a capture of that page failed, and the same card opened on Play in the next run. Focus was never on a genre chip or any other control. tvOS focus engine as the app reports it, and screen captures of three pages showing Play lit |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
-| The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator on 2026-12-03 from the app's own report and screenshots. Not run on a real Apple TV and not seen by a person. The banner shows stills. Its trailers are not built. See Home page |
+| The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator and, briefly, on the real Apple TV on 2026-12-03, from the app's own report and screen captures. Nobody held a remote and nobody watched the screen. The banner shows stills. Its trailers are not built. See Home page |
 
 ## Server preset
 
@@ -690,7 +690,7 @@ Debug builds on tvOS only. None of them changes the server.
 
 ### Checked in the Simulator on 2026-12-03
 
-**Simulator only. Nothing here was run on a real Apple TV and nobody held a remote.** Results are the app's own report and screenshots.
+**Simulator only in this part, and nobody held a remote.** Results are the app's own report and screenshots. The short run on the real Apple TV is under the next heading.
 
 - The rows drawn were the sections received, less Continue Watching / Next Up and the empty My List, in the same order with the same titles. Card counts matched row by row, from 4 to 62 cards. The three Because You Watched rows were landscape and the rest portrait. A screenshot of every row was taken and three were looked at.
 - In one launch the server listed the same genre twice. The repeat was dropped, so that launch had two genre rows.
@@ -711,9 +711,19 @@ The banner, the same day and the same way:
 - The no spotlight list switch gave the page with no banner and all its rows, with focus on the first Continue Watching card.
 - The slow spotlight list switch showed the spinner, then gave the page with no banner after 12.14 seconds.
 
+### Checked on the real Apple TV on 2026-12-03
+
+A short run, driven from the Mac. Nobody held a remote and nobody watched the screen. Results are the app's own report and screen captures. The main build was put back on the Apple TV straight after.
+
+- The page was the banner with 15 cards, Continue Watching, Next Up and 17 server rows. The row check passed: 19 rows on the page, 19 handed over, every server row matching in order, title, shape and card count.
+- The rows took 0.97 to 1.26 seconds to fetch and the spotlight list 0.15 seconds.
+- Captures of the top of the page and of four rows down to the last were taken. The top, a portrait row, a landscape row and the last row were looked at. They drew as in the Simulator.
+- With the hold cut to a minute and focus on the first banner card, opening tvOS Settings and coming back swapped the server's rows, 17 rows for 16. The banner kept its cards, and focus was on the same card before and after.
+- The plugin off switch gave the stock home with its full screen row and no banner.
+
 ### Not checked
 
-- Anything on a real Apple TV. Speed, memory and scrolling there are unknown.
+- On the real Apple TV: memory, how scrolling feels, and anything a person has to see or do. Only what is listed above was run there.
 - Anything with a remote. Moving focus through the rows, and what happens to focus when it sits on a server row that is swapped away.
 - Moving along the banner, and Select on a banner card. The Simulator here takes no remote input, so only the first card was ever focused and no card was opened.
 - A spotlight title with no logo and one with no backdrop. Every title on the list today had both.
