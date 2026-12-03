@@ -66,6 +66,10 @@ final class MPVMediaPlayer {
     @ObservationIgnored
     private var appliedSubtitleOffsets: [MPVSubtitleRole: Duration] = [:]
 
+    // Gratis: republishes the playback state when the TV starts or ends a display mode switch.
+    @ObservationIgnored
+    private var displaySwitchObservation: AnyCancellable?
+
     @ObservationIgnored
     private var automaticPiPRequested = false
     #if os(iOS)
@@ -96,6 +100,12 @@ final class MPVMediaPlayer {
         #if os(iOS)
         automaticPiPObservation = observeAutomaticPictureInPicture()
         #endif
+
+        displaySwitchObservation = GratisDisplaySwitch.observe { [weak self] in
+            guard let self, self.loadedItem != nil else { return }
+
+            self.publishPlaybackState()
+        }
     }
 
     isolated deinit {
@@ -380,6 +390,8 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         state.isPlaying = observedState == .playing && !observedPaused
         state.isSeeking = observedState == .seeking
         state.isSeekable = state.isSeekable || observedState == .ended
+        // Gratis: MPV holds on one frame while the TV changes mode. Say so, as the native player does.
+        state.isWaitingForDisplay = GratisDisplaySwitch.isInProgress
 
         mediaSession?.playerDidUpdate(state, from: self)
 
