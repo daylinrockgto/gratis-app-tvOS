@@ -1440,7 +1440,7 @@ extension VideoPlayer.UIContainerViewController {
 
             // A real press reaches a focused button through the focus engine.
             if let action = viewState.overlayActions.first(where: {
-                viewState.focusCoordinator.focusedIDs.contains($0.id.focusID)
+                viewState.focusCoordinator.focusedIDs.contains(viewState.gratisSkipFocusID($0.id))
             }), viewState.isOverlayActionFocused {
                 viewState.performOverlayAction(action.id)
             } else {

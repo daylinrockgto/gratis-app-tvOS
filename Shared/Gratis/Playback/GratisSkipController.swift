@@ -42,7 +42,9 @@ final class GratisSkipController {
 
     func isOffering(_ segment: MediaSegment) -> Bool {
         #if os(tvOS)
+        // A pause holds the button up for as long as it lasts.
         promptedSegmentID == segment.id
+            || (GratisPlayback.skipStaysUpWhilePaused && mediaSession?.playbackRequestStatus == .paused)
         #else
         // iPhone and iPad have no remote to bring the button back, so it stays up.
         true

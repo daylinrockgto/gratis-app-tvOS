@@ -121,7 +121,8 @@ extension VideoPlayer {
         }
 
         var isOverlayActionFocused: Bool {
-            isPresentingOverlayActions && overlayActions.contains { focusCoordinator.focusedIDs.contains($0.id.focusID) }
+            // Gratis: the copy of the Skip button above the controls has its own focus name.
+            isPresentingOverlayActions && overlayActions.contains { focusCoordinator.focusedIDs.contains(gratisSkipFocusID($0.id)) }
         }
 
         func performOverlayAction(_ id: OverlayAction.ID) {
@@ -129,7 +130,15 @@ extension VideoPlayer {
                   let action = overlayActions.first(where: { $0.id == id })
             else { return }
 
+            // Gratis: Skip pressed above the controls during a pause leaves a clear screen behind it.
+            let leavesClearScreen = gratisDrawsSkipAboveControls
+
             action.button.action()
+
+            if leavesClearScreen {
+                hideControls()
+            }
+
             refreshAutoDismiss()
         }
 
@@ -151,6 +160,11 @@ extension VideoPlayer {
             guard !isPresentingCloseConfirmation,
                   containerView?.presentedViewController == nil
             else { return }
+
+            // Gratis: during a pause the Skip button keeps focus, with the controls up or hidden.
+            if gratisUpdateSkipFocus(previousIDs: previousIDs) {
+                return
+            }
 
             if presentation == .hidden, isPresentingOverlayActions {
                 if !isOverlayActionFocused, let first = overlayActions.first {
@@ -341,6 +355,11 @@ extension VideoPlayer {
 
                 #if os(iOS)
                 if overlayActions.isNotEmpty {
+                    elements.insert(.overlayActions)
+                }
+                #else
+                // Gratis: a pause inside an intro, a recap or credits keeps the Skip button up.
+                if gratisIsPausedInSegment {
                     elements.insert(.overlayActions)
                 }
                 #endif
