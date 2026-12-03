@@ -21,6 +21,13 @@ enum GratisPlayback {
     /// for the item being watched.
     static let subtitlesFollowServer = true
 
+    /// Extra options for the MPV player.
+    ///
+    /// MPV keeps each stretch of the file it has read and joins two of them when playback
+    /// runs from one into the next. After Skip and a jump back, playback froze at that join.
+    /// With this off MPV keeps one stretch, and a jump back reads from the server again.
+    static let mpvOptions: [String: String] = ["demuxer-seekable-cache": "no"]
+
     /// How long the Skip button stays up after a segment starts or a remote press.
     static let skipPromptDuration: Duration = .seconds(8)
 

@@ -51,6 +51,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/VideoPlayer/Components/VideoPlayer+OverlayActions.swift` | The focused Skip button is ink on acid |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions` |
 
 ## Gratis features
 
@@ -67,7 +68,8 @@ List each finished feature with the milestone it belongs to.
 | Skip button for intros, recaps and credits. It shows for 8 seconds when the segment starts and returns on any remote press while the segment lasts | M4 | Simulator only, with presses sent by the debug remote. Not checked with a real remote |
 | Credits skip by themselves on an episode when another episode follows and the account has next episode autoplay on. Films and the last episode keep their credits and offer Skip | M4 | Simulator only. Not checked on a real Apple TV |
 | The subtitle track on every item is the one the server chooses for the account | M4 | Simulator only. Not checked on a real Apple TV |
-| Library playback survey, direct play against transcode | M4 | Simulator only. See Playback notes. The Apple TV results are still owed |
+| Library playback survey, direct play against transcode | M4 | Done in the Simulator and on a real Apple TV on 2026-12-02. See Playback notes. The device run was read from the player's own report. Nobody watched or listened |
+| MPV keeps one cached stretch of the file, so playback no longer freezes after Skip and a jump back | M4 | Fixed in the Simulator. Not checked on a real Apple TV |
 
 ## Server preset
 
@@ -79,7 +81,11 @@ GRATIS_SERVER_URL = https:/$()/<host>
 
 Write `https:/$()/` because xcconfig reads two slashes as a comment. The value reaches the app through the `GratisServerURL` key in `Info.plist` and is read by `Shared/Gratis/GratisServerPreset.swift`. With no value the app shows a Connect button, as upstream did. A debug build also accepts `-GratisServerURL <address>` as a launch argument, which is how the unreachable server path was tested.
 
-To sign in to a Simulator that has no remote, delete the app, install it and launch a debug build with `-GratisAutoQuickConnect YES`. The Quick Connect code appears by itself. Read it from a screenshot and approve it on the server.
+To sign in to a Simulator that has no remote, launch a debug build on a fresh install with `-GratisAutoQuickConnect YES`. The Quick Connect code appears by itself. Read it from a screenshot and approve it on the server.
+
+The app does not have to be deleted to get back to that state. Quit it, remove the `lastSignedInUserID`, `users`, `servers` and `selectUserServerSelection` keys from `Library/Preferences/swiftfinApp.plist` in the app's data container, stop the Simulator's `cfprefsd` process so the edited file is read, and launch with the flag. Other settings are kept.
+
+The Simulator build keeps its sign in token in a keychain group that starts with the development team. Setting or changing `DEVELOPMENT_TEAM` changes the group, the stored token can no longer be read, and a debug build then stops at launch with "access token missing in keychain". Sign in again as above.
 
 To look at a screen after sign in, launch a debug build with `-GratisDebugScreen <name>`. The names are listed in `Shared/Gratis/GratisDebugScreen.swift`. `play:<item id>` plays one item and `play:<item id>@<seconds>` starts it at a position.
 
@@ -89,7 +95,7 @@ A debug build on tvOS also stands in for the remote. `Shared/Gratis/Debug/Gratis
 xcrun simctl spawn booted notifyutil -p gratis.debug.<command>
 ```
 
-The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch` and `status`. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows.
+The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch` and `status`. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
 
 To read from the server as the signed in user, launch a debug build with `-GratisDebugGET "<path>|<path>"`. Only `GET` is sent, so it cannot change the server. Each response is written next to `status.json`. This is how the segment data and the library formats were surveyed without taking a token out of the app.
 
@@ -118,6 +124,9 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | Top Shelf image shows when the app is in the top row | M2 | Not confirmed. The answer given was about the home page inside the app, which has no banner or trailer slider yet. That is M5 work |
 | A fresh install goes straight to sign in with no server prompt | M3 | Pass. The server screen can still be reached to pick another server, and the Gratis server is already selected |
 | Sign in with Quick Connect and the library loads | M3 | Pass |
+| Twenty format samples play | M4 | All 20 played for ten seconds each with the position moving. 17 direct play and 3 transcode. Read from the player's report, not watched. See Playback notes |
+| Dolby Vision | M4 | The player reports the system decoder and Dolby Vision accepted on all four Dolby Vision samples. No Dolby Vision badge or picture mode switch was seen on the TV when one episode was watched, so what the TV receives is not confirmed |
+| First play by hand of a Dolby Vision episode | M4 | Stayed on its first frame once. The player reported playing with the position at zero. Every later start of the same episode played, four from the Mac and one by hand. Not explained and not reproduced |
 
 To build for the device, take its id from `xcodebuild -showdestinations` and use `-destination "platform=tvOS,id=<id>"` with `-allowProvisioningUpdates`. Selecting it by name fails because it is listed twice. Install the app from `Debug-appletvos` with `xcrun devicectl device install app`. The debug remote works on the device too. Post a command with `xcrun devicectl device notification post --name gratis.debug.<command>` and fetch `status.json` with `xcrun devicectl device copy from`.
 
@@ -131,7 +140,7 @@ To build for the device, take its id from `xcodebuild -showdestinations` and use
 
 ### Read this first
 
-Everything in this section was measured on 2026-12-02 in the Apple TV 4K (4th generation) simulator on a Mac. **Simulator results are not Apple TV results.** The Simulator has no hardware video decoder, no Dolby Vision, no HDR display and no audio passthrough, and it reports different abilities to the server than a real Apple TV does. The server decides direct play or transcode from what the device reports, so every row below has to be repeated on the real Apple TV before it is trusted. The checklist is under M4 check still owed.
+Most of this section was measured on 2026-12-02 in the Apple TV 4K (4th generation) simulator on a Mac. **Simulator results are not Apple TV results.** The Simulator has no hardware video decoder, no Dolby Vision, no HDR display and no audio passthrough, and it reports different abilities to the server than a real Apple TV does. The server decides direct play or transcode from what the device reports. The same samples were then run on a real Apple TV, and those results have their own table below. Where the two differ, the Apple TV table is the one to trust. What is still owed is under M4 check still owed.
 
 The player was the default, MPV. The native player was not sampled.
 
@@ -178,6 +187,51 @@ The three failures are all Dolby Vision with an HDR10 or HDR10+ base. The Simula
 
 Direct play in the Simulator also says nothing about sound. Atmos, TrueHD and DTS-HD are decoded by MPV to PCM. What reaches a receiver from the real Apple TV has to be listened to.
 
+### Direct play against transcode on the Apple TV
+
+Run on 2026-12-02 on an Apple TV 4K (2nd generation) with tvOS 27.2, with the same twenty samples and the MPV player. Each was started from the Mac with the debug launch flag, left for about ten seconds and read twice with the debug `status` command. The position moved in real time on all twenty.
+
+**Nobody watched or listened to this run.** The table records what the server decided and what the player reported about itself. It does not prove the picture looked right, that the TV switched mode or what the receiver was sent.
+
+The device told the server it has an HDR display, Dolby Vision and HEVC, and no AV1.
+
+| Sample | Result on the Apple TV | Sound as the player reports it |
+| --- | --- | --- |
+| Episode, HEVC Main 10 SDR 1080p, AAC 5.1 | Direct play | Decoded to 5.1 PCM |
+| Episode, HEVC Main 10 SDR 1080p, E-AC-3 5.1 | Direct play | E-AC-3 passed through |
+| Episode, HEVC Main 10 SDR 1080p, AC-3 5.1 | Direct play | AC-3 passed through |
+| Episode, HEVC 8 bit 1080p, AAC stereo | Direct play | Decoded to stereo PCM |
+| Episode, HEVC Main 10 1080p, FLAC 5.1 | Direct play | Decoded to 5.1 PCM |
+| Episode, H.264 1080p, E-AC-3 5.1 | Direct play | E-AC-3 passed through |
+| Episode, HEVC 2160p HDR10, DTS-HD MA 5.1 | Direct play | Decoded to 5.1 PCM |
+| Episode, HEVC 2160p HDR10+, E-AC-3 Atmos | Direct play | E-AC-3 passed through |
+| Episode, Dolby Vision with HDR10 base 2160p, E-AC-3 Atmos | Direct play. Dolby Vision profile 8.1 accepted | E-AC-3 passed through |
+| Film, HEVC 2160p SDR, AAC 5.1 | Direct play | Decoded to 5.1 PCM |
+| Film, HEVC 2160p HDR10, TrueHD Atmos 7.1 | Direct play | Decoded to 7.1 PCM, so the Atmos height objects are not sent |
+| Film, H.264 1080p, AAC stereo | Direct play | Decoded to stereo PCM |
+| Film, H.264 1080p, DTS 5.1 | Direct play | Decoded to 5.1 PCM |
+| Film, H.264 1080p at 36 Mbps, DTS-HD MA 5.1 | Direct play | Decoded to 5.1 PCM |
+| Film, Dolby Vision with HDR10+ base 2160p, E-AC-3 Atmos | Direct play. Dolby Vision profile 8.1 accepted | E-AC-3 passed through |
+| Film, Dolby Vision only 2160p, E-AC-3 7.1 | Direct play. Dolby Vision profile 5 accepted | E-AC-3 passed through |
+| Film, Dolby Vision with HDR10+ base 2160p at 46 Mbps, TrueHD | Direct play. Dolby Vision profile 8.1 accepted. The player counted 57 dropped frames in the first ten seconds and a frame rate of 59.94, the only sample that dropped any | Decoded to 7.1 PCM |
+| Episode, HEVC SD anamorphic, AC-3 mono | Transcode. Server reason `AnamorphicVideoNotSupported`. Plays | AC-3 passed through |
+| Film, AV1 1080p SDR, Opus stereo | Transcode to H.264. Server reason `VideoCodecNotSupported`. Plays | Decoded to stereo PCM |
+| Film, AV1 2160p HDR10, Opus 7.1, PGS subtitles | Transcode to H.264. Server reason `VideoCodecNotSupported`. The server burns the PGS subtitles into the picture. Plays | Decoded to 7.1 PCM |
+
+17 of 20 play directly. 3 transcode and play. None fail.
+
+What changed from the Simulator.
+
+- All four Dolby Vision samples play directly through VideoToolbox, the system decoder, with Dolby Vision accepted. The player confirmed hardware decoding on one of them and gave no answer on the other three. The three that failed in the Simulator and the one that transcoded there were Simulator limits.
+- The AV1 transcode comes out as SDR H.264, so the 2160p HDR10 AV1 film loses its HDR. This Apple TV has no AV1 decoder. Only three films are AV1.
+- The server's default English subtitle was selected on every sample.
+
+Still open on the device.
+
+- When one Dolby Vision episode was watched by hand, no Dolby Vision badge showed and the TV did not change picture mode. The player's report says the display can show HDR. Check that Match Dynamic Range is on in the Apple TV's video settings, then look again.
+- Passed through means the player handed the original E-AC-3 or AC-3 to the system. Whether a receiver shows Atmos for the E-AC-3 Atmos samples has to be read off the receiver.
+- TrueHD and DTS-HD are decoded in the app. That is expected on Apple TV, which has no way to pass them through.
+
 ### Subtitles
 
 The account's server settings are subtitle mode Always with English preferred. The server's default subtitle for 4250 of 4253 items is an English track. The other three episodes have no subtitle tracks. All 17 samples that played started with the server's default English track selected. Text tracks are read from the file or fetched as a side file. PGS on a transcode is burned in by the server.
@@ -215,27 +269,29 @@ Gaps on the server side. None of these can be fixed from the app.
 - On iPhone and iPad the button stays up for the whole segment. There is no remote to bring it back.
 - Credits skip by themselves once. If the viewer seeks back into them they play, with Skip on offer.
 
-### Known problem. Playback freezes after Skip and a jump back
+### Playback froze after Skip and a jump back
 
-Found in the Simulator on 2026-12-02 and repeated seven times across two series. It is not fixed.
+Found in the Simulator on 2026-12-02 and repeated seven times across two series. Fixed in the Simulator the same day. Not checked on a real Apple TV, with or without the fix.
 
 1. Play an episode into its intro and press Skip Intro.
 2. Within about ten seconds press Left once, so playback jumps back to before the point Skip landed on.
-3. Playback runs up to the point Skip landed on and stops there. The picture freezes and the position stops, while the player still reports playing, not buffering and not seeking.
+3. Playback ran up to the point Skip landed on and stopped there. The picture froze and the position stopped, while the player still reported playing, not buffering and not seeking.
 
-A jump forward with Right gets it moving again. Play/Pause does not.
+A jump forward with Right got it moving again. Play/Pause did not.
 
-The cause is inside MPV. Skip seeks straight to the end of the segment, which starts a new cached range there. The jump back starts another range just before it, MPV joins the two, and playback stalls at the join with more than 20 seconds buffered ahead. The debug `status` command shows the ranges. The 15 second jumps on Left and Right do not cause it by themselves, because they stay inside one range.
+The cause is inside MPV. Skip seeks straight to the end of the segment, which starts a new cached range there. The jump back starts another range just before it, MPV joins the two, and playback stalled at the join with more than 20 seconds buffered ahead. The 15 second jumps on Left and Right did not cause it by themselves, because they stay inside one range.
 
-The Skip button uses the same seek upstream's Skip button uses, so upstream 1.7.1 very likely does this too. That was not checked on an upstream build. The same thing happens after credits skip by themselves in the middle of an episode, which only applies to the few episodes with two credits segments. Whether it happens on a real Apple TV is not known. It is on the checklist below. If it does, the choices are a watchdog in Gratis that nudges a stalled player, or a change to how the MPV cache is set up, and either one needs the device to prove it.
+The fix is the MPV option `demuxer-seekable-cache=no`, set in `GratisPlayback.mpvOptions`. MPV then keeps one stretch of the file and has nothing to join. The cost is that a jump back reads from the server again instead of from memory. With the fix, the same steps were run three times in the Simulator, with one and with two jumps back, and playback carried on past the point each time. Jumps back and forward were also checked on a direct play episode and on a transcoded film, and credits still roll into the next episode.
+
+The Skip button uses the same seek upstream's Skip button uses, so upstream 1.7.1 very likely has the freeze too. That was not checked on an upstream build.
 
 ## M4 check still owed
 
-M4 is done when these pass on a real Apple TV with a remote. Nothing below has been checked on a device.
+M4 is done when these pass on a real Apple TV with a remote. Items 1 and 2 have been run from the Mac and read from the player's report. Nothing below has been checked by a person watching the TV with a remote in hand.
 
-1. One title for each row of the direct play table plays with picture and sound. Note any that the server transcodes.
-2. A Dolby Vision title with an HDR10 base plays, and the TV switches to Dolby Vision.
-3. An Atmos or TrueHD title gives the expected sound on the receiver or TV.
+1. One title for each row of the Apple TV table plays with a good picture and sound. The device run showed that all twenty start and keep playing. It did not show how they look or sound.
+2. A Dolby Vision title plays and the TV switches to Dolby Vision. The player reports Dolby Vision accepted. The TV did not show it the one time someone looked. Check Match Dynamic Range first.
+3. An E-AC-3 Atmos title shows Atmos on the receiver. A TrueHD title gives 7.1 sound.
 4. On an episode with an intro, Skip Intro appears focused, Select skips, and the button leaves by itself after 8 seconds when left alone.
 5. After the button has left, each of Select, Up, Down, Left, Right, Play/Pause and a touch on the clickpad brings it back.
 6. With the button focused, Left and Right behave sensibly and Back does not trap the viewer.
@@ -243,7 +299,10 @@ M4 is done when these pass on a real Apple TV with a remote. Nothing below has b
 8. On a film, the credits play and Skip Credits is offered. Select on it ends the film.
 9. On the last episode of a series, the credits play and Skip Credits is offered.
 10. Changing the subtitle track during an episode does not carry over to the next episode.
-11. Press Skip Intro, then press Left once within ten seconds. Playback must carry on past the point Skip landed on. If it freezes, press Right and note it. See the known problem above.
+11. Press Skip Intro, then press Left once within ten seconds. Playback must carry on past the point Skip landed on. See the freeze above.
+12. Jump back several times in a row in a 2160p film. Each jump now reads from the server again, so note any that take more than a couple of seconds to resume.
+13. Start the Dolby Vision episode that stayed on its first frame a few times from the home page. Note it if it happens again.
+14. Watch the start of the 46 Mbps Dolby Vision film for stutter. The player counted dropped frames there.
 
 ## Upstream updates
 
