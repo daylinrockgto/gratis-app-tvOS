@@ -47,6 +47,9 @@ extension VideoPlayer {
                 // Gratis: a pause inside an intro, a recap or credits keeps the Skip button up, above the controls.
                 OverlayActions(gratisIsAboveControls: true)
                     .padding(.bottom, 30)
+                    .onChange(of: viewState.gratisIsPausedInSegment) {
+                        viewState.gratisPauseInSegmentChanged()
+                    }
 
                 Toolbar()
                     .isVisible(viewState.visibleElements.contains(.toolbar))
