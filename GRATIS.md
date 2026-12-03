@@ -296,7 +296,7 @@ One thing was wrong and is fixed. Upstream's native player sets `isWaitingForDis
 
 **The twenty samples again.** All twenty played on the build with the fix. 17 direct play and 3 transcode. Against the run from 2026-12-02, 18 gave the same answer on every field compared. Those were the state, direct play or transcode with the server's reason, the decoder, the audio path, Dolby Vision, dropped frames and the subtitle track. One film's decoder answer went from unknown to hardware. The 46 Mbps film dropped 32 frames at its start where it had dropped 57.
 
-A screen capture was taken of each sample while it played, and two captures a few seconds apart differed on every one. The captures show a picture with normal colour on all twenty, the English subtitle drawn where a line was being spoken, and the Skip button in ink on acid at the bottom right. A capture cannot show what the TV did with the signal.
+A screen capture was taken of each sample while it played. On 18 of them two captures a few seconds apart were taken and they differed. On the Dolby Vision episode and the 46 Mbps Dolby Vision film the capture failed during that pass, so each has one capture from earlier in the run. The captures show a picture with normal colour on all twenty, the English subtitle drawn where a line was being spoken, and the Skip button in ink on acid at the bottom right. A capture cannot show what the TV did with the signal.
 
 **Other things seen.**
 
