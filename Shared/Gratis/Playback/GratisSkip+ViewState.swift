@@ -26,6 +26,15 @@ extension VideoPlayer.ViewState {
         #endif
     }
 
+    /// A pause with only the progress bar up, as after a jump with Left or Right, brings the
+    /// full controls up. Every pause inside a segment then looks the same, with the Skip
+    /// button above the controls and focused.
+    func gratisPauseInSegmentChanged() {
+        guard gratisIsPausedInSegment, presentation == .progress else { return }
+
+        showControls()
+    }
+
     /// The Skip button is drawn above the controls, not in its usual corner.
     var gratisDrawsSkipAboveControls: Bool {
         presentation == .controls && gratisIsPausedInSegment

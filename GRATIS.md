@@ -49,7 +49,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. With the controls hidden, the first Play/Pause press pauses, when `GratisPlayback.playPausePausesWithControlsHidden` says so. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator, and the debug Select finds the Skip button by its Gratis focus name |
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackControls+PressHandling.swift` | Arrow presses tell Gratis about the press so the Skip button returns |
 | `Shared/Views/VideoPlayer/Components/VideoPlayer+OverlayActions.swift` | The focused Skip button is ink on acid. The view takes `gratisIsAboveControls` for the copy drawn above the Apple TV controls during a pause. Only one copy draws the button at a time and each has its own focus name |
-| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits |
+| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
 | `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about |
@@ -375,6 +375,7 @@ Daylin decided on 2026-12-03 that the Apple TV matches the Gratis Android TV app
 
 - A pause inside an intro, a recap or credits keeps the Skip button on screen for as long as the pause lasts. It does not leave after 8 seconds.
 - With the controls up, the button sits above them on the right and has focus. It is ink on acid, as it is everywhere it has focus.
+- A pause with only the progress bar up, as just after a jump with Left or Right, brings the full controls up, so every pause inside a segment looks the same. Outside a segment such a pause leaves the progress bar as it is, which is upstream's behaviour.
 - Select on it skips to the end of the segment, carries on playing and hides the controls.
 - Play/Pause resumes without skipping. The controls stay for 10 seconds with focus on the progress bar, then leave, and the button comes back in its corner with focus if the segment is still running.
 - Back during the pause hides the controls, as it always does. The picture stays paused and the button stays in its corner with focus. Select still skips and resumes.
