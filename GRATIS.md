@@ -79,7 +79,7 @@ List each finished feature with the milestone it belongs to.
 | A title's page opens with focus on Play. Upstream asks for that once, before the page has its content, and on Apple TV focus could land on a genre chip. Daylin decided on 2026-12-04 that it must be Play every time | M4 | Works on a real Apple TV on 2026-12-04. 33 title pages were opened from the home page with a real Select on a card, in three runs. In the last two runs focus was on Play at 1.6 seconds and at 4.8 seconds after Select on 22 of 22. In the first run it was on Play at about 5 seconds on 10 of 11, and one page had focus on nothing then. That run followed 2160p playback with the Apple TV short of memory, a capture of that page failed, and the same card opened on Play in the next run. Focus was never on a genre chip or any other control. tvOS focus engine as the app reports it, and screen captures of three pages showing Play lit |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
-| The Apple TV home page draws the rows the Gratis server lists for the account, in the server's order, under Continue Watching and Next Up. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator on 2026-12-03 from the app's own report and screenshots. Not run on a real Apple TV and not seen by a person. The banner and its trailers are not built. See Home page |
+| The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator on 2026-12-03 from the app's own report and screenshots. Not run on a real Apple TV and not seen by a person. The banner shows stills. Its trailers are not built. See Home page |
 
 ## Server preset
 
@@ -621,19 +621,32 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 ## Home page
 
-M5 work. It lives on the `gratis/m5-home` branch and is not merged. Only the first slice is built: the rows. The banner of spotlight titles and its trailers are not built.
+M5 work. It lives on the `gratis/m5-home` branch and is not merged. Two slices are built: the rows, and the banner of spotlight titles with still pictures. The banner's trailers are not built.
 
 ### What it does
 
 On Apple TV the Home tab asks the Gratis server's Home Screen Sections plugin which rows to draw for the account. iPhone and iPad keep the stock home.
 
-- The page is Continue Watching, Next Up, then the server's rows in the server's order, each titled with the server's title.
+- The page is the banner, Continue Watching, Next Up, then the server's rows in the server's order, each titled with the server's title.
 - Continue Watching and Next Up come from the app's own libraries, so they change as you watch. The server's own versions of those rows are skipped.
 - Continue Watching is a plain landscape row. The stock full screen picture is not used.
 - A row's cards are landscape or portrait as the server says. Every card the server sends is drawn. There is no cap.
 - A row with no cards is left out. A row whose own request failed is left out and the rest are drawn.
 - The server may list the same section more than once. The section name with its additional data is the identity, and a repeat of the same pair is dropped.
 - Row ids are fixed, so a rebuild keeps each row where it is.
+
+### The banner
+
+The banner is a row of wide cards on top of the page, one for each title on the server's Gratis Spotlight list. It is the list the web banner uses, a plain text file of item ids at `/web/avatars/list.txt`.
+
+- The cards are in the order the server sent, repeats removed, fifteen at most.
+- A card is the title's backdrop with ink fading in from the left, the title's logo, a line of facts in acid capitals and three lines of the synopsis. A title with no logo shows its name. The facts are the year, the star rating, the age rating and two genres.
+- A title with no backdrop is left out.
+- The focused card grows a little and gets the acid outline. There is no tilt. The next card shows at the right edge.
+- Select opens the title's page.
+- The server shuffles the list on every request. So the list is read once and kept while the app runs, and the banner does not reorder itself. A new launch may start on a different card.
+- The list and its titles have 12 seconds. With no list, or nothing to draw from it, there is no banner and the rest of the page is drawn as usual.
+- The list is asked for alongside the rows, so it adds no wait.
 
 ### The hold
 
@@ -645,11 +658,11 @@ Cards carry the watch data that came with the fetch the first time they are draw
 
 ### The fallback
 
-The stock home is drawn, full screen row included, when the plugin says it is off, when a request fails, or when the whole fetch takes more than 20 seconds. The Recently Added and Recently Played settings apply there as before. The server is asked again the next time the page is built.
+The stock home is drawn, full screen row included, when the plugin says it is off, when a request fails, or when the whole fetch takes more than 20 seconds. The banner is not drawn there. The Recently Added and Recently Played settings apply there as before. The server is asked again the next time the page is built.
 
 ### How it is built
 
-New files only, apart from one line in `MainTabView.swift` and one string.
+New files only, apart from one line in `MainTabView.swift` and one string. The banner's view is in the Apple TV target. The rest is shared.
 
 | File | Job |
 | --- | --- |
@@ -657,6 +670,8 @@ New files only, apart from one line in `MainTabView.swift` and one string.
 | `Shared/Gratis/Home/GratisHomeStore.swift` | Fetches the rows, holds one set, and asks for a rebuild when the set is too old. Only `GET` is sent |
 | `Shared/Gratis/Home/GratisHomeSectionLibrary.swift` | One server row as a library, so it draws as an ordinary `PosterGroup` |
 | `Shared/Gratis/Home/GratisHomeModels.swift` | The section, the row and the fetched set |
+| `Shared/Gratis/Home/GratisSpotlightStore.swift` | Reads the spotlight list and its titles once and keeps them while the app runs. Only `GET` is sent |
+| `Swiftfin tvOS/Gratis/GratisBannerContentGroup.swift` | The banner row and its card |
 | `Shared/Gratis/Debug/GratisDebugHome.swift` | The home part of the debug report and the scroll commands |
 
 One thing found on the way, read in the code and not tested. Upstream's stock home does not look as if it rebuilds itself when the account's libraries change. Its provider publishes those changes under a type the page does not listen to. The Gratis provider publishes them under the type the page does listen to.
@@ -665,11 +680,13 @@ One thing found on the way, read in the code and not tested. Upstream's stock ho
 
 Debug builds on tvOS only. None of them changes the server.
 
-- The debug `status` command writes a `home` part. It holds the section list exactly as the server sent it, when it was fetched, each row the server sent with its card count, each row handed to the page in order with its title, shape and every card title, how many times the page was built, and where the page is scrolled to.
+- The debug `status` command writes a `home` part. It holds the section list exactly as the server sent it, when it was fetched, each row the server sent with its card count, each row handed to the page in order with its title, shape and every card title, how many times the page was built, and where the page is scrolled to. Its `spotlight` part holds the ids in the order the server sent them, the titles drawn in order, and whether each has a logo and a synopsis.
 - `gratis.debug.homeTop`, `gratis.debug.homeDown` and `gratis.debug.homeUp` scroll the home page. `gratis.debug.homeRow0` to `gratis.debug.homeRow39` scroll it so that row is near the top. They set the scroll position. They do not move focus.
 - `-GratisDebugHomePluginOff YES` behaves as if the plugin said it is off. Nothing is asked of the server.
 - `-GratisDebugHomeSlow YES` behaves as if the server never answered. The app waits out its own 20 seconds and nothing is sent.
 - `-GratisDebugHomeShortHold YES` keeps a fetched set for one minute, not thirty.
+- `-GratisDebugHomeSpotlightOff YES` behaves as if the server had no spotlight list. Nothing is asked of the server for the banner.
+- `-GratisDebugHomeSpotlightSlow YES` behaves as if the spotlight list never arrived. The app waits out its own 12 seconds and nothing is sent for the banner.
 
 ### Checked in the Simulator on 2026-12-03
 
@@ -684,10 +701,24 @@ Debug builds on tvOS only. None of them changes the server.
 - The plugin off switch gave the stock home with its full screen row. The slow switch showed the spinner, then gave the stock home after 20.07 seconds.
 - Both schemes build.
 
+The banner, the same day and the same way:
+
+- The banner was the first row, with 15 cards for the 15 ids listed, in the listed order. The list and its titles took 0.29 to 0.34 seconds. All 15 titles had a logo and a synopsis.
+- Three launches started on three different cards, as the server shuffles the list. Each was looked at: backdrop, logo, acid facts line, three lines of synopsis, the acid outline on the focused card and the next card at the right edge.
+- With the banner on top the row check passed again. 19 rows were on the page and 19 were handed over, and every server row matched in order, title, shape and card count. Screenshots of all 19 rows were taken and the top two were looked at.
+- With the hold cut to a minute and focus on the first banner card, sending the app to the background and back swapped the server's rows. The banner kept its cards and its order, and focus was on the same card before and after.
+- The plugin off switch and the slow rows switch gave the stock home with no banner.
+- The no spotlight list switch gave the page with no banner and all its rows, with focus on the first Continue Watching card.
+- The slow spotlight list switch showed the spinner, then gave the page with no banner after 12.14 seconds.
+
 ### Not checked
 
 - Anything on a real Apple TV. Speed, memory and scrolling there are unknown.
 - Anything with a remote. Moving focus through the rows, and what happens to focus when it sits on a server row that is swapped away.
+- Moving along the banner, and Select on a banner card. The Simulator here takes no remote input, so only the first card was ever focused and no card was opened.
+- A spotlight title with no logo and one with no backdrop. Every title on the list today had both.
+- Where focus lands after a slow start. When the page took 12 seconds to appear, the tab menu opened while it waited and focus then landed on the Continue Watching heading, not on a card. A fast start put focus on the first card.
+- A slow spotlight list holds the whole page back for up to 12 seconds, even when the rows are ready sooner. That is the budget in the plan. It was only seen with the debug switch.
 - That Continue Watching and Next Up change after watching. That is upstream's own behaviour and those two rows use upstream's libraries, but it was not shown in this run because the episode played was finished, not left part way.
 - The Recently Added and Recently Played switches in the fallback. The stock provider is called as it is, so they should apply. They were not toggled.
 - The iPhone and iPad home. Its code path is not changed. It was not looked at.

@@ -12,7 +12,8 @@ import Foundation
 import JellyfinAPI
 
 /// The Gratis home page. Its rows are the ones the Gratis server lists for the
-/// account, in the server's order, under Continue Watching and Next Up.
+/// account, in the server's order, under Continue Watching and Next Up. On Apple TV
+/// a banner of spotlight titles sits on top.
 ///
 /// Continue Watching and Next Up come from the app's own libraries, so they stay
 /// live while you watch. The server's rows are held as one set by `GratisHomeStore`.
@@ -39,6 +40,12 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
 
     func makeGroups(environment: Empty) async throws -> [any ContentGroup] {
         guard let userSession else { return [] }
+
+        #if os(tvOS)
+        // The banner's titles are asked for alongside the rows.
+        async let banner = GratisSpotlightStore.shared.currentSpotlight(for: userSession)
+        #endif
+
         guard let snapshot = await GratisHomeStore.shared.currentSnapshot(for: userSession) else {
             let groups = try await stockProvider.makeGroups(environment: environment)
 
@@ -49,7 +56,11 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
             return groups
         }
 
-        let groups = serverGroups(snapshot: snapshot)
+        #if os(tvOS)
+        let groups = await serverGroups(snapshot: snapshot, spotlight: banner)
+        #else
+        let groups = serverGroups(snapshot: snapshot, spotlight: nil)
+        #endif
 
         #if DEBUG
         GratisHomeStore.shared.didBuild(groups)
@@ -59,7 +70,14 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
     }
 
     @ContentGroupBuilder
-    private func serverGroups(snapshot: GratisHomeSnapshot) -> [any ContentGroup] {
+    private func serverGroups(snapshot: GratisHomeSnapshot, spotlight: GratisSpotlight?) -> [any ContentGroup] {
+        #if os(tvOS)
+        // No list, or a list with nothing to draw, means no banner.
+        if let spotlight, spotlight.items.isNotEmpty {
+            GratisBannerContentGroup(items: spotlight.items)
+        }
+        #endif
+
         // The ids are fixed so a rebuild keeps each row, and focus, where it is.
         PosterGroup(
             id: "gratis-home-continue-watching",

@@ -1,0 +1,255 @@
+//
+// Swiftfin is subject to the terms of the Mozilla Public
+// License, v2.0. If a copy of the MPL was not distributed with this
+// file, you can obtain one at https://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2026 Jellyfin & Jellyfin Contributors
+//
+
+import JellyfinAPI
+import SwiftUI
+
+/// The banner on top of the Gratis home page. A row of wide cards, one for each
+/// title on the server's Gratis Spotlight list, in the order the server sent.
+struct GratisBannerContentGroup: ContentGroup {
+
+    let id = "gratis-home-banner"
+    let viewModel: GratisBannerViewModel
+
+    var _shouldBeResolved: Bool {
+        viewModel.items.isNotEmpty
+    }
+
+    init(items: [BaseItemDto]) {
+        self.viewModel = GratisBannerViewModel(items: items)
+    }
+
+    @ContentBuilder
+    func body(with viewModel: GratisBannerViewModel) -> some View {
+        GratisBannerRow(viewModel: viewModel)
+    }
+}
+
+/// The banner's titles do not change while the app runs, so a refresh does nothing.
+final class GratisBannerViewModel: ViewModel, WithRefresh {
+
+    let items: [BaseItemDto]
+
+    init(items: [BaseItemDto]) {
+        self.items = items
+
+        super.init()
+    }
+
+    func refresh() {}
+
+    func refresh() async {}
+}
+
+enum GratisBannerLayout {
+
+    /// 8 to 3, the shape of the Android TV banner card. On a 1920 wide screen the
+    /// next card shows at the edge.
+    static let cardSize = CGSize(width: 1600, height: 600)
+    static let cornerRadius: CGFloat = 20
+    static let spacing: CGFloat = 40
+    static let outlineWidth: CGFloat = 6
+    /// How much the focused card grows.
+    static let focusScale: CGFloat = 1.03
+    /// Room around the row for the focused card to grow into.
+    static let verticalPadding: CGFloat = 30
+    static let textWidth: CGFloat = 800
+    static let logoSize = CGSize(width: 600, height: 190)
+}
+
+struct GratisBannerRow: View {
+
+    @FocusState
+    private var focusedID: String?
+
+    @ObservedObject
+    var viewModel: GratisBannerViewModel
+
+    @Router
+    private var router
+
+    @ContentBuilder
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: GratisBannerLayout.spacing) {
+                ForEach(viewModel.items, id: \.id) { item in
+                    Button {
+                        router.route(to: .item(item: item))
+                    } label: {
+                        GratisBannerCard(
+                            item: item,
+                            isFocused: focusedID != nil && focusedID == item.id
+                        )
+                    }
+                    .buttonStyle(GratisBannerButtonStyle())
+                    .focused($focusedID, equals: item.id)
+                    .accessibilityLabel(item.displayTitle)
+                }
+            }
+            .edgePadding(.horizontal)
+            .padding(.vertical, GratisBannerLayout.verticalPadding)
+        }
+        .scrollClipDisabled()
+        .scrollIndicators(.hidden)
+        .focusSection()
+    }
+}
+
+/// Draws the card and nothing else. The card shows its own focus.
+private struct GratisBannerButtonStyle: ButtonStyle {
+
+    @ContentBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.85 : 1)
+    }
+}
+
+/// One spotlight title: its backdrop, an ink fade on the left, the title's logo or
+/// its name, a line of facts in acid capitals and the start of the synopsis.
+struct GratisBannerCard: View {
+
+    let item: BaseItemDto
+    let isFocused: Bool
+
+    private var hasLogo: Bool {
+        item.imageTags?[ImageType.logo.rawValue]?.isNotEmpty == true
+    }
+
+    /// Year, star rating, age rating and two genres.
+    private var facts: String {
+        let genres = (item.genres ?? []).prefix(2).joined(separator: " · ")
+
+        return [
+            item.productionYear.map { "\($0)" },
+            item.communityRating.map { "★ " + String(format: "%.1f", $0) },
+            item.officialRating,
+            genres.isEmpty ? nil : genres,
+        ]
+            .compactMap(\.self)
+            .joined(separator: "   ")
+            .uppercased()
+    }
+
+    @ContentBuilder
+    private var name: some View {
+        Text(item.displayTitle)
+            .font(.title2)
+            .fontWeight(.bold)
+            .foregroundStyle(.white)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+    }
+
+    @ContentBuilder
+    private var logo: some View {
+        if hasLogo {
+            ImageView(
+                item.imageSource(
+                    .logo,
+                    itemID: item.id,
+                    environment: ImageSourceOptions(maxHeight: GratisBannerLayout.logoSize.height)
+                )
+            )
+            .image { image in
+                image
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            }
+            .placeholder { _ in
+                EmptyView()
+            }
+            .failure {
+                name
+            }
+            .frame(
+                maxWidth: GratisBannerLayout.logoSize.width,
+                maxHeight: GratisBannerLayout.logoSize.height,
+                alignment: .bottomLeading
+            )
+        } else {
+            name
+        }
+    }
+
+    @ContentBuilder
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            logo
+
+            Text(facts)
+                .font(.caption)
+                .fontWeight(.bold)
+                .tracking(2)
+                .foregroundStyle(Color.gratisAcid)
+                .lineLimit(1)
+                .padding(.top, 20)
+
+            if let overview = item.overview, overview.isNotEmpty {
+                Text(overview)
+                    .font(.body)
+                    .foregroundStyle(Color(red: 0.93, green: 0.95, blue: 0.91))
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .padding(.top, 12)
+            }
+        }
+        .frame(width: GratisBannerLayout.textWidth, alignment: .leading)
+        .padding(.leading, 56)
+        .padding(.bottom, 44)
+    }
+
+    @ContentBuilder
+    var body: some View {
+        let size = GratisBannerLayout.cardSize
+        let shape = RoundedRectangle(cornerRadius: GratisBannerLayout.cornerRadius)
+
+        ZStack(alignment: .bottomLeading) {
+            Color.gratisInk
+
+            ImageView(
+                item.imageSource(
+                    .backdrop,
+                    itemID: item.id,
+                    environment: ImageSourceOptions(maxWidth: size.width)
+                )
+            )
+            .failure {
+                EmptyView()
+            }
+            .aspectRatio(contentMode: .fill)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+
+            // Ink on the left so the logo and text read on any backdrop.
+            LinearGradient(
+                stops: [
+                    .init(color: Color.gratisInk.opacity(0.95), location: 0),
+                    .init(color: Color.gratisInk.opacity(0.7), location: 0.5),
+                    .init(color: Color.gratisInk.opacity(0), location: 1),
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: size.width * 0.7, height: size.height)
+
+            text
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(shape)
+        .overlay {
+            // Acid marks focus everywhere in Gratis.
+            shape
+                .strokeBorder(Color.gratisAcid, lineWidth: GratisBannerLayout.outlineWidth)
+                .opacity(isFocused ? 1 : 0)
+        }
+        .scaleEffect(isFocused ? GratisBannerLayout.focusScale : 1)
+        .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 30, y: 20)
+        .animation(.easeOut(duration: 0.2), value: isFocused)
+    }
+}

@@ -17,10 +17,10 @@ import UIKit
 /// Fetches the home page rows from the server's Home Screen Sections plugin and
 /// holds one fetched set for a while.
 ///
-/// The server picks some rows again on every request, and the home page is rebuilt
-/// whenever watch data changes. Asking the server on every rebuild would reshuffle
-/// the page each time an episode ends. So one set is kept for `holdDuration` and
-/// handed to every rebuild in that time, as the Gratis Android TV app does.
+/// The server picks some rows again on every request, and a row reads its cards
+/// again whenever the library changes. Asking the server each time would reshuffle
+/// the page under the viewer. So one set is kept for `holdDuration` and handed to
+/// every read and every rebuild in that time, as the Gratis Android TV app does.
 ///
 /// Only `GET` is sent. Nothing here changes the server.
 @MainActor
@@ -403,6 +403,8 @@ final class GratisHomeStore {
 /// - `-GratisDebugHomePluginOff YES` behaves as if the plugin said it is off
 /// - `-GratisDebugHomeSlow YES` behaves as if the server never answered
 /// - `-GratisDebugHomeShortHold YES` keeps a fetched set for one minute, not thirty
+/// - `-GratisDebugHomeSpotlightOff YES` behaves as if the server had no spotlight list
+/// - `-GratisDebugHomeSpotlightSlow YES` behaves as if the spotlight list never arrived
 enum GratisHomeDebugSwitches {
 
     static var pluginOff: Bool {
@@ -415,6 +417,14 @@ enum GratisHomeDebugSwitches {
 
     static var shortHold: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeShortHold")
+    }
+
+    static var spotlightOff: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeSpotlightOff")
+    }
+
+    static var spotlightSlow: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeSpotlightSlow")
     }
 }
 #endif

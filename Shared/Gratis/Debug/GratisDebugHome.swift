@@ -15,7 +15,8 @@ import UIKit
 ///
 /// `status` gains a `home` part: the section list exactly as the server sent it,
 /// when it was fetched, the rows handed to the home page in order with title, shape
-/// and card count, and where the page is scrolled to.
+/// and card count, the spotlight ids in the order received, and where the page is
+/// scrolled to.
 ///
 /// Commands, posted as `gratis.debug.<command>`:
 /// - `homeTop` scrolls the home page to its top
@@ -43,11 +44,13 @@ enum GratisDebugHome {
                 "pluginOff": GratisHomeDebugSwitches.pluginOff,
                 "slow": GratisHomeDebugSwitches.slow,
                 "shortHold": GratisHomeDebugSwitches.shortHold,
+                "spotlightOff": GratisHomeDebugSwitches.spotlightOff,
+                "spotlightSlow": GratisHomeDebugSwitches.spotlightSlow,
             ],
             "groups": store.builtGroups.map(describe),
             "scroll": describeScroll(),
-            // The banner and its trailers are later slices of M5.
-            "spotlight": "not built",
+            "spotlight": describeSpotlight(),
+            // Banner trailers are a later slice of M5.
             "trailer": "not built",
         ]
 
@@ -74,6 +77,33 @@ enum GratisDebugHome {
                         row.patches.map { ($0.value.type?.rawValue ?? "unknown", 1) },
                         uniquingKeysWith: +
                     ),
+                ] as [String: Any]
+            }
+        }
+
+        return value
+    }
+
+    private static func describeSpotlight() -> [String: Any] {
+        let store = GratisSpotlightStore.shared
+
+        var value: [String: Any] = ["found": store.spotlight != nil]
+
+        value["lastAttemptSeconds"] = store.lastAttemptSeconds
+        value["lastFailure"] = store.lastFailure
+
+        if let spotlight = store.spotlight {
+            value["fetchedAt"] = spotlight.fetchedAt.timeIntervalSince1970
+            // In the order the server sent them.
+            value["listedIDs"] = spotlight.listedIDs
+            value["drawnIDs"] = spotlight.items.compactMap(\.id)
+            value["drawn"] = spotlight.items.map { item in
+                [
+                    "id": item.id ?? "",
+                    "title": item.displayTitle,
+                    "type": item.type?.rawValue ?? "",
+                    "hasLogo": item.imageTags?["Logo"] != nil,
+                    "hasOverview": item.overview?.isEmpty == false,
                 ] as [String: Any]
             }
         }
@@ -193,6 +223,18 @@ enum GratisDebugHome {
 protocol GratisDebugHomeRow {
 
     var gratisDebugDescription: [String: Any] { get }
+}
+
+extension GratisBannerContentGroup: GratisDebugHomeRow {
+
+    var gratisDebugDescription: [String: Any] {
+        [
+            "title": "Banner",
+            "shape": "banner",
+            "cards": viewModel.items.count,
+            "cardTitles": viewModel.items.map(\.displayTitle),
+        ]
+    }
 }
 
 extension PosterGroup: GratisDebugHomeRow {
