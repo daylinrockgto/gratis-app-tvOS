@@ -32,14 +32,14 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
-| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>` |
+| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab uses `GratisHomeContentGroupProvider` in place of the stock provider |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
 | `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo |
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
-| `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap` and `skipCredits`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
+| `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
 | `Swiftfin tvOS/Components/ColorPicker/ColorPickerDefaults.swift` | The default accent option is titled Gratis |
 | `Swiftfin tvOS/Resources/Assets.xcassets/AppIcons` | Removed. Upstream alternate icons, not used on tvOS |
 | `Shared/Resources/Assets.xcassets/jellyfin-blob-blue.imageset` | Removed. Nothing shows the Jellyfin logo now |
@@ -79,6 +79,8 @@ List each finished feature with the milestone it belongs to.
 | A title's page opens with focus on Play. Upstream asks for that once, before the page has its content, and on Apple TV focus could land on a genre chip. Daylin decided on 2026-12-04 that it must be Play every time | M4 | Works on a real Apple TV on 2026-12-04. 33 title pages were opened from the home page with a real Select on a card, in three runs. In the last two runs focus was on Play at 1.6 seconds and at 4.8 seconds after Select on 22 of 22. In the first run it was on Play at about 5 seconds on 10 of 11, and one page had focus on nothing then. That run followed 2160p playback with the Apple TV short of memory, a capture of that page failed, and the same card opened on Play in the next run. Focus was never on a genre chip or any other control. tvOS focus engine as the app reports it, and screen captures of three pages showing Play lit |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
+| The Apple TV home page draws the rows the Gratis server lists for the account, in the server's order, under Continue Watching and Next Up. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator on 2026-12-03 from the app's own report and screenshots. Not run on a real Apple TV and not seen by a person. The banner and its trailers are not built. See Home page |
+
 ## Server preset
 
 The server address is not in git. Add this line to `XcodeConfig/DevelopmentTeam.xcconfig`, which git ignores, using the address from `CLAUDE.local.md`.
@@ -103,7 +105,7 @@ A debug build on tvOS also stands in for the remote. `Shared/Gratis/Debug/Gratis
 xcrun simctl spawn booted notifyutil -p gratis.debug.<command>
 ```
 
-The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`, `subtitleNext`, `subtitleOff` and `status`. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `subtitleNext` and `subtitleOff` call what the subtitle menu calls, without opening the menu. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
+The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`, `subtitleNext`, `subtitleOff` and `status`, plus the home page commands listed under Home page. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `subtitleNext` and `subtitleOff` call what the subtitle menu calls, without opening the menu. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
 
 Since 2026-12-03 `status` also holds the device clock, so a position can be timed against it, and a `display` part with what tvOS says about the screen. That is whether content matching is on, whether a mode switch is in progress, the refresh rate and dynamic range the player asked for, and the refresh rate the screen is running at. The dynamic range is read as a number. On this Apple TV it was 1 for SDR, 4 for HDR10 and HDR10+ and 5 for Dolby Vision. The engine part also has the subtitle track MPV has selected, whether a first frame has been drawn, the frames dropped by the decoder and by the output, the file's frame rate and the time the last start and the last seek took.
 
@@ -616,6 +618,81 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 - The build without the fix froze in two of three tries. The position stopped just past the point Skip landed on and stayed there for more than 20 seconds while the player reported playing, with two cached ranges. The third try carried on.
 - The build with the fix carried on past the point in three of three tries, and MPV reported no kept ranges.
+
+## Home page
+
+M5 work. It lives on the `gratis/m5-home` branch and is not merged. Only the first slice is built: the rows. The banner of spotlight titles and its trailers are not built.
+
+### What it does
+
+On Apple TV the Home tab asks the Gratis server's Home Screen Sections plugin which rows to draw for the account. iPhone and iPad keep the stock home.
+
+- The page is Continue Watching, Next Up, then the server's rows in the server's order, each titled with the server's title.
+- Continue Watching and Next Up come from the app's own libraries, so they change as you watch. The server's own versions of those rows are skipped.
+- Continue Watching is a plain landscape row. The stock full screen picture is not used.
+- A row's cards are landscape or portrait as the server says. Every card the server sends is drawn. There is no cap.
+- A row with no cards is left out. A row whose own request failed is left out and the rest are drawn.
+- The server may list the same section more than once. The section name with its additional data is the identity, and a repeat of the same pair is dropped.
+- Row ids are fixed, so a rebuild keeps each row where it is.
+
+### The hold
+
+The server picks some rows again on every request. So one fetched set is kept for 30 minutes and handed to every rebuild of the page in that time. Reading a row again does not ask the server.
+
+When the set is older than 30 minutes, a new one is fetched and the server's rows are swapped as a set. That happens at three moments: when playback ends, when the app comes back to the foreground, and when the home page returns after more than a minute on another page. If the new fetch fails or brings nothing, the rows on screen stay and the fetch is tried again later, not sooner than a minute.
+
+Cards carry the watch data that came with the fetch the first time they are drawn. Later reads of the same set leave watch data alone, so an old answer cannot undo what the app has learned since.
+
+### The fallback
+
+The stock home is drawn, full screen row included, when the plugin says it is off, when a request fails, or when the whole fetch takes more than 20 seconds. The Recently Added and Recently Played settings apply there as before. The server is asked again the next time the page is built.
+
+### How it is built
+
+New files only, apart from one line in `MainTabView.swift` and one string.
+
+| File | Job |
+| --- | --- |
+| `Shared/Gratis/Home/GratisHomeContentGroupProvider.swift` | The provider for the Home tab. Builds the rows, or hands over to the stock provider |
+| `Shared/Gratis/Home/GratisHomeStore.swift` | Fetches the rows, holds one set, and asks for a rebuild when the set is too old. Only `GET` is sent |
+| `Shared/Gratis/Home/GratisHomeSectionLibrary.swift` | One server row as a library, so it draws as an ordinary `PosterGroup` |
+| `Shared/Gratis/Home/GratisHomeModels.swift` | The section, the row and the fetched set |
+| `Shared/Gratis/Debug/GratisDebugHome.swift` | The home part of the debug report and the scroll commands |
+
+One thing found on the way, read in the code and not tested. Upstream's stock home does not look as if it rebuilds itself when the account's libraries change. Its provider publishes those changes under a type the page does not listen to. The Gratis provider publishes them under the type the page does listen to.
+
+### Debug aids
+
+Debug builds on tvOS only. None of them changes the server.
+
+- The debug `status` command writes a `home` part. It holds the section list exactly as the server sent it, when it was fetched, each row the server sent with its card count, each row handed to the page in order with its title, shape and every card title, how many times the page was built, and where the page is scrolled to.
+- `gratis.debug.homeTop`, `gratis.debug.homeDown` and `gratis.debug.homeUp` scroll the home page. `gratis.debug.homeRow0` to `gratis.debug.homeRow39` scroll it so that row is near the top. They set the scroll position. They do not move focus.
+- `-GratisDebugHomePluginOff YES` behaves as if the plugin said it is off. Nothing is asked of the server.
+- `-GratisDebugHomeSlow YES` behaves as if the server never answered. The app waits out its own 20 seconds and nothing is sent.
+- `-GratisDebugHomeShortHold YES` keeps a fetched set for one minute, not thirty.
+
+### Checked in the Simulator on 2026-12-03
+
+**Simulator only. Nothing here was run on a real Apple TV and nobody held a remote.** Results are the app's own report and screenshots.
+
+- The rows drawn were the sections received, less Continue Watching / Next Up and the empty My List, in the same order with the same titles. Card counts matched row by row, from 4 to 62 cards. The three Because You Watched rows were landscape and the rest portrait. A screenshot of every row was taken and three were looked at.
+- In one launch the server listed the same genre twice. The repeat was dropped, so that launch had two genre rows.
+- The whole fetch took 1.2 to 1.8 seconds.
+- An episode was played to its end and into the next one, then Back. The server's rows, their cards and their fetch time did not change, and the page was not rebuilt.
+- With the hold cut to a minute, 75 seconds of playback and Back swapped the server's rows as a set, with one rebuild. Continue Watching and Next Up kept the same cards.
+- With the hold cut to a minute and focus on the first Continue Watching card, sending the app to the background and back swapped the server's rows. Focus was on the same card before and after.
+- The plugin off switch gave the stock home with its full screen row. The slow switch showed the spinner, then gave the stock home after 20.07 seconds.
+- Both schemes build.
+
+### Not checked
+
+- Anything on a real Apple TV. Speed, memory and scrolling there are unknown.
+- Anything with a remote. Moving focus through the rows, and what happens to focus when it sits on a server row that is swapped away.
+- That Continue Watching and Next Up change after watching. That is upstream's own behaviour and those two rows use upstream's libraries, but it was not shown in this run because the episode played was finished, not left part way.
+- The Recently Added and Recently Played switches in the fallback. The stock provider is called as it is, so they should apply. They were not toggled.
+- The iPhone and iPad home. Its code path is not changed. It was not looked at.
+- A real plugin that is off and a real slow server. Only the debug switches were used, because the server is never changed for a test.
+- The page background on the new home is the blurred picture upstream draws behind every tab, not plain ink.
 
 ## M4 check still owed
 
