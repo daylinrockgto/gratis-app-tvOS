@@ -6,11 +6,13 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import AVFoundation
 import JellyfinAPI
 import SwiftUI
 
 /// The banner on top of the Gratis home page. A row of wide cards, one for each
 /// title on the server's Gratis Spotlight list, in the order the server sent.
+/// The card focus rests on plays its trailer. See `GratisBannerTrailer`.
 struct GratisBannerContentGroup: ContentGroup {
 
     let id = "gratis-home-banner"
@@ -70,8 +72,14 @@ struct GratisBannerRow: View {
     @ObservedObject
     var viewModel: GratisBannerViewModel
 
+    @ObservedObject
+    private var trailer = GratisBannerTrailer.shared
+
     @Router
     private var router
+
+    @State
+    private var leaveCheck: Task<Void, Never>?
 
     @ContentBuilder
     var body: some View {
@@ -83,7 +91,9 @@ struct GratisBannerRow: View {
                     } label: {
                         GratisBannerCard(
                             item: item,
-                            isFocused: focusedID != nil && focusedID == item.id
+                            isFocused: focusedID != nil && focusedID == item.id,
+                            trailerPlayer: trailer.hostID != nil && trailer.hostID == item.id ? trailer.player : nil,
+                            isTrailerShowing: trailer.isShowing && trailer.hostID == item.id
                         )
                     }
                     .buttonStyle(GratisBannerButtonStyle())
@@ -97,7 +107,74 @@ struct GratisBannerRow: View {
         .scrollClipDisabled()
         .scrollIndicators(.hidden)
         .focusSection()
+        .onChange(of: focusedID) { _, newValue in
+            focusChanged(to: newValue)
+        }
+        .onChange(of: trailer.resumeCount) {
+            // The main player closed or the app came back. A card that kept focus
+            // starts its three seconds again.
+            focusChanged(to: focusedID)
+        }
+        .onDisappear {
+            leaveCheck?.cancel()
+            trailer.release(because: "the home page went away")
+        }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: GratisBannerRow.debugMove)) { notification in
+            debugMove(by: notification.object as? Int ?? 0)
+        }
+        #endif
     }
+
+    private func focusChanged(to id: String?) {
+        leaveCheck?.cancel()
+
+        if let id, let item = viewModel.items.first(where: { $0.id == id }) {
+            trailer.select(item)
+            return
+        }
+
+        // No banner card has focus. That is either the viewer moving to another row
+        // or focus being nowhere for a moment while rows load or rebuild. Only the
+        // first stops the trailer, so wait until focus is somewhere.
+        leaveCheck = Task { @MainActor in
+            for _ in 0 ..< 240 {
+                try? await Task.sleep(for: .milliseconds(250))
+
+                guard !Task.isCancelled, focusedID == nil else { return }
+
+                if Self.isFocusSomewhere {
+                    trailer.stop()
+                    return
+                }
+            }
+        }
+    }
+
+    /// True when the focus engine has a focused item, anywhere in the app.
+    private static var isFocusSomewhere: Bool {
+        UIApplication.shared
+            .connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .contains { UIFocusSystem.focusSystem(for: $0)?.focusedItem != nil }
+    }
+
+    #if DEBUG
+    /// Posted by the debug remote with a step as its object. Moves focus along the
+    /// banner, which the Simulator used for checks has no remote to do.
+    static let debugMove = Notification.Name("GratisDebugBannerMove")
+
+    private func debugMove(by step: Int) {
+        let ids = viewModel.items.compactMap(\.id)
+
+        guard ids.isNotEmpty else { return }
+
+        let current = focusedID.flatMap { ids.firstIndex(of: $0) } ?? 0
+
+        focusedID = ids[min(max(current + step, 0), ids.count - 1)]
+    }
+    #endif
 }
 
 /// Draws the card and nothing else. The card shows its own focus.
@@ -116,6 +193,11 @@ struct GratisBannerCard: View {
 
     let item: BaseItemDto
     let isFocused: Bool
+    /// The trailer player, when this is the card it plays in.
+    var trailerPlayer: AVPlayer?
+    /// True once the trailer's first frame is drawn. The picture covers the still
+    /// and the synopsis steps aside. The logo and the facts stay.
+    var isTrailerShowing = false
 
     private var hasLogo: Bool {
         item.imageTags?[ImageType.logo.rawValue]?.isNotEmpty == true
@@ -197,6 +279,7 @@ struct GratisBannerCard: View {
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
                     .padding(.top, 12)
+                    .opacity(isTrailerShowing ? 0 : 1)
             }
         }
         .frame(width: GratisBannerLayout.textWidth, alignment: .leading)
@@ -226,6 +309,16 @@ struct GratisBannerCard: View {
             .frame(width: size.width, height: size.height)
             .clipped()
 
+            // The trailer plays here, over the still and under the text.
+            if let trailerPlayer, let id = item.id {
+                GratisBannerTrailerView(player: trailerPlayer) {
+                    GratisBannerTrailer.shared.didDrawFirstFrame(in: id)
+                }
+                .frame(width: size.width, height: size.height)
+                .clipped()
+                .opacity(isTrailerShowing ? 1 : 0)
+            }
+
             // Ink on the left so the logo and text read on any backdrop.
             LinearGradient(
                 stops: [
@@ -251,5 +344,6 @@ struct GratisBannerCard: View {
         .scaleEffect(isFocused ? GratisBannerLayout.focusScale : 1)
         .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 30, y: 20)
         .animation(.easeOut(duration: 0.2), value: isFocused)
+        .animation(.easeInOut(duration: GratisBannerTrailer.fade), value: isTrailerShowing)
     }
 }

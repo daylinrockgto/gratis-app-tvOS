@@ -405,6 +405,9 @@ final class GratisHomeStore {
 /// - `-GratisDebugHomeShortHold YES` keeps a fetched set for one minute, not thirty
 /// - `-GratisDebugHomeSpotlightOff YES` behaves as if the server had no spotlight list
 /// - `-GratisDebugHomeSpotlightSlow YES` behaves as if the spotlight list never arrived
+/// - `-GratisDebugHomeNoAutoplay YES` behaves as if tvOS had video previews switched off
+/// - `-GratisDebugHomeNoTrailers YES` behaves as if no title had a trailer file
+/// - `-GratisDebugHomeShortTrailer YES` ends a banner trailer after ten seconds
 enum GratisHomeDebugSwitches {
 
     static var pluginOff: Bool {
@@ -425,6 +428,18 @@ enum GratisHomeDebugSwitches {
 
     static var spotlightSlow: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeSpotlightSlow")
+    }
+
+    static var noAutoplay: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeNoAutoplay")
+    }
+
+    static var noTrailers: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeNoTrailers")
+    }
+
+    static var shortTrailer: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeShortTrailer")
     }
 }
 #endif

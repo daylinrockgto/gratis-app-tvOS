@@ -7,6 +7,7 @@
 //
 
 #if DEBUG && os(tvOS)
+import AVFoundation
 import Foundation
 import UIKit
 
@@ -15,19 +16,23 @@ import UIKit
 ///
 /// `status` gains a `home` part: the section list exactly as the server sent it,
 /// when it was fetched, the rows handed to the home page in order with title, shape
-/// and card count, the spotlight ids in the order received, and where the page is
-/// scrolled to.
+/// and card count, the spotlight ids in the order received, what the banner trailer
+/// is doing, and where the page is scrolled to.
 ///
 /// Commands, posted as `gratis.debug.<command>`:
 /// - `homeTop` scrolls the home page to its top
 /// - `homeDown` and `homeUp` scroll it by most of a screen
 /// - `homeRow0` to `homeRow39` scroll it so that row is near the top
+/// - `homeBannerNext` and `homeBannerPrev` move focus one card along the banner
 ///
-/// These set the scroll position directly. They do not move focus.
+/// The scroll commands set the scroll position directly. They do not move focus.
+/// Nothing here can move focus off the banner. tvOS only takes a focus request
+/// from where focus already is, so that needs a remote.
 @MainActor
 enum GratisDebugHome {
 
-    static let commands = ["homeTop", "homeDown", "homeUp"] + (0 ..< 40).map { "homeRow\($0)" }
+    static let commands = ["homeTop", "homeDown", "homeUp", "homeBannerNext", "homeBannerPrev"]
+        + (0 ..< 40).map { "homeRow\($0)" }
 
     // MARK: - Report
 
@@ -46,12 +51,14 @@ enum GratisDebugHome {
                 "shortHold": GratisHomeDebugSwitches.shortHold,
                 "spotlightOff": GratisHomeDebugSwitches.spotlightOff,
                 "spotlightSlow": GratisHomeDebugSwitches.spotlightSlow,
+                "noAutoplay": GratisHomeDebugSwitches.noAutoplay,
+                "noTrailers": GratisHomeDebugSwitches.noTrailers,
+                "shortTrailer": GratisHomeDebugSwitches.shortTrailer,
             ],
             "groups": store.builtGroups.map(describe),
             "scroll": describeScroll(),
             "spotlight": describeSpotlight(),
-            // Banner trailers are a later slice of M5.
-            "trailer": "not built",
+            "trailer": describeTrailer(),
         ]
 
         value["builtAt"] = store.builtAt?.timeIntervalSince1970
@@ -111,6 +118,59 @@ enum GratisDebugHome {
         return value
     }
 
+    /// What the banner trailer is doing. The trailer's address is never written,
+    /// because it carries the account's token.
+    private static func describeTrailer() -> [String: Any] {
+        let trailer = GratisBannerTrailer.shared
+        let now = Date.now
+
+        var value: [String: Any] = [
+            "phase": trailer.phase.rawValue,
+            "isShowing": trailer.isShowing,
+            "hasPlayer": trailer.player != nil,
+            "autoplayAllowed": trailer.isAutoplayAllowed,
+            "videoAutoplayEnabled": UIAccessibility.isVideoAutoplayEnabled,
+            "reduceMotion": UIAccessibility.isReduceMotionEnabled,
+            "knownTrailers": trailer.knownTrailers,
+            // Seconds before this report, oldest first.
+            "events": trailer.events.map { "\(String(format: "%.1f", now.timeIntervalSince($0.0)))s ago: \($0.1)" },
+        ]
+
+        value["selectedID"] = trailer.selectedID
+        value["selectedTitle"] = trailer.selectedID == nil ? nil : trailer.selectedTitle
+        value["hostID"] = trailer.hostID
+        value["lastError"] = trailer.lastError
+
+        if let selectedAt = trailer.selectedAt, let firstFrameAt = trailer.firstFrameAt {
+            value["secondsFromFocusToFirstFrame"] = firstFrameAt.timeIntervalSince(selectedAt)
+        }
+
+        if let player = trailer.player {
+            var playerValue: [String: Any] = [
+                "rate": player.rate,
+                "isMuted": player.isMuted,
+                "volume": player.volume,
+                "preventsDisplaySleep": player.preventsDisplaySleepDuringVideoPlayback,
+                "allowsExternalPlayback": player.allowsExternalPlayback,
+                "hasItem": player.currentItem != nil,
+            ]
+
+            if let item = player.currentItem {
+                playerValue["seconds"] = item.currentTime().seconds
+                playerValue["duration"] = item.duration.seconds.isFinite ? item.duration.seconds : -1
+                playerValue["status"] = item.status.rawValue
+                playerValue["width"] = Double(item.presentationSize.width)
+                playerValue["height"] = Double(item.presentationSize.height)
+                playerValue["soundTracks"] = item.tracks.count(where: { $0.assetTrack?.mediaType == .audio })
+                playerValue["pictureTracks"] = item.tracks.count(where: { $0.assetTrack?.mediaType == .video })
+            }
+
+            value["player"] = playerValue
+        }
+
+        return value
+    }
+
     private static func describe(_ group: any ContentGroup) -> [String: Any] {
         var value: [String: Any] = [
             "id": group.id,
@@ -136,12 +196,23 @@ enum GratisDebugHome {
         var y = scrollView.contentOffset.y
 
         switch command {
+        case "homeBannerNext":
+            NotificationCenter.default.post(name: GratisBannerRow.debugMove, object: 1)
+            return
+
+        case "homeBannerPrev":
+            NotificationCenter.default.post(name: GratisBannerRow.debugMove, object: -1)
+            return
+
         case "homeTop":
             y = top
+
         case "homeDown":
             y += step
+
         case "homeUp":
             y -= step
+
         default:
             guard let index = Int(command.dropFirst("homeRow".count)) else { return }
 
