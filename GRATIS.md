@@ -59,11 +59,11 @@ List each finished feature with the milestone it belongs to.
 | Feature | Milestone | State |
 | --- | --- | --- |
 | Clean upstream build runs in the tvOS Simulator | M1 | Builds and runs on Xcode 27.2 in the Apple TV 4K (4th generation) simulator. Build command is in `CLAUDE.md` |
-| Server preset. A fresh install connects to the address in `GRATIS_SERVER_URL` and opens sign in. If it cannot connect, the server screen opens with the address filled in | M3 | Done in the Simulator. Not yet checked on a real Apple TV |
-| Display name Gratis, bundle identifier `com.daylinrockwood.gratis` and URL scheme `gratis` | M2 | Done |
+| Server preset. A fresh install connects to the address in `GRATIS_SERVER_URL` and opens sign in. If it cannot connect, the server screen opens with the address filled in | M3 | Done. Checked on a real Apple TV on 2026-12-02. A fresh install went straight to sign in with the Gratis server already selected, and sign in loaded the library. The unreachable server path was checked in the Simulator only |
+| Display name Gratis, bundle identifier `com.daylinrockwood.gratis` and URL scheme `gratis` | M2 | Done. The app installs on a real Apple TV as Gratis, checked on 2026-12-02 |
 | Acid accent by default with ink on anything drawn over acid | M2 | Checked in the Simulator on sign in, home, film and series pages, the TV shows library, search, settings and About |
 | Maker line on the splash and in settings. Credit to Jellyfin and Swiftfin in About | M2 | Checked in the Simulator |
-| App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon, splash and sign in checked in the Simulator. Top Shelf checked as an image only. Not yet checked on a real Apple TV |
+| App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon and its layers checked on a real Apple TV on 2026-12-02. The Top Shelf image is not confirmed on the device yet |
 | Skip button for intros, recaps and credits. It shows for 8 seconds when the segment starts and returns on any remote press while the segment lasts | M4 | Simulator only, with presses sent by the debug remote. Not checked with a real remote |
 | Credits skip by themselves on an episode when another episode follows and the account has next episode autoplay on. Films and the last episode keep their credits and offer Skip | M4 | Simulator only. Not checked on a real Apple TV |
 | The subtitle track on every item is the one the server chooses for the account | M4 | Simulator only. Not checked on a real Apple TV |
@@ -107,9 +107,19 @@ xcrun --sdk macosx swift Tools/Gratis/GenerateArtwork.swift <path to the Logo fo
 
 The script scales the source files and places them on ink. It does not redraw anything.
 
-## M2 check still owed
+## Device checks
 
-M2 is done when the app installs on a real Apple TV as Gratis. That install, the layered icon, the Top Shelf image and the player overlay have not been checked on a device yet.
+The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 4K (2nd generation) on tvOS 27.2, signed with a development team and installed from this Mac.
+
+| Check | Milestone | Result on the Apple TV |
+| --- | --- | --- |
+| Installs as Gratis with the Gratis icon on the home screen | M2 | Pass |
+| The icon's layers move when focused | M2 | Pass |
+| Top Shelf image shows when the app is in the top row | M2 | Not confirmed. The answer given was about the home page inside the app, which has no banner or trailer slider yet. That is M5 work |
+| A fresh install goes straight to sign in with no server prompt | M3 | Pass. The server screen can still be reached to pick another server, and the Gratis server is already selected |
+| Sign in with Quick Connect and the library loads | M3 | Pass |
+
+To build for the device, take its id from `xcodebuild -showdestinations` and use `-destination "platform=tvOS,id=<id>"` with `-allowProvisioningUpdates`. Selecting it by name fails because it is listed twice. Install the app from `Debug-appletvos` with `xcrun devicectl device install app`. The debug remote works on the device too. Post a command with `xcrun devicectl device notification post --name gratis.debug.<command>` and fetch `status.json` with `xcrun devicectl device copy from`.
 
 ## Upstream branding still to remove
 
