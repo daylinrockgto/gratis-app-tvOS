@@ -110,6 +110,9 @@ final class MediaSegmentObserver: MediaSessionObserver, VideoPlayerOverlayAction
                   ) else { return }
 
             mediaSession.seek(to: target)
+
+            // Gratis: Skip pressed during a pause carries on playing.
+            GratisPlayback.resumeAfterSkip(mediaSession)
         }]
     }
 }

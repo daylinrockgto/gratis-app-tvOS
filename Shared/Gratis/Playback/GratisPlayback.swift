@@ -26,6 +26,11 @@ enum GratisPlayback {
     /// Upstream only brings the controls up, and a second press pauses.
     static let playPausePausesWithControlsHidden = true
 
+    /// On Apple TV, a pause inside an intro, a recap or credits keeps the Skip button on screen
+    /// with focus. With the controls up it sits above them. Select then skips and carries on
+    /// playing. The Gratis Android TV app does the same. Upstream hides the button behind the controls.
+    static let skipStaysUpWhilePaused = true
+
     /// Extra options for the MPV player.
     ///
     /// MPV keeps each stretch of the file it has read and joins two of them when playback
@@ -58,6 +63,16 @@ enum GratisPlayback {
         default:
             L10n.skip
         }
+    }
+
+    /// Skip pressed during a pause carries on playing from where it lands.
+    @MainActor
+    static func resumeAfterSkip(_ mediaSession: MediaSession) {
+        #if os(tvOS)
+        guard skipStaysUpWhilePaused, mediaSession.playbackRequestStatus == .paused else { return }
+
+        mediaSession.setPlaybackRequestStatus(status: .playing)
+        #endif
     }
 
     /// Credits skip by themselves on an episode when another episode will follow.

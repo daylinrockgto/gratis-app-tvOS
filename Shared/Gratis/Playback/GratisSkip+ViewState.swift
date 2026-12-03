@@ -14,6 +14,92 @@ extension VideoPlayer.ViewState {
         mediaSession?.playbackItem?.segments?.gratisSkip
     }
 
+    /// Paused inside an intro, a recap or credits on Apple TV. The Skip button stays up until playback resumes.
+    var gratisIsPausedInSegment: Bool {
+        #if os(tvOS)
+        GratisPlayback.skipStaysUpWhilePaused
+            && mediaSession?.playbackRequestStatus == .paused
+            && gratisSkip?.isInsideSegment == true
+            && overlayActions.isNotEmpty
+        #else
+        false
+        #endif
+    }
+
+    /// The Skip button is drawn above the controls, not in its usual corner.
+    var gratisDrawsSkipAboveControls: Bool {
+        presentation == .controls && gratisIsPausedInSegment
+    }
+
+    /// The focus name of a Skip button. The copy above the controls has its own name, so focus
+    /// is tracked correctly while one copy leaves and the other arrives.
+    func gratisSkipFocusID(_ id: OverlayAction.ID, aboveControls: Bool? = nil) -> String {
+        (aboveControls ?? gratisDrawsSkipAboveControls) ? id.focusID + ".aboveControls" : id.focusID
+    }
+
+    /// During a pause the Skip button keeps focus, above the controls and in its corner once Back has hidden them.
+    private var gratisSkipHoldsFocus: Bool {
+        gratisIsPausedInSegment && (presentation == .hidden || presentation == .controls)
+    }
+
+    /// Looks after focus when a Skip button comes or goes on Apple TV.
+    /// Returns `true` when Gratis handled it and upstream should leave focus alone.
+    func gratisUpdateSkipFocus(previousIDs: [OverlayAction.ID]) -> Bool {
+        #if os(tvOS)
+        guard GratisPlayback.skipStaysUpWhilePaused else { return false }
+
+        if gratisSkipHoldsFocus, isPresentingOverlayActions {
+            gratisFocusSkip()
+            return true
+        }
+
+        // The button above the controls has gone and the controls are still up, as after
+        // Play/Pause resumes. Focus goes back to the progress bar, not to the nearest button.
+        if presentation == .controls, previousIDs.isNotEmpty, !isPresentingOverlayActions {
+            gratisFocusProgress()
+            return true
+        }
+        #endif
+
+        return false
+    }
+
+    #if os(tvOS)
+    /// A button that is new on screen cannot take focus in the same pass, and the focus engine
+    /// makes its own choice when a focused button leaves. So each request is checked again shortly after.
+    private func gratisFocusSkip(isRetry: Bool = false, retries: Int = 3) {
+        guard gratisSkipHoldsFocus,
+              isPresentingOverlayActions,
+              let first = overlayActions.first else { return }
+
+        if !isRetry || !isOverlayActionFocused {
+            focusCoordinator.focus(gratisSkipFocusID(first.id))
+        }
+
+        guard retries > 0 else { return }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.gratisFocusSkip(isRetry: true, retries: retries - 1)
+        }
+    }
+
+    private func gratisFocusProgress(isRetry: Bool = false, retries: Int = 3) {
+        guard presentation == .controls, !isPresentingOverlayActions else { return }
+
+        let target = mediaSession?.item.isLiveStream == true ? Focus.controls : Focus.progress
+
+        if !isRetry || !focusCoordinator.focusedIDs.contains(target) {
+            focusCoordinator.focus(target)
+        }
+
+        guard retries > 0 else { return }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.gratisFocusProgress(isRetry: true, retries: retries - 1)
+        }
+    }
+    #endif
+
     /// The controls cover the Skip button on Apple TV, so it comes up when they leave.
     /// This also covers an intro at the very start, when the player opens with its controls up.
     func gratisControlsDidHide() {
@@ -41,6 +127,14 @@ extension VideoPlayer.ViewState {
         // The button is already up. Keep it up and let the press do its usual job.
         if isPresentingOverlayActions {
             skip.remotePress()
+            return false
+        }
+
+        // Paused with the controls up, a Skip button the viewer pushed away stays away,
+        // so the arrows can move around the controls.
+        if GratisPlayback.skipStaysUpWhilePaused,
+           presentation == .controls,
+           mediaSession?.playbackRequestStatus == .paused {
             return false
         }
 

@@ -24,8 +24,23 @@ extension VideoPlayer {
         @State
         private var offsets: [ViewState.OverlayAction.ID: CGFloat] = [:]
 
+        // Gratis: `true` for the copy the Apple TV controls draw above themselves during a pause.
+        private let gratisIsAboveControls: Bool
+
+        init(gratisIsAboveControls: Bool = false) {
+            self.gratisIsAboveControls = gratisIsAboveControls
+        }
+
+        // Gratis: each copy has its own focus name.
+        private func focusID(_ action: ViewState.OverlayAction) -> String {
+            viewState.gratisSkipFocusID(action.id, aboveControls: gratisIsAboveControls)
+        }
+
         private var actions: [ViewState.OverlayAction] {
-            viewState.visibleElements.contains(.overlayActions) ? viewState.overlayActions : []
+            // Gratis: only one copy draws the button at a time.
+            guard viewState.gratisDrawsSkipAboveControls == gratisIsAboveControls else { return [] }
+
+            return viewState.visibleElements.contains(.overlayActions) ? viewState.overlayActions : []
         }
 
         @ContentBuilder
@@ -48,7 +63,7 @@ extension VideoPlayer {
             .focusSection()
             .onMoveCommand { direction in
                 if direction == .left || direction == .right,
-                   let action = actions.first(where: { $0.id.focusID == focusedAction }) {
+                   let action = actions.first(where: { focusID($0) == focusedAction }) {
                     dismissOverlayAction(action, towards: direction == .left ? .left : .right)
                 } else if viewState.presentation == .hidden, direction == .up || direction == .down {
                     viewState.showControls()
@@ -86,7 +101,7 @@ extension VideoPlayer {
                         }
                     }
                     .buttonStyle(OverlayActionButtonStyle())
-                    .coordinatedFocus(action.id.focusID, selection: $focusedAction)
+                    .coordinatedFocus(focusID(action), selection: $focusedAction)
                     .offset(x: offsets[action.id] ?? 0)
                     .opacity(1 - min(abs(offsets[action.id] ?? 0) / 60, 1))
                     #if os(iOS)

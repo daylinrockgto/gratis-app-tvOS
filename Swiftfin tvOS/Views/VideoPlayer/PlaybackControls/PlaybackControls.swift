@@ -44,6 +44,10 @@ extension VideoPlayer {
             var viewState = viewState
 
             VStack(spacing: 0) {
+                // Gratis: a pause inside an intro, a recap or credits keeps the Skip button up, above the controls.
+                OverlayActions(gratisIsAboveControls: true)
+                    .padding(.bottom, 30)
+
                 Toolbar()
                     .isVisible(viewState.visibleElements.contains(.toolbar))
                     .enabled(viewState.visibleElements.contains(.toolbar))
