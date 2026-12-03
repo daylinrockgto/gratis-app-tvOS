@@ -70,7 +70,7 @@ List each finished feature with the milestone it belongs to.
 | The subtitle track on every item is the one the server chooses for the account | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. A track changed or turned off during an episode did not carry over to the next one. Not watched by a person |
 | Library playback survey, direct play against transcode | M4 | Done in the Simulator and on a real Apple TV on 2026-12-02 and again on 2026-12-03. See Playback notes. The device runs were read from the player's own report and from screen captures. Nobody watched or listened |
 | MPV keeps one cached stretch of the file, so playback no longer freezes after Skip and a jump back | M4 | Fixed on a real Apple TV. On 2026-12-03 the build without the fix froze there in two of three tries and the build with the fix carried on in three of three. Read from the player's report |
-| Play/Pause with the controls hidden pauses on the first press and brings the controls up. Upstream only brought the controls up | M4 | Checked in the Simulator on 2026-12-03 with the debug remote. Not yet checked on the Apple TV or with a real remote. See How Play/Pause behaves |
+| Play/Pause with the controls hidden pauses on the first press and brings the controls up. Upstream only brought the controls up | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and screen captures. Not checked with a real remote. See How Play/Pause behaves |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
 ## Server preset
@@ -139,6 +139,7 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | Subtitle track after the next episode starts | M4 | 2026-12-03. The server's English track, also after the track was changed or turned off in the episode before. Player's report |
 | Twenty format samples again on the build with the fix | M4 | 2026-12-03. All 20 played. 17 direct play and 3 transcode, the same as on 2026-12-02. A screen capture of each shows a picture |
 | Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-03. 21 to 43 frames dropped in the first 3 seconds of each start, then none for four minutes. Player's report. Not watched |
+| Play/Pause with the controls hidden pauses on the first press | M4 | 2026-12-03, on the build of `main` after pull request 6. One press paused and brought the controls up in 2 of 2 tries, and the position stayed put for 13 seconds. A second press resumed. Player's report and screen captures, debug remote |
 
 To build for the device, take its id from `xcodebuild -showdestinations` and use `-destination "platform=tvOS,id=<id>"` with `-allowProvisioningUpdates`. Selecting it by name fails because it is listed twice. Install the app from `Debug-appletvos` with `xcrun devicectl device install app`. The debug remote works on the device too. Post a command with `xcrun devicectl device notification post --name gratis.debug.<command>` and fetch `status.json` with `xcrun devicectl device copy from`.
 
@@ -362,6 +363,14 @@ Pausing inside an intro, a recap or credits. This is what the app does today. It
 
 Checked in the Simulator on 2026-12-03 with the debug remote and two screenshots.
 
+Checked on the Apple TV the same day, on the build of `main` after pull request 6. **Nobody watched the TV or held the remote.** The presses were the debug remote, and the results are the player's report and screen captures.
+
+- Controls hidden and playing, twice. One press paused. The position did not move in 13 seconds on the device clock and the controls were up. A capture shows the controls with the paused mark at 3:42. A second press resumed and the position ran in step with the clock.
+- Paused, then Back to hide the controls. One press resumed and brought the controls up.
+- Skip Intro up with focus, controls hidden. One press paused at 0:48 and brought the controls up. A capture shows the controls and no Skip button. Focus was on the progress bar. Up changed nothing on screen. Select resumed from 0:48 and did not skip. Ten seconds later the controls left and Skip Intro came back with focus, ink on acid in the capture.
+
+The debug remote calls the handler a real Play/Pause press reaches. It cannot show whether the system also sends the press somewhere else, so one press on the real remote still has to be tried. That is check 7 under Needs a person.
+
 ### Playback froze after Skip and a jump back
 
 Found in the Simulator on 2026-12-02 and repeated seven times across two series. Fixed in the Simulator the same day. Confirmed on a real Apple TV on 2026-12-03, both the freeze and the fix. See the end of this section.
@@ -407,6 +416,8 @@ On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV
 | Jumps back in a 2160p film resume | Pass. Under a second at 12 Mbps and up to 2.8 seconds at 46 Mbps |
 | The Dolby Vision episode starts | Pass, 17 of 17. Each start holds on the first frame for about 6 seconds during the mode switch |
 | Dropped frames on the 46 Mbps Dolby Vision film | 21 to 43 in the first 3 seconds of a start, then none for four minutes |
+| With the controls hidden, one Play/Pause press pauses and brings the controls up | Pass with the debug remote, two of two |
+| Paused with the controls hidden, one Play/Pause press resumes | Pass with the debug remote |
 
 ### Needs a person
 
