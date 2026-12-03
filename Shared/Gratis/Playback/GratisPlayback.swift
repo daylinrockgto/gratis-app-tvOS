@@ -21,6 +21,11 @@ enum GratisPlayback {
     /// for the item being watched.
     static let subtitlesFollowServer = true
 
+    /// On Apple TV, Play/Pause with the controls hidden pauses on the first press and brings
+    /// the controls up with it. The Gratis Android TV app and Apple's own player do the same.
+    /// Upstream only brings the controls up, and a second press pauses.
+    static let playPausePausesWithControlsHidden = true
+
     /// Extra options for the MPV player.
     ///
     /// MPV keeps each stretch of the file it has read and joins two of them when playback
