@@ -88,6 +88,14 @@ enum GratisDebugRemote {
 
         var status: [String: Any] = ["count": statusCount, "hasPlayerScreen": container != nil]
 
+        status["device"] = [
+            "isHDRCapable": UIDevice.PlaybackCapabilities.isDeviceHDRCapable,
+            "supportsDolbyVision": UIDevice.PlaybackCapabilities.supportsDolbyVision,
+            "supportsHDR10": UIDevice.PlaybackCapabilities.supportsHDR10,
+            "supportsHEVC": UIDevice.PlaybackCapabilities.supportsHEVC,
+            "supportsAV1": UIDevice.PlaybackCapabilities.supportsAV1,
+        ]
+
         if let session = Container.shared.mediaPlayerManager().currentSession {
             status["session"] = describe(session)
         }
@@ -124,8 +132,32 @@ enum GratisDebugRemote {
             value["duration"] = duration.seconds
         }
 
+        value["isReady"] = session.playbackState.isReady
+        value["isWaitingForDisplay"] = session.playbackState.isWaitingForDisplay
+
         if let mpv = session.player as? MPVMediaPlayer {
-            let buffer = mpv.player.bufferStatus
+            let player = mpv.player
+            let buffer = player.bufferStatus
+
+            // Decoder and frame figures are only collected once this is on.
+            player.setDiagnosticsEnabled(true)
+
+            value["engine"] = [
+                "state": "\(player.state)",
+                "isPaused": player.isPaused,
+                "isPlaybackReady": player.isPlaybackReady,
+                "position": player.position.seconds,
+                "dolbyVision": "\(player.dolbyVisionStatus)",
+                "renderColor": "\(player.renderColorStatus)",
+                "hdr": "\(player.mediaInformation.hdr)",
+                "decoder": "\(player.playbackDiagnostics.decoder)",
+                "audio": "\(player.playbackDiagnostics.audio)",
+                "decodedFramesPerSecond": player.playbackDiagnostics.estimatedDecodedFramesPerSecond ?? -1,
+                "displayFramesPerSecond": player.playbackDiagnostics.estimatedDisplayFramesPerSecond ?? -1,
+                "droppedFrames": player.playbackDiagnostics.outputDroppedFrames ?? -1,
+                "fallbackReasons": player.playbackDiagnostics.fallbackReasons,
+                "lastError": player.lastError.map { "\($0)" } ?? "",
+            ]
 
             value["buffer"] = [
                 "isBuffering": buffer.isBuffering,

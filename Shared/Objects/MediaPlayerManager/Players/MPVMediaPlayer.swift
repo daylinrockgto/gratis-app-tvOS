@@ -20,7 +20,11 @@ final class MPVMediaPlayer {
     let displayTitle = MediaPlayerType.mpv.displayTitle
     let playbackProfile = PlaybackProfile.local(.mpv)
 
-    let player = MPVPlayer(configuration: .init(audio: .init(audioSession: .hostManaged)))
+    // Gratis: extra MPV options come from `GratisPlayback`.
+    let player = MPVPlayer(configuration: .init(
+        additionalOptions: GratisPlayback.mpvOptions,
+        audio: .init(audioSession: .hostManaged)
+    ))
     private let textSubtitles = TextSubtitlePresentation()
 
     @ObservationIgnored
