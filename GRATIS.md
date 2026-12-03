@@ -772,7 +772,7 @@ The second run, of the trailers. No film was played, so no watch state changed.
 - Opening tvOS Settings let the player go. Coming back started the three seconds again and the trailer played from the start.
 - The display report showed no mode switch in progress and no requested mode at every read, with mode matching switched on in tvOS.
 - tvOS reported video previews on and Reduce Motion off. With the previews off switch no trailer started and no player was made.
-- At launch the tab menu holds focus for several seconds before it closes. The first card's three seconds start when it closes, so the first trailer began 13 to 18 seconds after launch. Main does the same with its menu.
+- At launch the tab menu holds focus for several seconds before it closes. The first card's three seconds start when it closes, so the first trailer began 13 to 18 seconds after launch. The tab menu is upstream's and this branch does not change it.
 
 Against Android TV, check 2 of the plan, from the first run's report. The order patch 0006 would draw from the same server answer is the banner, Continue Watching, Next Up, library tiles, then the server's rows in the server's order. With the library tiles left out, the Apple TV drew the same rows in the same positions with the same titles, and the banner held the same set of titles as the spotlight list. No Android TV was looked at.
 
