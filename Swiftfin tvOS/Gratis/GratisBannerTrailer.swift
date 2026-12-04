@@ -119,6 +119,20 @@ final class GratisBannerTrailer: ObservableObject {
             }
         )
 
+        // The two switches under Accessibility, Motion can change while the app runs.
+        for name in [
+            UIAccessibility.videoAutoplayStatusDidChangeNotification,
+            UIAccessibility.reduceMotionStatusDidChangeNotification,
+        ] {
+            appObservers.append(
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.settingsChanged()
+                    }
+                }
+            )
+        }
+
         watchMainPlayer()
     }
 
@@ -152,6 +166,28 @@ final class GratisBannerTrailer: ObservableObject {
         #endif
 
         return UIAccessibility.isVideoAutoplayEnabled && !UIAccessibility.isReduceMotionEnabled
+    }
+
+    /// tvOS says one of the two switches changed. A trailer that is playing stops at
+    /// once, and a card that kept focus while previews were off starts its three seconds.
+    private func settingsChanged() {
+        if isAutoplayAllowed {
+            note("tvOS says video previews are on now")
+
+            guard phase == .off else { return }
+
+            selectedID = nil
+            phase = .idle
+            resumeCount += 1
+        } else {
+            note("tvOS says video previews are off now")
+
+            guard selectedID != nil, phase != .off else { return }
+
+            halt()
+            phase = .off
+            note("video previews are off, the still stays")
+        }
     }
 
     private var isMainPlayerOpen: Bool {

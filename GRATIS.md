@@ -664,7 +664,7 @@ The server keeps a trailer file beside each spotlight title. The banner card tha
 - A title with no trailer file keeps its still. So does a trailer that fails. Nothing is shown to the viewer.
 - Each title's trailer is asked for once and remembered while the app runs. So is having none.
 - There is no sound. Only the picture track is played, so nothing is decoded for sound, the app's audio session is not taken and music from another app should keep playing.
-- tvOS has a switch for video previews under Accessibility, Motion. When it is off, or Reduce Motion is on, the banner shows stills only.
+- tvOS has a switch for video previews under Accessibility, Motion. When it is off, or Reduce Motion is on, the banner shows stills only. The two are read each time focus rests on a card. The app also listens for tvOS saying either changed: a trailer that is playing stops at once, and a card that kept focus while previews were off starts its three seconds.
 - The trailer never asks the television to change its mode. It is a bare player layer, not the main player.
 - It is not a Now Playing item, it does not answer the remote's Play/Pause, and it does not keep the television awake.
 - There is one player. It is made on first use and let go when the home page goes away, when the main player opens and when the app leaves the foreground, so the decoder is free before a film starts. When the main player closes or the app comes back, a card that kept focus starts its three seconds again.
@@ -813,6 +813,26 @@ The second run, of the trailers. No film was played, so no watch state changed.
 
 Against Android TV, check 2 of the plan, from the first run's report. The order patch 0006 would draw from the same server answer is the banner, Continue Watching, Next Up, library tiles, then the server's rows in the server's order. With the library tiles left out, the Apple TV drew the same rows in the same positions with the same titles, and the banner held the same set of titles as the spotlight list. No Android TV was looked at.
 
+### Checked in the Simulator on 2026-12-03 with real remote presses
+
+The evening of the same day. Presses came from an XCUIRemote runner kept in the private device tools, so each one went through the tvOS focus engine the way a remote press does. Results are the focus engine's own item and frame, the app's report and screen captures. Nobody watched or listened, and the Apple TV was not used. Times and frame counts from the Simulator say nothing about the Apple TV.
+
+- After a cold start from the Gratis icon with no other press, focus was on the first banner card and its trailer drew its first frame 4.7 seconds after focus.
+- Right moved one banner card a press. A title with no trailer file kept its still. Select on a card whose trailer was playing opened the title's page, and Back put focus on the same card, where the trailer started again.
+- Down from a playing trailer put focus on the first Continue Watching card and the trailer stopped.
+- Up from a Continue Watching card lights that row's heading first. A second Up reaches the banner. So the banner is two presses above the first row, not one.
+- Up from the banner goes to the tabs. Down from the tabs lands on a banner card.
+- Up from a Next Up card reached the Next Up heading, and Select opened the row's own page. Back then put focus on a Continue Watching card. That is the fault described under Where focus starts. After the fix Back put focus on the Next Up heading.
+- Down from the banner stopped once on each of the 19 rows, each time on one card that was fully on screen.
+- Back from the last row scrolled to the top and put focus on the Home tab.
+- Six Right and six Left presses in a wide row and in a tall row moved one card a press and ended on the first card.
+- A held Down reached the last row. It can end on that row's heading, not on a card. A held Up came back to the banner.
+- A film straight after a trailer, three times: Down from a moving trailer to a Continue Watching card and Select, twice, and Select on a banner card with its trailer moving and then on Play. Each film started, with 0.75 to 1.3 seconds from the player opening to the picture moving and no frames dropped in the first 5 seconds. A trailer played again on the banner after each. The Simulator decodes in software, so this is not the decoder check.
+- A film started from Play on its own page goes back to that page on Back. A second Back gives the home page. Continue Watching has the played title first by then, and focus was on the first banner card twice and on the first Continue Watching card once.
+- A title's page opened from a Continue Watching card started with focus on a genre chip, not on Play, three times in five. That page is upstream's and was not changed.
+- The trailer player was muted, at volume 0 and had no sound track switched on in every read. A test tone app, built for this, played in the background from before Gratis opened through a cold start and two trailers. By its own log its sound never stalled and it was sent no interruption, pause or command. The Simulator does not interrupt one app's sound for another, so this shows the tool works and little more.
+- The two tvOS switches were changed in tvOS Settings with real presses and put back. A Gratis opened after a change obeyed every time: stills with Auto-Play Video Previews off, a trailer with it on again, stills with Reduce Motion on. A Gratis that was left running did not, because the Simulator did not tell it. Its readings of both switches stayed as they were at launch and no change notice arrived. A second app that ran all through was told nothing either. Whether tvOS on the Apple TV tells a running app is for the run there.
+
 ### Not checked
 
 - On the real Apple TV: memory, how scrolling feels, and anything a person has to see or do. Only what is listed above was run there.
@@ -822,7 +842,8 @@ Against Android TV, check 2 of the plan, from the first run's report. The order 
 - That a trailer is silent to the ear and leaves another app's music playing. The player's item has no sound track, which is why it should. Nobody listened.
 - Focus leaving the banner for a row, which should stop the trailer, and focus being nowhere for a moment, which should not. Neither can be done from the Mac.
 - Opening a title from a banner card while its trailer plays, and coming back.
-- The real tvOS switch for video previews, and Reduce Motion. Only the debug switch was used.
+- The real tvOS switch for video previews, and Reduce Motion, on the Apple TV. In the Simulator the real switches were used on 2026-12-03, see above.
+- The code that listens for tvOS saying a switch changed. The Simulator never sent that notice, so it has not been seen to run.
 - That the screensaver starts over a playing trailer.
 - A trailer that fails part way.
 - Anything with a remote. Moving focus through the rows, and what happens to focus when it sits on a server row that is swapped away.
