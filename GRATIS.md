@@ -123,6 +123,21 @@ The script scales the source files and places them on ink. It does not redraw an
 
 ## Device checks
 
+### Who runs them
+
+Daylin decided on 2026-12-03 that there are no more in person checks. From that day Claude runs every remaining M4 and M5 check on the real Apple TV itself. Older lines in this file that say a check needs a person, a remote in hand or eyes on the TV were written before that and are kept as the record of what was known then.
+
+- Presses go along a path that passes through the tvOS focus engine, the way the remote does. The debug remote does not, so it cannot close a check about focus. Each result says which kind of press was used.
+- Every result is labelled with its source: a screen capture, the player's own report, or what tvOS reports. Nothing is described as seen or heard by a person unless a person said so.
+- Where a check asked for the TV's or the receiver's own display, the result is what tvOS reports it is sending.
+- Where a check asked for judgment, it is measured. Daylin decided the same day that a start wait of about 1.5 seconds for SDR and about 6 seconds for Dolby Vision is acceptable.
+- What no tool here can know is listed apart from the results: the TV's own badge, the receiver's display, and how anything looks or sounds to a person.
+- A check may change a tvOS setting only when it names it, and puts it back exactly as it was.
+
+The pairing files, credentials and scripts for this are kept on the Mac outside every repo.
+
+### Results
+
 The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 4K (2nd generation) on tvOS 27.2, signed with a development team and installed from this Mac.
 
 | Check | Milestone | Result on the Apple TV |
@@ -427,7 +442,7 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 ## M4 check still owed
 
-M4 is done when the list under Needs a person passes on a real Apple TV with a remote.
+M4 is done when checks 1 to 7 in the list under Needs a person pass on the real Apple TV. Since the rule change of 2026-12-03 Claude runs them, with real presses. See Who runs them under Device checks. Check 8 is the one owed from M2. It is run with the rest and does not hold M4 up.
 
 On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV. **None of it was checked by a person.** The results are the player's report, tvOS's report and screen captures, and the presses were the debug remote, which does not go through the focus engine. Details are in the Apple TV run on 2026-12-03.
 
@@ -460,7 +475,19 @@ On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV
 
 ### Needs a person
 
-These need the remote in hand, eyes on the TV or the receiver's display.
+These were written for a person with the remote in hand, eyes on the TV and the receiver's display. Since 2026-12-03 they are run from the Mac, like this.
+
+| Check | How it is decided now |
+| --- | --- |
+| 1, 7 | Real presses through the focus engine, the player's report and screen captures |
+| 2 | What tvOS reports it is sending to the display |
+| 3 | What tvOS and the player report is sent as sound |
+| 4 | Measured for each format: start wait, dropped frames and sync, with a screen capture |
+| 5 | Measured. About 1.5 seconds for SDR and about 6 for Dolby Vision is acceptable, by Daylin's decision |
+| 6 | Measured. Frames dropped, and when, against the moment the picture starts to move |
+| 8 | Real presses on the tvOS home screen and a screen capture of the top of the screen |
+
+The list as it was written:
 
 1. With the real remote, Skip Intro takes focus when it appears and Select on it skips. After it has left, a press on the clickpad brings it back. Left, Right and Back behave sensibly while it is up. A pause while it is up keeps it on screen above the controls with focus, Select then skips and resumes, and Down and Up move between it and the controls. Daylin decided on 2026-12-03 that a pause keeps the button, so this now checks the new behaviour. The debug remote reads focus from the app. It cannot press through the focus engine.
 2. The TV shows Dolby Vision on a Dolby Vision title, by its badge or its picture mode. tvOS says it switched. Nobody has seen the TV do it.
