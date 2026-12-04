@@ -31,14 +31,19 @@ struct GratisSpotlight {
 /// every request. So it is read once and kept while the app runs, and the banner
 /// does not reorder itself under the viewer. With no list there is no banner.
 ///
+/// The home page never waits for the list. It is read in the background and the
+/// page takes it only if it is here when the rows arrive.
+///
 /// Only `GET` is sent. Nothing here changes the server.
 @MainActor
 final class GratisSpotlightStore {
 
     static let shared = GratisSpotlightStore()
 
-    /// The list and its titles have this long. After that there is no banner.
+    /// A read that has not finished in this long is given up.
     static let budget: TimeInterval = 12
+    /// A failed read is not tried again sooner than this.
+    static let retryInterval: TimeInterval = 60
     static let maxTitles = 15
 
     private final class FetchBox {
@@ -48,20 +53,44 @@ final class GratisSpotlightStore {
     }
 
     private(set) var spotlight: GratisSpotlight?
+    private(set) var lastAttempt: Date?
     private(set) var lastAttemptSeconds: TimeInterval?
     private(set) var lastFailure: String?
 
+    private var reading: Task<Void, Never>?
+
     private init() {}
 
-    /// The banner titles for this account. Empty or nil means no banner.
-    func currentSpotlight(for userSession: UserSession) async -> GratisSpotlight? {
-        if let spotlight,
-           spotlight.userID == userSession.user.id,
-           spotlight.serverID == userSession.server.id,
-           spotlight.items.isNotEmpty {
-            return spotlight
+    private func holds(_ spotlight: GratisSpotlight, for userSession: UserSession) -> Bool {
+        spotlight.userID == userSession.user.id
+            && spotlight.serverID == userSession.server.id
+            && spotlight.items.isNotEmpty
+    }
+
+    /// The banner titles for this account if they have arrived. It never waits.
+    func arrived(for userSession: UserSession) -> GratisSpotlight? {
+        spotlight.flatMap { holds($0, for: userSession) ? $0 : nil }
+    }
+
+    /// Starts reading the list in the background, unless it is held already or is
+    /// being read. It does not wait for the answer.
+    func prepare(for userSession: UserSession) {
+        guard arrived(for: userSession) == nil, reading == nil else { return }
+
+        if let lastAttempt, Date.now.timeIntervalSince(lastAttempt) < Self.retryInterval {
+            return
         }
 
+        spotlight = nil
+        lastAttempt = .now
+
+        reading = Task { [weak self] in
+            await self?.read(userSession: userSession)
+            self?.reading = nil
+        }
+    }
+
+    private func read(userSession: UserSession) async {
         let start = Date.now
         let box = FetchBox()
 
@@ -72,6 +101,11 @@ final class GratisSpotlightStore {
                     // Stands in for a list that does not arrive. Nothing is sent.
                     try? await Task.sleep(for: .seconds(Self.budget * 3))
                     return
+                }
+
+                if GratisHomeDebugSwitches.spotlightLate {
+                    // Stands in for a list that arrives after the rows.
+                    try? await Task.sleep(for: .seconds(GratisHomeDebugSwitches.spotlightLateSeconds))
                 }
                 #endif
 
@@ -98,26 +132,15 @@ final class GratisSpotlightStore {
 
         lastAttemptSeconds = Date.now.timeIntervalSince(start)
 
-        // The home page stopped waiting, which it does when it draws the stock home.
-        if Task.isCancelled, box.spotlight == nil {
-            lastFailure = "not needed, the home page stopped waiting"
-            spotlight = nil
-
-            return nil
-        }
-
         guard let fetched = box.spotlight else {
             lastFailure = box.failure ?? "no answer in \(Int(Self.budget)) seconds"
             Logger.swiftfin().warning("Gratis home: no spotlight list, the banner is left out")
-            spotlight = nil
 
-            return nil
+            return
         }
 
         lastFailure = nil
         spotlight = fetched
-
-        return fetched
     }
 
     /// The item ids in a spotlight file. Any line that is not an id is skipped, so

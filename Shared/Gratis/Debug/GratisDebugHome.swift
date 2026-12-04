@@ -17,7 +17,9 @@ import UIKit
 /// `status` gains a `home` part: the section list exactly as the server sent it,
 /// when it was fetched, the rows handed to the home page in order with title, shape
 /// and card count, the spotlight ids in the order received, what the banner trailer
-/// is doing, and where the page is scrolled to.
+/// is doing, where the page is scrolled to, and where focus is: what kind of
+/// thing has it, its frame on screen, whether it is inside the home page, and
+/// when row headings were switched on and off as focus came and went.
 ///
 /// Commands, posted as `gratis.debug.<command>`:
 /// - `homeTop` scrolls the home page to its top
@@ -26,8 +28,9 @@ import UIKit
 /// - `homeBannerNext` and `homeBannerPrev` move focus one card along the banner
 ///
 /// The scroll commands set the scroll position directly. They do not move focus.
-/// Nothing here can move focus off the banner. tvOS only takes a focus request
-/// from where focus already is, so that needs a remote.
+/// Nothing here can move focus off the banner, or off the side menu or the
+/// tabs. tvOS only takes a focus request from where focus already is, so that
+/// needs a remote.
 @MainActor
 enum GratisDebugHome {
 
@@ -48,9 +51,11 @@ enum GratisDebugHome {
             "switches": [
                 "pluginOff": GratisHomeDebugSwitches.pluginOff,
                 "slow": GratisHomeDebugSwitches.slow,
+                "late": GratisHomeDebugSwitches.late,
                 "shortHold": GratisHomeDebugSwitches.shortHold,
                 "spotlightOff": GratisHomeDebugSwitches.spotlightOff,
                 "spotlightSlow": GratisHomeDebugSwitches.spotlightSlow,
+                "spotlightLate": GratisHomeDebugSwitches.spotlightLate,
                 "noAutoplay": GratisHomeDebugSwitches.noAutoplay,
                 "noTrailers": GratisHomeDebugSwitches.noTrailers,
                 "shortTrailer": GratisHomeDebugSwitches.shortTrailer,
@@ -59,6 +64,7 @@ enum GratisDebugHome {
             "scroll": describeScroll(),
             "spotlight": describeSpotlight(),
             "trailer": describeTrailer(),
+            "focus": describeFocus(),
         ]
 
         value["builtAt"] = store.builtAt?.timeIntervalSince1970
@@ -96,6 +102,13 @@ enum GratisDebugHome {
 
         var value: [String: Any] = ["found": store.spotlight != nil]
 
+        // Whether the set of rows on screen was drawn with the banner.
+        if let choice = GratisHomeStore.shared.bannerChoice {
+            value["drawnWithRows"] = choice.spotlight != nil
+            value["choiceMadeForRowsFetchedAt"] = choice.fetchedAt.timeIntervalSince1970
+        }
+
+        value["lastAttempt"] = store.lastAttempt?.timeIntervalSince1970
         value["lastAttemptSeconds"] = store.lastAttemptSeconds
         value["lastFailure"] = store.lastFailure
 
@@ -183,6 +196,61 @@ enum GratisDebugHome {
         }
 
         return value
+    }
+
+    // MARK: - Focus
+
+    /// Where focus is: the focused item's kind, its frame on screen, and whether
+    /// it is inside the page or on the tab menu.
+    private static func describeFocus() -> [String: Any] {
+        let now = Date.now
+
+        // Seconds before this report, oldest first.
+        var value: [String: Any] = [
+            "notes": GratisHomeStore.shared.focusNotes.map { "\(String(format: "%.1f", now.timeIntervalSince($0.0)))s ago: \($0.1)" },
+        ]
+
+        guard let window = keyWindow(), let system = UIFocusSystem.focusSystem(for: window) else { return value }
+        guard let item = system.focusedItem else {
+            value["item"] = "none"
+            return value
+        }
+
+        value["item"] = "\(type(of: item))"
+
+        if let space = item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace {
+            let frame = space.convert(item.frame, to: window)
+
+            value["frame"] = [Double(frame.minX), Double(frame.minY), Double(frame.width), Double(frame.height)].map { $0.rounded() }
+        }
+
+        // True when focus is inside the page, false when it is on the tab menu.
+        if let page = pageScrollView() {
+            value["onPage"] = page.contains(item)
+        }
+
+        if let view = item as? UIView {
+            var ancestors: [String] = []
+            var parent = view.superview
+
+            while let current = parent, ancestors.count < 12 {
+                ancestors.append("\(type(of: current))")
+                parent = current.superview
+            }
+
+            value["ancestors"] = ancestors
+        }
+
+        return value
+    }
+
+    private static func keyWindow() -> UIWindow? {
+        let windows = UIApplication.shared
+            .connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+
+        return windows.first(where: \.isKeyWindow) ?? windows.first
     }
 
     // MARK: - Scroll

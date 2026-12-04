@@ -115,6 +115,9 @@ struct GratisBannerRow: View {
             // starts its three seconds again.
             focusChanged(to: focusedID)
         }
+        .onAppear {
+            takeFocusIfJustJoined()
+        }
         .onDisappear {
             leaveCheck?.cancel()
             trailer.release(because: "the home page went away")
@@ -147,6 +150,24 @@ struct GratisBannerRow: View {
                     trailer.stop()
                     return
                 }
+            }
+        }
+    }
+
+    /// The banner was left out of the first rows because its list was late, and
+    /// has now joined at a refresh. Focus goes to its first card.
+    private func takeFocusIfJustJoined() {
+        guard GratisHomeStore.shared.takeBannerJoined(), let first = viewModel.items.first?.id else { return }
+
+        Task { @MainActor in
+            // tvOS only takes this once the new rows have settled and focus is
+            // back on the page.
+            for _ in 0 ..< 8 {
+                try? await Task.sleep(for: .milliseconds(250))
+
+                guard focusedID == nil else { return }
+
+                focusedID = first
             }
         }
     }

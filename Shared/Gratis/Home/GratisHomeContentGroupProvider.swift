@@ -42,8 +42,9 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
         guard let userSession else { return [] }
 
         #if os(tvOS)
-        // The banner's titles are asked for alongside the rows.
-        async let banner = GratisSpotlightStore.shared.currentSpotlight(for: userSession)
+        // The banner's titles are asked for alongside the rows. The rows do not
+        // wait for them.
+        GratisSpotlightStore.shared.prepare(for: userSession)
         #endif
 
         guard let snapshot = await GratisHomeStore.shared.currentSnapshot(for: userSession) else {
@@ -57,7 +58,13 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
         }
 
         #if os(tvOS)
-        let groups = await serverGroups(snapshot: snapshot, spotlight: banner)
+        // The banner is drawn if its titles are here now. A list that comes later
+        // joins the next set of rows.
+        let banner = GratisHomeStore.shared.banner(
+            for: snapshot,
+            arrived: GratisSpotlightStore.shared.arrived(for: userSession)
+        )
+        let groups = serverGroups(snapshot: snapshot, spotlight: banner)
         #else
         let groups = serverGroups(snapshot: snapshot, spotlight: nil)
         #endif

@@ -39,8 +39,8 @@ struct MainTabView: View {
         }
         #else
         TabCoordinator {
-            // Gratis: the Apple TV home page draws the rows the Gratis server lists.
-            TabItem.contentGroup(provider: GratisHomeContentGroupProvider())
+            // Gratis: the Apple TV home page draws the rows the Gratis server lists, on ink.
+            TabItem.gratisHome
 
             TabItem.library(
                 title: L10n.tvShowsCapitalized,

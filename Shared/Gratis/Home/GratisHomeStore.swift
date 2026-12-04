@@ -64,6 +64,10 @@ final class GratisHomeStore {
     private(set) var lastAttemptSeconds: TimeInterval?
     private(set) var lastFailure: String?
 
+    /// Whether the set of rows on screen has the banner. Settled once for each set.
+    private(set) var bannerChoice: (fetchedAt: Date, spotlight: GratisSpotlight?)?
+    private var bannerJoinedAt: Date?
+
     /// Sections whose cards have been handed to a row once, watch data included.
     private var deliveredKeys: Set<String> = []
     private var lastStaleRequest: Date?
@@ -78,12 +82,25 @@ final class GratisHomeStore {
     private(set) var lastRowRead: Date?
     private(set) var staleRequestCount = 0
 
+    private(set) var focusNotes: [(Date, String)] = []
+
     func didBuild(_ groups: [any ContentGroup]) {
         builtGroups = groups
         builtAt = .now
         buildCount += 1
     }
     #endif
+
+    /// When row headings were switched on and off, for the debug report.
+    func noteFocus(_ event: String) {
+        #if DEBUG
+        focusNotes.append((.now, event))
+
+        if focusNotes.count > 30 {
+            focusNotes.removeFirst(focusNotes.count - 30)
+        }
+        #endif
+    }
 
     private init() {
         foregroundObserver = NotificationCenter.default.addObserver(
@@ -227,6 +244,42 @@ final class GratisHomeStore {
         }
     }
 
+    // MARK: - Banner
+
+    /// The banner titles to draw with a set of rows, or nil for no banner.
+    ///
+    /// The rows never wait for the spotlight list. If the list is here when a set
+    /// of rows arrives, the banner is drawn with that set. If it is late, that set
+    /// is drawn without a banner for as long as it is held, and the banner joins
+    /// the next set. So a late list never moves the page under the viewer.
+    func banner(for snapshot: GratisHomeSnapshot, arrived: GratisSpotlight?) -> GratisSpotlight? {
+        if let bannerChoice, bannerChoice.fetchedAt == snapshot.fetchedAt {
+            return bannerChoice.spotlight
+        }
+
+        let spotlight = arrived.flatMap { $0.items.isNotEmpty ? $0 : nil }
+
+        if let bannerChoice, bannerChoice.spotlight == nil, spotlight != nil {
+            bannerJoinedAt = .now
+        }
+
+        bannerChoice = (snapshot.fetchedAt, spotlight)
+
+        return spotlight
+    }
+
+    /// True once, just after the banner joined a page that had been showing
+    /// without one. The banner then takes focus on its first card, the way it has
+    /// it when the page first appears. Without this, focus stays on a card the
+    /// banner has pushed most of the way off the bottom of the screen.
+    func takeBannerJoined() -> Bool {
+        guard let joinedAt = bannerJoinedAt else { return false }
+
+        bannerJoinedAt = nil
+
+        return Date.now.timeIntervalSince(joinedAt) < 10
+    }
+
     /// The cards for one row. The first read after a fetch carries the watch data
     /// that came with it. Later reads leave watch data alone.
     func patches(for key: String) -> [ItemPatch] {
@@ -264,6 +317,11 @@ final class GratisHomeStore {
                     // Stands in for a server that does not answer. Nothing is sent.
                     try? await Task.sleep(for: .seconds(Self.budget * 3))
                     return
+                }
+
+                if GratisHomeDebugSwitches.late {
+                    // Stands in for a slow start. The rows are asked for after a wait.
+                    try? await Task.sleep(for: .seconds(GratisHomeDebugSwitches.lateSeconds))
                 }
                 #endif
 
@@ -402,9 +460,12 @@ final class GratisHomeStore {
 ///
 /// - `-GratisDebugHomePluginOff YES` behaves as if the plugin said it is off
 /// - `-GratisDebugHomeSlow YES` behaves as if the server never answered
+/// - `-GratisDebugHomeLate YES` behaves as if the rows took eight seconds longer to arrive
 /// - `-GratisDebugHomeShortHold YES` keeps a fetched set for one minute, not thirty
 /// - `-GratisDebugHomeSpotlightOff YES` behaves as if the server had no spotlight list
 /// - `-GratisDebugHomeSpotlightSlow YES` behaves as if the spotlight list never arrived
+/// - `-GratisDebugHomeSpotlightLate YES` behaves as if the spotlight list arrived eight
+///   seconds late, after the rows
 /// - `-GratisDebugHomeNoAutoplay YES` behaves as if tvOS had video previews switched off
 /// - `-GratisDebugHomeNoTrailers YES` behaves as if no title had a trailer file
 /// - `-GratisDebugHomeShortTrailer YES` ends a banner trailer after ten seconds
@@ -418,6 +479,12 @@ enum GratisHomeDebugSwitches {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeSlow")
     }
 
+    static var late: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeLate")
+    }
+
+    static let lateSeconds: TimeInterval = 8
+
     static var shortHold: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeShortHold")
     }
@@ -429,6 +496,12 @@ enum GratisHomeDebugSwitches {
     static var spotlightSlow: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeSpotlightSlow")
     }
+
+    static var spotlightLate: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeSpotlightLate")
+    }
+
+    static let spotlightLateSeconds: TimeInterval = 8
 
     static var noAutoplay: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeNoAutoplay")

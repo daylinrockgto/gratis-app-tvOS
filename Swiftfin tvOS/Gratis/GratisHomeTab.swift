@@ -1,0 +1,85 @@
+//
+// Swiftfin is subject to the terms of the Mozilla Public
+// License, v2.0. If a copy of the MPL was not distributed with this
+// file, you can obtain one at https://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2026 Jellyfin & Jellyfin Contributors
+//
+
+import SwiftUI
+
+extension TabItem {
+
+    /// The Gratis home page on Apple TV.
+    static var gratisHome: TabItem {
+        let provider = GratisHomeContentGroupProvider()
+
+        return TabItem(
+            id: provider.id,
+            title: provider.displayTitle,
+            systemImage: "house.fill"
+        ) {
+            GratisHomePage(provider: provider)
+        }
+    }
+}
+
+/// The home page on plain ink, with focus arriving on a card.
+///
+/// The background is ink. No blurred picture is drawn behind the rows.
+///
+/// Focus that arrives on the page lands on a card, never on a row heading. A
+/// heading is a button, and tvOS picks the first row's heading when the page
+/// shows after a slow start and there is no banner. So headings cannot take
+/// focus until a card has it. From then on they can, and the remote reaches a
+/// heading by going up from its row. When focus leaves the page they are
+/// switched off again, so coming back lands on a card too.
+private struct GratisHomePage: View {
+
+    @FocusedValue(\.focusedPoster)
+    private var focusedPoster
+
+    @FocusState
+    private var isFocusInside: Bool
+
+    @ObservedObject
+    private var trailer = GratisBannerTrailer.shared
+
+    @State
+    private var headingsTakeFocus = false
+
+    let provider: GratisHomeContentGroupProvider
+
+    /// A row card or a banner card has focus.
+    private var isFocusOnCard: Bool {
+        focusedPoster != nil || trailer.selectedID != nil
+    }
+
+    /// A card, a heading or the loading spinner has focus.
+    private var isFocusOnPage: Bool {
+        isFocusOnCard || isFocusInside
+    }
+
+    @ContentBuilder
+    var body: some View {
+        ContentGroupView(provider: provider)
+            .environment(\.gratisRowHeadingsTakeFocus, headingsTakeFocus)
+            .focused($isFocusInside)
+            .background {
+                Color.gratisInk
+                    .ignoresSafeArea()
+            }
+            .onChange(of: isFocusOnCard, initial: true) { _, onCard in
+                guard onCard, !headingsTakeFocus else { return }
+
+                headingsTakeFocus = true
+                GratisHomeStore.shared.noteFocus("a card has focus, headings can take focus")
+            }
+            .onChange(of: isFocusOnPage) { _, onPage in
+                guard !onPage, headingsTakeFocus else { return }
+
+                headingsTakeFocus = false
+                GratisHomeStore.shared.noteFocus("focus is off the page, headings cannot take focus")
+            }
+    }
+}
