@@ -109,6 +109,29 @@ extension VideoPlayer.ViewState {
     }
     #endif
 
+    /// While the picture plays, a Left or Right press jumps 15 seconds even when the Skip button
+    /// is up with focus, and the button stays. In upstream the focused button takes the press
+    /// and slides off the screen without a jump. During a pause upstream's way is kept, so the
+    /// arrows can push the button away and move around the controls.
+    var gratisArrowsJumpPastSkip: Bool {
+        #if os(tvOS)
+        GratisPlayback.arrowsJumpWithSkipUp
+            && isPresentingOverlayActions
+            && (presentation == .hidden || presentation == .progress)
+            && mediaSession?.playbackRequestStatus != .paused
+        #else
+        false
+        #endif
+    }
+
+    #if os(tvOS)
+    /// The player has nothing on screen that can take focus: no controls and no Skip button.
+    /// `GratisPlayerFocusGuard` then holds focus so it does not land on the page behind.
+    var gratisNothingCanTakeFocus: Bool {
+        presentation == .hidden && !isPresentingOverlayActions && !isPresentingCloseConfirmation
+    }
+    #endif
+
     /// The controls cover the Skip button on Apple TV, so it comes up when they leave.
     /// This also covers an intro at the very start, when the player opens with its controls up.
     func gratisControlsDidHide() {

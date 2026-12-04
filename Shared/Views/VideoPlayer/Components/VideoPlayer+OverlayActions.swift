@@ -64,7 +64,12 @@ extension VideoPlayer {
             .onMoveCommand { direction in
                 if direction == .left || direction == .right,
                    let action = actions.first(where: { focusID($0) == focusedAction }) {
-                    dismissOverlayAction(action, towards: direction == .left ? .left : .right)
+                    // Gratis: while the picture plays, Left and Right jump and the button stays.
+                    if viewState.gratisArrowsJumpPastSkip {
+                        viewState.containerView?.gratisJump(direction == .left ? .leftArrow : .rightArrow)
+                    } else {
+                        dismissOverlayAction(action, towards: direction == .left ? .left : .right)
+                    }
                 } else if viewState.presentation == .hidden, direction == .up || direction == .down {
                     viewState.showControls()
                 }

@@ -19,12 +19,16 @@ extension VideoPlayer.PlaybackControls {
             return
         }
 
-        if isSeekPress, viewState.isOverlayActionFocused {
+        // Gratis: while the picture plays, Left and Right jump even with the Skip button up.
+        // Upstream hands them to the button, which pushes it off the screen.
+        let jumpsPastSkip = isSeekPress && viewState.gratisArrowsJumpPastSkip
+
+        if isSeekPress, viewState.isOverlayActionFocused, !jumpsPastSkip {
             press.resolve(.fallback)
             return
         }
 
-        if viewState.presentation == .hidden, viewState.isPresentingOverlayActions {
+        if viewState.presentation == .hidden, viewState.isPresentingOverlayActions, !jumpsPastSkip {
             if isSeekPress {
                 press.resolve(.fallback)
                 return
