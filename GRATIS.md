@@ -52,7 +52,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
-| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself |
 
 ## Gratis features
 
@@ -340,6 +340,42 @@ A screen capture was taken of each sample while it played. On 18 of them two cap
 
 - With the controls hidden, the first Play/Pause press only brought the controls up and a second press paused. That was upstream's behaviour. Gratis changed it later the same day. See How Play/Pause behaves.
 - The test plays left resume points and watched marks on the test account, as any playback does.
+
+### How many channels tvOS sends
+
+Found on the Apple TV on 2026-12-04 while the twenty format samples were started with real presses. **Nobody listened.** The figures are what tvOS reports for its sound output and what the player reports about itself.
+
+The MPV player hands AC-3 and E-AC-3 to Apple's own player whole. That player sets how many channels tvOS sends: 2 for the mono AC-3 episode, 6 for 5.1 and 8 for E-AC-3 with Atmos. Every other format is decoded in the app to PCM: AAC, DTS, DTS-HD, TrueHD, Opus and FLAC. For those nothing asked tvOS for a channel count. Upstream runs the audio session itself and tells MPV to leave it alone, and upstream's session code sets no count. So tvOS kept whatever the last Dolby title had left.
+
+| Title, on the build before the fix | What had played before | tvOS sent |
+| --- | --- | --- |
+| Episode, AAC stereo | An E-AC-3 5.1 episode | 6 channels |
+| Episode, FLAC 5.1 | The mono AC-3 episode | 2 channels |
+| Film, 2160p SDR, AAC 5.1 | The mono AC-3 episode, two titles earlier | 2 channels |
+| Film, 2160p HDR10, TrueHD Atmos 7.1 | Nothing. The Apple TV had just restarted | 2 channels |
+| Film, 2160p HDR10, TrueHD Atmos 7.1 | An E-AC-3 7.1 film | 8 channels |
+
+The player reported 5.1 or 7.1 PCM each time. It was tvOS that had fewer channels open.
+
+`GratisAudioChannels` now asks tvOS for the track's channel count when the MPV player reports sound it decodes itself, up to the most the output can carry. Dolby sound is left to Apple's player as before. It is one line in `MPVMediaPlayer.swift` and it only runs on Apple TV.
+
+On the build with the fix, nine titles were started one after another with a real Select on Play, eleven starts in all, in an order that put a different channel count before each.
+
+| Title | Came after | tvOS was asked for | tvOS sent |
+| --- | --- | --- | --- |
+| AAC stereo | E-AC-3 5.1 | 2 | 2 |
+| AC-3 mono, Dolby | AAC stereo | nothing | 2 |
+| AAC 5.1 | AC-3 mono | 6 | 6 |
+| E-AC-3 Atmos, Dolby | AAC 5.1 | nothing | 8 |
+| DTS 5.1 | E-AC-3 Atmos | 6 | 6 |
+| FLAC 5.1 | DTS 5.1 | 6 | 6 |
+| Opus 7.1 | FLAC 5.1 | 8 | 8 |
+| E-AC-3 5.1, Dolby | Opus 7.1 | nothing | 6 |
+| TrueHD Atmos 7.1 | AC-3 mono | 8 | 8 |
+
+On every one the position kept step with the clock over the 5 seconds measured, the player reported no error, and the sound to picture drift was under a ten thousandth of a second.
+
+What this does not show. The figure is the audio session's output channel count. tvOS also lists the output's channels by name, and that list trailed one title behind on both builds, so it was not used. What a receiver displays for any of these is not known.
 
 ### Subtitles
 
