@@ -23,6 +23,18 @@ extension VideoPlayer.PlaybackControls {
         // Upstream hands them to the button, which pushes it off the screen.
         let jumpsPastSkip = isSeekPress && viewState.gratisArrowsJumpPastSkip
 
+        // Gratis: with the Skip button focused, Left jumps as the press goes down, not as it ends.
+        // On the Apple TV a jump left for the end of the press was sometimes lost: the progress
+        // bar came up and nothing jumped. The bar probably takes focus before the press ends.
+        if jumpsPastSkip, press.type == .leftArrow, viewState.isOverlayActionFocused {
+            if press.phase == .began, mediaSession.canSeek, GratisPlayback.claimLeftJump() {
+                jumpBackward()
+            }
+
+            press.resolve(.handled)
+            return
+        }
+
         if isSeekPress, viewState.isOverlayActionFocused, !jumpsPastSkip {
             press.resolve(.fallback)
             return

@@ -36,6 +36,22 @@ enum GratisPlayback {
     /// the screen, so the first press of a jump is lost. Found with real remote presses.
     static let arrowsJumpWithSkipUp = true
 
+    /// One Left press with the Skip button focused can reach the player twice: as the press
+    /// itself and as a move the button hands over. The first to arrive claims the jump and the
+    /// other does nothing, so one press is one jump. Two real presses are never this close.
+    @MainActor
+    static func claimLeftJump() -> Bool {
+        if let last = lastLeftJump, Date.now.timeIntervalSince(last) < 0.2 {
+            return false
+        }
+
+        lastLeftJump = .now
+        return true
+    }
+
+    @MainActor
+    private static var lastLeftJump: Date?
+
     /// On Apple TV, focus stays inside the player while it is up. The player is a full screen
     /// cover, and when a focused Skip button left with nothing else on screen the focus engine
     /// could pick a button on the page behind. Play/Pause then did nothing and Select opened
