@@ -103,7 +103,23 @@ The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `
 
 Since 2026-12-03 `status` also holds the device clock, so a position can be timed against it, and a `display` part with what tvOS says about the screen. That is whether content matching is on, whether a mode switch is in progress, the refresh rate and dynamic range the player asked for, and the refresh rate the screen is running at. The dynamic range is read as a number. On this Apple TV it was 1 for SDR, 4 for HDR10 and HDR10+ and 5 for Dolby Vision. The engine part also has the subtitle track MPV has selected, whether a first frame has been drawn, the frames dropped by the decoder and by the output, the file's frame rate and the time the last start and the last seek took.
 
+Since the evening of 2026-12-03 `status` also has a `measure` part, from `Shared/Gratis/Debug/GratisDebugMeasure.swift`. It is there so that a check which used to ask a person for a judgment gives a number.
+
+- `process` is the app's memory footprint, its peak, and the time tvOS started the process.
+- `audioSession` is what tvOS says about the sound route: the output port, how many channels are in use and how many the route allows, the rendering mode, and whether another app is playing sound. It is the Apple TV's side of the connection, not the receiver's display.
+- `nowPlaying` is the app's own entry in the system's Now Playing. Another app's entry cannot be read from inside Gratis.
+- `frames` counts the display refreshes the app's main thread was late for, from a display link. `gratis.debug.framesReset` starts the count again. Frames lost inside the system's renderer are not seen by it.
+- `focus` is the item the tvOS focus engine says has focus, with its frame on screen.
+
+`gratis.debug.traceOn` samples the player ten times a second, or launch with `-GratisDebugTrace YES`. `gratis.debug.traceOff` stops and `gratis.debug.trace` writes the samples to `trace.json` next to `status.json`. Each sample has the device clock, the position, whether a first frame is drawn, the display wait, the dropped frame counts and the sound to picture drift, so a start wait can be timed to a tenth of a second.
+
 If the app is not running, the status file on disk is the last one written. Check that its `count` changed before trusting it.
+
+### Real remote presses
+
+Since 2026-12-03 presses for a check are sent by a small UI test that calls `XCUIRemote`, so they pass through the tvOS focus engine as the remote's own presses do. It is a project of its own, kept outside this repo with the other device tools, and it is signed with the team's existing wildcard development profile. Nothing was added to this Xcode project for it. It also reads what has focus on the tvOS home screen and in tvOS Settings.
+
+Found in the Simulator the same evening: once that UI test has read the accessibility tree of Gratis, opening the player in that run of the app is slow. A start that takes 1.4 seconds took 22, with the main thread stalled for seconds at a time. Presses alone do not cause it, and the home page was not slowed. So for anything timed, the test only presses, and focus is read from the app's own report and from screen captures. The debug remote is still there for scrolling the home page and for the status. It is not used for presses in a check.
 
 To read from the server as the signed in user, launch a debug build with `-GratisDebugGET "<path>|<path>"`. Only `GET` is sent, so it cannot change the server. Each response is written next to `status.json`. This is how the segment data and the library formats were surveyed without taking a token out of the app.
 

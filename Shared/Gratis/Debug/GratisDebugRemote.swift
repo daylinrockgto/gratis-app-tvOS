@@ -40,13 +40,15 @@ enum GratisDebugRemote {
         "subtitleNext",
         "subtitleOff",
         "status",
-    ]
+    ] + GratisDebugMeasure.commands
     private static var isListening = false
 
     static func listen() {
         guard !isListening else { return }
 
         isListening = true
+
+        GratisDebugMeasure.start()
 
         for command in commands {
             CFNotificationCenterAddObserver(
@@ -93,7 +95,7 @@ enum GratisDebugRemote {
         case "status":
             writeStatus(container: container)
         default:
-            break
+            GratisDebugMeasure.handle(command)
         }
     }
 
@@ -129,6 +131,7 @@ enum GratisDebugRemote {
             "time": Date().timeIntervalSince1970,
             "hasPlayerScreen": container != nil,
             "display": describeDisplay(),
+            "measure": GratisDebugMeasure.describe(),
         ]
 
         status["device"] = [
