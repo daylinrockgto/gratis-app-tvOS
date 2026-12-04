@@ -26,8 +26,9 @@ import UIKit
 /// video decoder is free before a film starts.
 ///
 /// What it never does:
-/// - It makes no sound. Only the picture track is played, so the app's audio session
-///   is not touched and music from another app keeps playing.
+/// - It makes no sound. Only the picture track is played. Even so a player that starts
+///   makes the app's audio session active, so the session is set to mix with other
+///   apps first and music from another app keeps playing.
 /// - It does not ask the television to change its mode. It is a bare player layer.
 /// - It is not a Now Playing item and does not answer the remote's Play/Pause.
 /// - It does not keep the television awake.
@@ -409,7 +410,32 @@ final class GratisBannerTrailer: ObservableObject {
         phase = .playing
         note("playing")
 
+        leaveOtherSoundAlone()
         player.play()
+    }
+
+    /// Lets sound from another app carry on while a trailer plays.
+    ///
+    /// The trailer has no sound track, but on Apple TV a player that starts still makes
+    /// the app's audio session active. The session an app is given stops every other
+    /// app's sound when that happens. Found on the Apple TV on 2026-12-04: a test app
+    /// playing a tone in the background was interrupted as the first trailer started.
+    /// The Simulator never interrupts one app for another, so it did not show there.
+    ///
+    /// An ambient session mixes with other apps. A film sets its own session when it
+    /// starts, in `NowPlayableObserver`, and leaves that kind behind when it ends, so
+    /// this is looked at before every trailer.
+    private func leaveOtherSoundAlone() {
+        let session = AVAudioSession.sharedInstance()
+
+        guard session.category != .ambient else { return }
+
+        do {
+            try session.setCategory(.ambient)
+            note("audio session set to mix with other apps")
+        } catch {
+            note("the audio session could not be set to mix: \(error.localizedDescription)")
+        }
     }
 
     private func makePlayer() -> AVPlayer {
