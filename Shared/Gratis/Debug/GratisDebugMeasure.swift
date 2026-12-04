@@ -101,6 +101,12 @@ enum GratisDebugMeasure {
 
         var value: [String: Any] = ["item": "\(type(of: item))"]
 
+        // Only there while a player is up. `false` means focus is on the page behind it.
+        if let isInsidePlayer = GratisPlayerFocusGuard.isInsidePlayer(item) {
+            value["isInsidePlayer"] = isInsidePlayer
+            value["isPlayerRest"] = GratisPlayerFocusGuard.isRest(item)
+        }
+
         if let space = item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace {
             let frame = space.convert(item.frame, to: window)
 

@@ -803,6 +803,10 @@ extension VideoPlayer {
 
             #if os(tvOS)
             view.window?.addGestureRecognizer(windowMenuGesture)
+            // Gratis: focus stays inside the player while it is up.
+            GratisPlayerFocusGuard.playerDidAppear(self) { [weak self] in
+                self?.viewState.gratisNothingCanTakeFocus ?? false
+            }
             #endif
 
             if !didInitiallyAppear {
@@ -1047,6 +1051,11 @@ extension VideoPlayer {
             setAccessibilityViewIsModal(false)
             #endif
 
+            #if os(tvOS)
+            // Gratis: focus is free to go back to the page behind as the player leaves.
+            GratisPlayerFocusGuard.playerWillDisappear(self)
+            #endif
+
             isDismissing = false
             var ancestor: UIViewController? = self
 
@@ -1120,6 +1129,11 @@ extension VideoPlayer {
 
             if viewState.isPresentingProgress {
                 return [playbackControlsViewController]
+            }
+
+            // Gratis: with nothing on screen, focus rests inside the player and not on the page behind.
+            if let rest = GratisPlayerFocusGuard.rest(in: self) {
+                return [rest]
             }
 
             return super.preferredFocusEnvironments
@@ -1415,6 +1429,20 @@ extension VideoPlayer.UIContainerViewController: UIGestureRecognizerDelegate {
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
         true
+    }
+}
+#endif
+
+// MARK: - Gratis jump from the Skip button
+
+#if os(tvOS)
+// Gratis: a focused Skip button gets Left and Right before this controller does. While the
+// picture plays it hands them back here, so they jump as they do with nothing focused.
+extension VideoPlayer.UIContainerViewController {
+
+    func gratisJump(_ type: UIPress.PressType) {
+        onPressEvent.send(.init(type: type, phase: .began) {})
+        onPressEvent.send(.init(type: type, phase: .ended) {})
     }
 }
 #endif

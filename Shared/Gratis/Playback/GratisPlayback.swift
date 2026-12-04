@@ -31,6 +31,17 @@ enum GratisPlayback {
     /// playing. The Gratis Android TV app does the same. Upstream hides the button behind the controls.
     static let skipStaysUpWhilePaused = true
 
+    /// On Apple TV, Left and Right jump 15 seconds while the picture plays, also when the Skip
+    /// button is up with focus. Upstream gives those presses to the button, which pushes it off
+    /// the screen, so the first press of a jump is lost. Found with real remote presses.
+    static let arrowsJumpWithSkipUp = true
+
+    /// On Apple TV, focus stays inside the player while it is up. The player is a full screen
+    /// cover, and when a focused Skip button left with nothing else on screen the focus engine
+    /// could pick a button on the page behind. Play/Pause then did nothing and Select opened
+    /// that button. Found with real remote presses.
+    static let focusStaysInPlayer = true
+
     /// Extra options for the MPV player.
     ///
     /// MPV keeps each stretch of the file it has read and joins two of them when playback
