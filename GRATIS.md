@@ -185,7 +185,7 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | Atmos and 7.1, by what tvOS reports | M4 | 2026-12-04. E-AC-3 Atmos is passed whole to Apple's player and tvOS reports 8 channels and an output that can carry Atmos. TrueHD 7.1 goes out as 8 channels of PCM with the fix of pull request 15. The receiver's display is not known |
 | Twenty format samples from a real Select on Play | M4 | 2026-12-04. All 20 started and played. 17 direct play and 3 transcode. Steady dropped frames 0 on 19 and 2 on one. The 2160p SDR film stays at 60 Hz, left open. Player's report, what tvOS reports and nine captures |
 | Wait at the start | M4 | 2026-12-04. Dolby Vision holds 3.4 to 6.9 seconds on the first frame. SDR holds 1.6 to 3.7 seconds, about 3 when the screen has to go from 60 Hz to 24 Hz, which is every ordinary start. That is longer than the 1.5 seconds accepted on 2026-12-03, so it is open until Daylin decides. Player's trace and what tvOS reports |
-| Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-04. From the start of the film, 0 or 1 in the first 3 seconds of moving picture in six starts. Resumed from a real Select on its page, 66 to 227 in the first 3 seconds in three starts. Open with the wait above. Player's report |
+| Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-04. Started with the debug launch flag, 0 to 19 in the first 3 seconds of moving picture in twelve starts. Started with a real Select on Play on its page, 66 to 227 in six starts of six. The cause is not found. Open with the wait above. Player's report |
 | Top Shelf image shows with focus on the Gratis icon | M2 | 2026-12-04. Pass. Real presses on the tvOS home screen. The home screen reports focus on the icon labelled Gratis, and a capture shows the Gratis artwork across the top |
 | A title's page opens on Play | M4 | 2026-12-04. Pass on the build of pull request 14 before it merged. 33 pages in three runs, opened with a real Select. tvOS focus engine and captures |
 
@@ -419,9 +419,18 @@ The checks are the eight under M4 check still owed. They ran on `main`, and agai
 | From 0:00, debug launch flag, press runner stopped | 3 | 8, 16, 14 | 0, 0, 0 | 0 in 10 seconds |
 | From 0:00, debug launch flag, press runner serving | 3 | 15, 9, 9 | 0, 0, 1 | 0 or 1 in 10 seconds |
 | From 2:00, debug launch flag | 3 | 8, 10, 12 | 15, 0, 19 | 0 in the next 7 seconds |
-| Real Select on Play on the film's page, starting at 0:27, 0:04 and 0:03 | 3 | 7, 3, 2 | 227, 131, 66 | 0 in 15 seconds on the one that was read on |
+| From 0:00, debug launch flag, the app asked for its status back to back for 30 seconds | 3 | 11, 11, 10 | 10, 13, 11 | 0 in the next 7 seconds |
+| Real Select on Play on the film's page, starting at 0:27, 0:04 and 0:03, status asked for back to back | 3 | 7, 3, 2 | 227, 131, 66 | 0 in 15 seconds on the one that was read on |
+| Real Select on Play on the film's page, resumed at 10:34 to 11:25, nothing asked of the app for 30 seconds | 3 | 21, 27, 19 | 106, 101, 108 | 0, 221 and 47 more in the next 7 seconds |
 
-From the start of the film nothing is dropped once the picture moves. Frames dropped before it moves are behind the held first frame. A resumed start does drop frames in its first 3 seconds, far more from a real Select on the title page than from the debug flag. That difference is not explained. See Found and left open.
+Started with the debug launch flag, the film drops next to nothing once the picture moves, from 0:00 or from 2:00. Frames dropped before it moves are behind the held first frame. Started the way a viewer starts it, with Select on Play on its page, it dropped 66 to 227 frames in its first 3 seconds in six starts of six, which at 59.94 frames a second is 1 to 4 seconds of picture. After the first ten seconds it plays clean either way.
+
+Two explanations were tried and ruled out the same day.
+
+- The test's own reads. Asking the app for its status back to back through a debug flag start cost about ten frames, not a hundred. And the Select starts dropped as many with no reads at all.
+- The playback controls, which are up at the start of a film opened by hand and hidden after a debug flag start. With the film playing steadily, a real Select brought the controls up for ten seconds, twice. Nothing was dropped while they were up.
+
+What is left is the difference between the two ways in: the film's own page under the player, and whatever the player does on a start from Play that it does not do on a debug flag start. That was not looked into further. The other Dolby Vision titles, at 23.976 frames a second, dropped nothing in their first 3 seconds from a real Select.
 
 **Check 8, the Top Shelf.** Pass. With real presses on the tvOS home screen, focus was put on the icon in the top row. The tvOS home screen's own accessibility report gives the focused icon's label as "Gratis". A capture taken 3.5 seconds later shows the Gratis logo and wordmark on ink across the top of the screen.
 
@@ -438,7 +447,7 @@ From the start of the film nothing is dropped once the picture moves. Frames dro
 **Found and left open.**
 
 - The 2160p SDR film stays at 60 Hz. The app asked tvOS for SDR at 23.98 Hz, tvOS flagged no mode switch, and the screen stayed at 60 frames a second, in 2 starts of 2. Every other 23.976 title went to 24. The picture moved 2.4 seconds after Select, the quickest start of the twenty, and the player dropped no frames, but a 23.976 film on a 60 Hz screen has uneven frame pacing that the player's count does not see. The cause is not known. The request is built inside the MPVUI package.
-- A resumed start of the 46 Mbps Dolby Vision film drops 66 to 227 frames in its first 3 seconds when started with Select from its page. At 59.94 frames a second that is 1 to 4 seconds of picture.
+- The 46 Mbps Dolby Vision film drops 66 to 227 frames in its first 3 seconds when started with Select on Play from its page. Cause not found. See check 6 above.
 - The SDR wait above.
 
 **What no tool here can know.** Whether the TV was on, which picture mode it chose and whether it showed a Dolby Vision badge. What the receiver displayed. How any of it looks or sounds to a person.
@@ -623,11 +632,11 @@ On 2026-12-04 all eight were run on the Apple TV with real presses. **None of it
 | 3 | Pass, with the fix of pull request 15 | What tvOS reports, and the player's report |
 | 4 | Pass. One finding left open, the 2160p SDR film stays at 60 Hz | The player's report, what tvOS reports, nine captures |
 | 5 | Open. Dolby Vision is within what Daylin accepted. SDR holds about 3 seconds on the first frame, not about 1.5 | The player's trace, what tvOS reports |
-| 6 | Open. Nothing dropped once the picture moves when the film starts from 0:00. 66 to 227 frames dropped in the first 3 seconds of a resumed start | The player's report |
+| 6 | Open. Started with a real Select on Play, 66 to 227 frames dropped in the first 3 seconds of moving picture, six starts of six. Started with the debug launch flag, 0 to 19. Clean after ten seconds either way. Cause not found | The player's report |
 | 7 | Pass | Real presses, the player's report |
 | 8 | Pass | Real presses, the tvOS home screen's focus, a capture |
 
-**M4 is not marked closed.** Check 5 is measured and the SDR wait is longer than what Daylin accepted on 2026-12-03. Check 6 is measured and has no accepted number. Both wait for Daylin's decision: accept them as they are, or have them worked on.
+**M4 is not marked closed.** Check 5 is measured and the SDR wait is longer than what Daylin accepted on 2026-12-03. Check 6 is measured, has no accepted number, and by the count the first seconds of that one film are not smooth when it is started from its page. Both wait for Daylin's decision: accept them as they are, or have them worked on.
 
 ### Run from the Mac, not seen by a person
 
