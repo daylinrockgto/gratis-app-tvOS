@@ -34,7 +34,14 @@ extension TabItem {
 /// focus until a card has it. From then on they can, and the remote reaches a
 /// heading by going up from its row. When focus leaves the page they are
 /// switched off again, so coming back lands on a card too.
+///
+/// A page opened from this one is the exception. Headings stay on while it covers
+/// the home page, so Back gives focus to the heading or the card it came from.
+/// With headings off, Back from a row's own page put focus on a card of the row above.
 private struct GratisHomePage: View {
+
+    @EnvironmentObject
+    private var coordinator: NavigationCoordinator
 
     @FocusedValue(\.focusedPoster)
     private var focusedPoster
@@ -60,6 +67,11 @@ private struct GratisHomePage: View {
         isFocusOnCard || isFocusInside
     }
 
+    /// A page or the player opened from this page is up. On Apple TV those are presented over it.
+    private var isCovered: Bool {
+        coordinator.presentedSheet != nil || coordinator.presentedFullScreen != nil || !coordinator.path.isEmpty
+    }
+
     @ContentBuilder
     var body: some View {
         ContentGroupView(provider: provider)
@@ -77,6 +89,12 @@ private struct GratisHomePage: View {
             }
             .onChange(of: isFocusOnPage) { _, onPage in
                 guard !onPage, headingsTakeFocus else { return }
+
+                // Focus went to a page opened from this one, not to the tabs.
+                guard !isCovered else {
+                    GratisHomeStore.shared.noteFocus("focus is on a page opened from here, headings stay on")
+                    return
+                }
 
                 headingsTakeFocus = false
                 GratisHomeStore.shared.noteFocus("focus is off the page, headings cannot take focus")

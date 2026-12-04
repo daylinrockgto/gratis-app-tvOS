@@ -676,7 +676,7 @@ When the home page appears, focus is on the first banner card, and that card's t
 Two things make it so.
 
 - On Apple TV the tab layout defaults to tabs across the top. The loading spinner holds focus while the rows load and focus drops onto the page when the rows show. With upstream's default, the side menu, tvOS opens the menu at launch and keeps focus on it for 10 to 13 seconds, and nothing the app can do moves focus off it. Nine ways were tried on 2026-12-03 and none worked: focus state on a row and on a banner card, asking the root and the page for a focus update, switching the menu's list off, hiding the tab bar, telling the menu its Home row was chosen, an accessibility activate on that row, and a default focus preference at launch. The side menu is still there in Settings, Customize, Layout. With it chosen, focus reaches the first card when tvOS closes the menu.
-- A row's heading is a button that opens the row as a library. After a slow start with no banner, tvOS picked the first row's heading. So on this page a heading cannot take focus until a card has it. From then on it can, and the remote reaches a heading by going up from its row. When focus leaves the page headings are switched off again, so coming back lands on a card too. A heading that cannot take focus looks the same as one that can.
+- A row's heading is a button that opens the row as a library. After a slow start with no banner, tvOS picked the first row's heading. So on this page a heading cannot take focus until a card has it. From then on it can, and the remote reaches a heading by going up from its row. When focus leaves the page headings are switched off again, so coming back lands on a card too. A heading that cannot take focus looks the same as one that can. A page or the player opened from the home page is the exception. On Apple TV those are presented over the home page, and headings stay on while one is up, so Back gives focus to the heading or the card it was opened from. With headings off, Back from a row's own page put focus on a card of the row above.
 
 The default only applies where no layout has been chosen. An Apple TV on which the layout was set by hand keeps that choice.
 
@@ -705,7 +705,7 @@ New files only, apart from one line in `MainTabView.swift`, the layout default i
 | `Shared/Gratis/Home/GratisSpotlightStore.swift` | Reads the spotlight list and its titles once and keeps them while the app runs. Only `GET` is sent |
 | `Swiftfin tvOS/Gratis/GratisBannerContentGroup.swift` | The banner row and its card. Tells the trailer player where focus is |
 | `Swiftfin tvOS/Gratis/GratisBannerTrailer.swift` | The one trailer player, its rules and the layer that draws it in a card. Only `GET` is sent |
-| `Swiftfin tvOS/Gratis/GratisHomeTab.swift` | The Home tab on Apple TV. Puts the page on ink and keeps focus off row headings until a card has focus |
+| `Swiftfin tvOS/Gratis/GratisHomeTab.swift` | The Home tab on Apple TV. Puts the page on ink and keeps focus off row headings until a card has focus. Headings stay on while a page opened from the home page covers it |
 | `Shared/Gratis/Home/GratisRowHeadingFocus.swift` | The environment value a row heading reads to know whether it can take focus |
 | `Shared/Gratis/Debug/GratisDebugHome.swift` | The home part of the debug report and the scroll commands |
 
