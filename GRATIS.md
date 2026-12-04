@@ -103,7 +103,23 @@ The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `
 
 Since 2026-12-03 `status` also holds the device clock, so a position can be timed against it, and a `display` part with what tvOS says about the screen. That is whether content matching is on, whether a mode switch is in progress, the refresh rate and dynamic range the player asked for, and the refresh rate the screen is running at. The dynamic range is read as a number. On this Apple TV it was 1 for SDR, 4 for HDR10 and HDR10+ and 5 for Dolby Vision. The engine part also has the subtitle track MPV has selected, whether a first frame has been drawn, the frames dropped by the decoder and by the output, the file's frame rate and the time the last start and the last seek took.
 
+Since the evening of 2026-12-03 `status` also has a `measure` part, from `Shared/Gratis/Debug/GratisDebugMeasure.swift`. It is there so that a check which used to ask a person for a judgment gives a number.
+
+- `process` is the app's memory footprint, its peak, and the time tvOS started the process.
+- `audioSession` is what tvOS says about the sound route: the output port, how many channels are in use and how many the route allows, the rendering mode, and whether another app is playing sound. It is the Apple TV's side of the connection, not the receiver's display.
+- `nowPlaying` is the app's own entry in the system's Now Playing. Another app's entry cannot be read from inside Gratis.
+- `frames` counts the display refreshes the app's main thread was late for, from a display link. `gratis.debug.framesReset` starts the count again. Frames lost inside the system's renderer are not seen by it.
+- `focus` is the item the tvOS focus engine says has focus, with its frame on screen.
+
+`gratis.debug.traceOn` samples the player ten times a second, or launch with `-GratisDebugTrace YES`. `gratis.debug.traceOff` stops and `gratis.debug.trace` writes the samples to `trace.json` next to `status.json`. Each sample has the device clock, the position, whether a first frame is drawn, the display wait, the dropped frame counts and the sound to picture drift, so a start wait can be timed to a tenth of a second.
+
 If the app is not running, the status file on disk is the last one written. Check that its `count` changed before trusting it.
+
+### Real remote presses
+
+Since 2026-12-03 presses for a check are sent by a small UI test that calls `XCUIRemote`, so they pass through the tvOS focus engine as the remote's own presses do. It is a project of its own, kept outside this repo with the other device tools, and it is signed with the team's existing wildcard development profile. Nothing was added to this Xcode project for it. It also reads what has focus on the tvOS home screen and in tvOS Settings.
+
+Found in the Simulator the same evening: once that UI test has read the accessibility tree of Gratis, opening the player in that run of the app is slow. A start that takes 1.4 seconds took 22, with the main thread stalled for seconds at a time. Presses alone do not cause it, and the home page was not slowed. So for anything timed, the test only presses, and focus is read from the app's own report and from screen captures. The debug remote is still there for scrolling the home page and for the status. It is not used for presses in a check.
 
 To read from the server as the signed in user, launch a debug build with `-GratisDebugGET "<path>|<path>"`. Only `GET` is sent, so it cannot change the server. Each response is written next to `status.json`. This is how the segment data and the library formats were surveyed without taking a token out of the app.
 
@@ -122,6 +138,21 @@ xcrun --sdk macosx swift Tools/Gratis/GenerateArtwork.swift <path to the Logo fo
 The script scales the source files and places them on ink. It does not redraw anything.
 
 ## Device checks
+
+### Who runs them
+
+Daylin decided on 2026-12-03 that there are no more in person checks. From that day Claude runs every remaining M4 and M5 check on the real Apple TV itself. Older lines in this file that say a check needs a person, a remote in hand or eyes on the TV were written before that and are kept as the record of what was known then.
+
+- Presses go along a path that passes through the tvOS focus engine, the way the remote does. The debug remote does not, so it cannot close a check about focus. Each result says which kind of press was used.
+- Every result is labelled with its source: a screen capture, the player's own report, or what tvOS reports. Nothing is described as seen or heard by a person unless a person said so.
+- Where a check asked for the TV's or the receiver's own display, the result is what tvOS reports it is sending.
+- Where a check asked for judgment, it is measured. Daylin decided the same day that a start wait of about 1.5 seconds for SDR and about 6 seconds for Dolby Vision is acceptable.
+- What no tool here can know is listed apart from the results: the TV's own badge, the receiver's display, and how anything looks or sounds to a person.
+- A check may change a tvOS setting only when it names it, and puts it back exactly as it was.
+
+The pairing files, credentials and scripts for this are kept on the Mac outside every repo.
+
+### Results
 
 The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 4K (2nd generation) on tvOS 27.2, signed with a development team and installed from this Mac.
 
@@ -427,7 +458,7 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 ## M4 check still owed
 
-M4 is done when the list under Needs a person passes on a real Apple TV with a remote.
+M4 is done when checks 1 to 7 in the list under Needs a person pass on the real Apple TV. Since the rule change of 2026-12-03 Claude runs them, with real presses. See Who runs them under Device checks. Check 8 is the one owed from M2. It is run with the rest and does not hold M4 up.
 
 On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV. **None of it was checked by a person.** The results are the player's report, tvOS's report and screen captures, and the presses were the debug remote, which does not go through the focus engine. Details are in the Apple TV run on 2026-12-03.
 
@@ -460,7 +491,19 @@ On 2026-12-03 every item that can be driven from the Mac was run on the Apple TV
 
 ### Needs a person
 
-These need the remote in hand, eyes on the TV or the receiver's display.
+These were written for a person with the remote in hand, eyes on the TV and the receiver's display. Since 2026-12-03 they are run from the Mac, like this.
+
+| Check | How it is decided now |
+| --- | --- |
+| 1, 7 | Real presses through the focus engine, the player's report and screen captures |
+| 2 | What tvOS reports it is sending to the display |
+| 3 | What tvOS and the player report is sent as sound |
+| 4 | Measured for each format: start wait, dropped frames and sync, with a screen capture |
+| 5 | Measured. About 1.5 seconds for SDR and about 6 for Dolby Vision is acceptable, by Daylin's decision |
+| 6 | Measured. Frames dropped, and when, against the moment the picture starts to move |
+| 8 | Real presses on the tvOS home screen and a screen capture of the top of the screen |
+
+The list as it was written:
 
 1. With the real remote, Skip Intro takes focus when it appears and Select on it skips. After it has left, a press on the clickpad brings it back. Left, Right and Back behave sensibly while it is up. A pause while it is up keeps it on screen above the controls with focus, Select then skips and resumes, and Down and Up move between it and the controls. Daylin decided on 2026-12-03 that a pause keeps the button, so this now checks the new behaviour. The debug remote reads focus from the app. It cannot press through the focus engine.
 2. The TV shows Dolby Vision on a Dolby Vision title, by its badge or its picture mode. tvOS says it switched. Nobody has seen the TV do it.

@@ -50,6 +50,18 @@ xcrun simctl io booted screenshot /tmp/gratis.png
 
 Take a screenshot and read it after every visible change. Do not describe a screen you have not looked at.
 
+## Device checks
+
+Daylin decided on 2026-12-03 that there are no more in person checks. Claude runs every check on the real Apple TV itself, from the Mac. This replaces every older line in `GRATIS.md` and the hub that says a check needs a person.
+
+- Send presses along a path that goes through the tvOS focus engine, the way the remote does. The debug remote in `GratisDebugRemote.swift` skips the focus engine, so a press from it is not a remote press and cannot close a check about focus.
+- Pairing files, credentials, device ids and the scripts that drive the Apple TV stay in the private tools folder outside every repo.
+- Where a check asked for the TV's or the receiver's own display, such as a Dolby Vision badge, Atmos or 7.1, the result is what tvOS reports it is sending.
+- Where a check asked for judgment, measure it and record the number: start waits, dropped frames, sync, launch time, memory.
+- Change a tvOS setting only when a check names it, and put it back exactly as it was. Change no other tvOS setting.
+- Leave the Apple TV on the Gratis home page with nothing playing.
+- Use the Apple TV only when Daylin has said it is free.
+
 ## Check before committing
 
 ```sh
@@ -100,3 +112,5 @@ This repo is public. Never commit a Team ID, a certificate, a provisioning profi
 ## Reporting
 
 Say what you built, what you ran and what you saw. If something was not verified on a device or in the Simulator, say so. Do not use em dashes in docs, comments or commit messages.
+
+Label every device result with where it came from: a screen capture, the player's own report, or what tvOS reports. Say which kind of press was used, a real remote press or the debug remote. Never describe something as seen or heard by a person unless a person said so. List separately what no tool here can know: the TV's own badge, the receiver's display, and how anything looks or sounds to a person.
