@@ -159,6 +159,8 @@ struct ItemView: View {
             viewModel.refresh()
         }
         .environmentObject(focusCoordinator)
+        // Gratis: the page opens with focus on Play. See GratisItemPageFocus.swift.
+        .gratisStartsOnPlay(focusCoordinator, isContentShown: viewModel.state == .content, play: Component.play)
         .confirmationDialog(
             L10n.deleteItemConfirmationMessage,
             isPresented: $provider.isPresentingDeleteConfirmation,
