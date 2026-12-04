@@ -125,6 +125,8 @@ extension MPVMediaPlayer: VideoMediaPlayer {
             startTime: item.baseItem.isLiveStream ? nil : item.baseItem.startSeconds
         )
         loadGeneration = player.generation
+        // Gratis: on Apple TV, ask tvOS for the track's channel count when MPV decodes the sound itself.
+        GratisAudioChannels.follow(player)
 
         textSubtitles.start(player) { [weak self] in
             self?.loadedItem?.replaySubtitles?.refresh()
