@@ -208,6 +208,7 @@ enum GratisDebugHome {
         // Seconds before this report, oldest first.
         var value: [String: Any] = [
             "notes": GratisHomeStore.shared.focusNotes.map { "\(String(format: "%.1f", now.timeIntervalSince($0.0)))s ago: \($0.1)" },
+            "cardReturn": GratisHomeFocusReturn.shared.report,
         ]
 
         guard let window = keyWindow(), let system = UIFocusSystem.focusSystem(for: window) else { return value }

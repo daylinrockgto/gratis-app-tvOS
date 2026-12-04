@@ -131,6 +131,8 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                     element.libraryDidSelectElement(router: router, in: namespace)
                 }
                 .withViewContext(.isThumb)
+                // Gratis: a card knows its row, so focus can return to the card a film was started from.
+                .environment(\.gratisHomeRowID, group.id)
                 .focusSection()
                 .focused($focusedSection, equals: .content)
             } header: {

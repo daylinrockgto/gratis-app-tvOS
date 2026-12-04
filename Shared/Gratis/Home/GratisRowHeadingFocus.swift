@@ -15,4 +15,9 @@ extension EnvironmentValues {
     /// focus, so that focus arriving on the page lands on a card.
     @Entry
     var gratisRowHeadingsTakeFocus: Bool = true
+
+    /// The id of the home page row a card is in. Set for every row. On Apple TV the
+    /// home page uses it to tell apart two cards of one title in two rows.
+    @Entry
+    var gratisHomeRowID: String?
 }

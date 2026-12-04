@@ -34,7 +34,8 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
 | `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider |
 | `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings |
-| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page |
+| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows |
+| `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
@@ -677,6 +678,8 @@ Two things make it so.
 
 - On Apple TV the tab layout defaults to tabs across the top. The loading spinner holds focus while the rows load and focus drops onto the page when the rows show. With upstream's default, the side menu, tvOS opens the menu at launch and keeps focus on it for 10 to 13 seconds, and nothing the app can do moves focus off it. Nine ways were tried on 2026-12-03 and none worked: focus state on a row and on a banner card, asking the root and the page for a focus update, switching the menu's list off, hiding the tab bar, telling the menu its Home row was chosen, an accessibility activate on that row, and a default focus preference at launch. The side menu is still there in Settings, Customize, Layout. With it chosen, focus reaches the first card when tvOS closes the menu.
 - A row's heading is a button that opens the row as a library. After a slow start with no banner, tvOS picked the first row's heading. So on this page a heading cannot take focus until a card has it. From then on it can, and the remote reaches a heading by going up from its row. When focus leaves the page headings are switched off again, so coming back lands on a card too. A heading that cannot take focus looks the same as one that can. A page or the player opened from the home page is the exception. On Apple TV those are presented over the home page, and headings stay on while one is up, so Back gives focus to the heading or the card it was opened from. With headings off, Back from a row's own page put focus on a card of the row above.
+- The Continue Watching heading is the one heading that is never a button on Apple TV. Daylin decided on 2026-12-04 that Up from a Continue Watching card goes straight to the banner in one press, the same as Down from the banner lands on a Continue Watching card. So that heading is plain text there and cannot take focus. Every other heading stays a button, because it opens its full row. On iPhone and iPad the Continue Watching heading is still a button.
+- After a film and Back, focus returns to the card the film was started from. Daylin decided this on 2026-12-04. Watching a title changes Continue Watching, so the page rebuilds its rows when the player closes, and the focus engine could then settle somewhere else, often on the banner. The home page remembers which card had focus when a page or the player covered it. When the home page shows again that card is asked to take focus, and asked again if a rebuild takes focus away, for five seconds. A press that moves focus ends this at once, so the viewer is never pulled back. tvOS reports a direction for a focus move made with the remote and none for one made by the app or a rebuild, and that is how the two are told apart. A row card is known by its title and its row. A card that is no longer on the page, such as a film watched to its end, is not found, and focus stays where tvOS put it. The same holds for a card that moved out of the part of its row that is drawn.
 
 The default only applies where no layout has been chosen. An Apple TV on which the layout was set by hand keeps that choice.
 
@@ -694,7 +697,7 @@ The stock home is drawn, full screen row included, when the plugin says it is of
 
 ### How it is built
 
-New files only, apart from one line in `MainTabView.swift`, the layout default in `SwiftfinDefaults.swift`, the heading hook in `PosterHStackLibrarySection.swift` and one string. The banner's view, the trailer player and the home tab are in the Apple TV target. The rest is shared.
+New files only, apart from one line in `MainTabView.swift`, the layout default in `SwiftfinDefaults.swift`, the heading hook and the row id in `PosterHStackLibrarySection.swift`, the card hook in `PosterButton.swift` and one string. The banner's view, the trailer player and the home tab are in the Apple TV target. The rest is shared.
 
 | File | Job |
 | --- | --- |
@@ -706,7 +709,8 @@ New files only, apart from one line in `MainTabView.swift`, the layout default i
 | `Swiftfin tvOS/Gratis/GratisBannerContentGroup.swift` | The banner row and its card. Tells the trailer player where focus is |
 | `Swiftfin tvOS/Gratis/GratisBannerTrailer.swift` | The one trailer player, its rules and the layer that draws it in a card. Only `GET` is sent |
 | `Swiftfin tvOS/Gratis/GratisHomeTab.swift` | The Home tab on Apple TV. Puts the page on ink and keeps focus off row headings until a card has focus. Headings stay on while a page opened from the home page covers it |
-| `Shared/Gratis/Home/GratisRowHeadingFocus.swift` | The environment value a row heading reads to know whether it can take focus |
+| `Shared/Gratis/Home/GratisRowHeadingFocus.swift` | The environment value a row heading reads to know whether it can take focus, and the one that tells a card which row it is in |
+| `Swiftfin tvOS/Gratis/GratisHomeFocusReturn.swift` | Remembers the card focus left from and gives focus back to it after a film or a title's page and Back |
 | `Shared/Gratis/Debug/GratisDebugHome.swift` | The home part of the debug report and the scroll commands |
 
 One thing found on the way, read in the code and not tested. Upstream's stock home does not look as if it rebuilds itself when the account's libraries change. Its provider publishes those changes under a type the page does not listen to. The Gratis provider publishes them under the type the page does listen to.

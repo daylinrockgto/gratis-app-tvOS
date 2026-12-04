@@ -75,6 +75,10 @@ struct GratisBannerRow: View {
     @ObservedObject
     private var trailer = GratisBannerTrailer.shared
 
+    /// Gives focus back to the banner card a film was started from.
+    @ObservedObject
+    private var focusReturn = GratisHomeFocusReturn.shared
+
     @Router
     private var router
 
@@ -107,8 +111,22 @@ struct GratisBannerRow: View {
         .scrollClipDisabled()
         .scrollIndicators(.hidden)
         .focusSection()
-        .onChange(of: focusedID) { _, newValue in
+        .onChange(of: focusedID) { oldValue, newValue in
             focusChanged(to: newValue)
+
+            if let oldValue {
+                focusReturn.lost(.banner(oldValue))
+            }
+
+            if let newValue {
+                let title = viewModel.items.first { $0.id == newValue }?.displayTitle
+                focusReturn.took(.banner(newValue), title: title ?? "a banner card")
+            }
+        }
+        .onChange(of: focusReturn.request) { _, request in
+            guard case let .banner(id) = request?.card, viewModel.items.contains(where: { $0.id == id }) else { return }
+
+            focusedID = id
         }
         .onChange(of: trailer.resumeCount) {
             // The main player closed or the app came back. A card that kept focus

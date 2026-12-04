@@ -86,6 +86,19 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
         #endif
 
         // The ids are fixed so a rebuild keeps each row, and focus, where it is.
+        #if os(tvOS)
+        // On Apple TV the Continue Watching heading is plain text, not a button. Up from
+        // a Continue Watching card goes straight to the banner in one press, the same as
+        // Down from the banner lands on a card. Every other heading opens its full row.
+        PosterGroup(
+            id: "gratis-home-continue-watching",
+            library: ResumeItemsLibrary(mediaTypes: [.video]),
+            displayTitle: L10n.continueWatching,
+            posterDisplayType: .landscape,
+            posterSize: .medium,
+            environment: .init(isHeaderButtonEnabled: false, viewContext: .isInResume)
+        )
+        #else
         PosterGroup(
             id: "gratis-home-continue-watching",
             library: ResumeItemsLibrary(mediaTypes: [.video]),
@@ -94,6 +107,7 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
             posterSize: .medium,
             _viewContext: .isInResume
         )
+        #endif
 
         PosterGroup(
             id: "gratis-home-next-up",

@@ -76,6 +76,7 @@ private struct GratisHomePage: View {
     var body: some View {
         ContentGroupView(provider: provider)
             .environment(\.gratisRowHeadingsTakeFocus, headingsTakeFocus)
+            .environment(\.gratisHomeFocusReturn, GratisHomeFocusReturn.shared)
             .focused($isFocusInside)
             .background {
                 Color.gratisInk
@@ -98,6 +99,17 @@ private struct GratisHomePage: View {
 
                 headingsTakeFocus = false
                 GratisHomeStore.shared.noteFocus("focus is off the page, headings cannot take focus")
+            }
+            .onChange(of: isCovered) { _, isCovered in
+                // Back from a film or a title's page gives focus to the card it was opened from.
+                if isCovered {
+                    GratisHomeFocusReturn.shared.pageWasCovered()
+                } else {
+                    GratisHomeFocusReturn.shared.pageWasUncovered()
+                }
+            }
+            .onDisappear {
+                GratisHomeFocusReturn.shared.pageWentAway()
             }
     }
 }
