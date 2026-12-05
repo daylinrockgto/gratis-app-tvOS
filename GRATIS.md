@@ -1215,7 +1215,7 @@ The list as it was written:
 
 ## Release readiness
 
-Where the Apple TV app stands for a first upload, as of 2026-12-05. M6, the App Store Connect record and the TestFlight upload, is not started and needs Daylin's go ahead in the session.
+Where the Apple TV app stands for a first upload, as of 2026-12-05. M6 was started that afternoon and is waiting for the app record. See M6, the first upload.
 
 ### Done and checked
 
@@ -1268,7 +1268,7 @@ Daylin decided these six that afternoon. Each line says what was done.
 
 | What | Result | Source |
 | --- | --- | --- |
-| Start from the icon | Pass four times of five. A banner card had focus when read 3.3 to 7.2 seconds after Select, which is an upper bound. **The first start after the build was installed put focus on the Home tab, not on a banner card.** One Select moved it to the banner. Not looked into | Real presses, the accessibility tree, one capture read |
+| Start from the icon | Pass four times of five. A banner card had focus when read 3.3 to 7.2 seconds after Select, which is an upper bound. **The first start after the build was installed put focus on the Home tab, not on a banner card.** One Select moved it to the banner. The build was then installed again twice and both first starts put focus on a banner card. The build of `main` from before these changes, installed in between, also started once with focus on the Home tab. So it happens now and then on a first start after an install, with or without these changes. Why was not looked into | Real presses, the accessibility tree, one capture read |
 | Open a title, Play, Back, Back | Pass. Select on a banner card gave focus to Play. Select on Play and the app reported its player screen up, still up six seconds later. Back gave Play, Back again the same banner card, and its trailer played | Real presses, the accessibility tree, the app's report |
 | The name the server sees | `Gratis tvOS`, version 1.0 | A read of the signed in user's own sessions from the server, by the debug build's read only request |
 
@@ -1295,9 +1295,31 @@ Each is left as upstream has it unless a line says otherwise.
 10. **A public listing.** The server address is readable in the app's Info.plist, App Review would need an account on the server, and there are no Gratis screenshots. None of this applies to internal TestFlight testers.
 11. **Marks that are not Gratis's.** The critic score is drawn with tomato symbols, and the shared catalog carries device and browser logos for the iPhone admin screens.
 
-### Needs the developer account
+### M6, the first upload
 
-An archive signed for distribution, the App Store Connect record, the export and the upload. Xcode can make the distribution certificate and profile with `-allowProvisioningUpdates`, which changes the account. Keep any export options file outside the repo, because it holds the Team ID. Upstream's `fastlane` lane targets upstream's bundle identifier and is not used.
+Started on 2026-12-05 with Daylin's go ahead for the bundle ID, the app record, the distribution signing, the upload and an internal tester. No external testing, no App Review and no public listing.
+
+Done, all by `xcodebuild` with the account signed in to Xcode. No password or code was asked for.
+
+| Step | Result |
+| --- | --- |
+| Release archive of `main` for Apple TV | Made. Version 1.0, build 1, 69 MB app, with the privacy manifest in it and no export compliance key |
+| Bundle ID | `com.daylinrockwood.gratis` is registered as its own App ID. Xcode did it during the export |
+| Distribution certificate | Xcode made a cloud managed Apple Distribution certificate, good for a year. There is no certificate file on the Mac |
+| Provisioning profile | Xcode made the tvOS store profile for the bundle ID |
+| Export for App Store Connect | Made. A signed `.ipa` of 40 MB, TestFlight internal testing only |
+| Upload | **Stopped. App Store Connect has no app record for the bundle ID.** |
+
+Why it stopped. `xcodebuild` does not create an app record, and neither does the App Store Connect API. Xcode's Distribute window and the App Store Connect website do. The session that ran this could not press buttons in Xcode's windows, because the Mac does not allow it to control other apps.
+
+Waiting on Daylin.
+
+1. The app record, on the App Store Connect website or in Xcode's Distribute window.
+2. Then the upload is one command, and the build processes.
+3. The export compliance answer for the build, in App Store Connect. See What the player's library holds.
+4. An internal testing group with Daylin in it. That is on the website, or through the API with a key.
+
+The TestFlight app is already on the Apple TV. The archive, the export and the two scripts are kept outside this repo. The export options hold the Team ID, so they are written to a temporary file and deleted.
 
 ## Upstream updates
 
