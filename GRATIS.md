@@ -70,16 +70,16 @@ List each finished feature with the milestone it belongs to.
 | Display name Gratis, bundle identifier `com.daylinrockwood.gratis` and URL scheme `gratis` | M2 | Done. The app installs on a real Apple TV as Gratis, checked on 2026-12-02 |
 | Acid accent by default with ink on anything drawn over acid | M2 | Checked in the Simulator on sign in, home, film and series pages, the TV shows library, search, settings and About |
 | Maker line on the splash and in settings. Credit to Jellyfin and Swiftfin in About | M2 | Checked in the Simulator |
-| App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon and its layers checked on a real Apple TV on 2026-12-02. A screen capture on 2026-12-03 shows the icon first in the top row of the tvOS home screen. The Top Shelf image is still not confirmed, because the capture was taken with another app focused |
-| Skip button for intros, recaps and credits. It shows for 8 seconds when the segment starts and returns on any remote press while the segment lasts | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and one screen capture. Not checked with a real remote, so focus is not proven |
+| App icon, Top Shelf image and the logo in place of the Jellyfin logo, generated from the source artwork | M2 | Icon and its layers checked on a real Apple TV on 2026-12-02. A screen capture on 2026-12-03 shows the icon first in the top row of the tvOS home screen. The Top Shelf image passed on 2026-12-04: with real presses the tvOS home screen reported focus on the Gratis icon and a capture shows the Gratis artwork across the top |
+| Skip button for intros, recaps and credits. It shows for 8 seconds when the segment starts and returns on any remote press while the segment lasts | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and one screen capture. Passed on the Apple TV on 2026-12-04 with real remote presses. See Apple TV run on 2026-12-04 |
 | Credits skip by themselves on an episode when another episode follows and the account has next episode autoplay on. Films and the last episode keep their credits and offer Skip | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. Not watched by a person |
 | The subtitle track on every item is the one the server chooses for the account | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. A track changed or turned off during an episode did not carry over to the next one. Not watched by a person |
 | Library playback survey, direct play against transcode | M4 | Done in the Simulator and on a real Apple TV on 2026-12-02 and again on 2026-12-03. See Playback notes. The device runs were read from the player's own report and from screen captures. Nobody watched or listened |
 | MPV keeps one cached stretch of the file, so playback no longer freezes after Skip and a jump back | M4 | Fixed on a real Apple TV. On 2026-12-03 the build without the fix froze there in two of three tries and the build with the fix carried on in three of three. Read from the player's report |
-| Play/Pause with the controls hidden pauses on the first press and brings the controls up. Upstream only brought the controls up | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and screen captures. Not checked with a real remote. See How Play/Pause behaves |
-| A pause inside an intro, a recap or credits keeps the Skip button on screen with focus, above the controls when they are up. Select skips, carries on playing and hides the controls. Upstream hid the button behind the controls | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and screen captures. Not checked with a real remote. See How Skip behaves during a pause |
-| Left and Right jump 15 seconds while the picture plays, also with the Skip button up and focused, and the button stays. Upstream gave the press to the button, which slid off the screen with no jump | M4 | Works in the Simulator on 2026-12-03 with real remote presses, read from the player's report. Found there the same evening, because the debug remote had skipped the focus engine and hidden it. Not yet run on the Apple TV |
-| Focus stays inside the player while it is up. With the controls hidden and no Skip button, focus rests on a view with nothing to see | M4 | Works in the Simulator on 2026-12-03 with real remote presses. Without it, focus could land on the page behind the player after a focused Skip button left. Not yet run on the Apple TV |
+| Play/Pause with the controls hidden pauses on the first press and brings the controls up. Upstream only brought the controls up | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and screen captures. Passed on the Apple TV on 2026-12-04 with real remote presses. See Apple TV run on 2026-12-04. See How Play/Pause behaves |
+| A pause inside an intro, a recap or credits keeps the Skip button on screen with focus, above the controls when they are up. Select skips, carries on playing and hides the controls. Upstream hid the button behind the controls | M4 | Works on a real Apple TV on 2026-12-03 with presses sent by the debug remote, read from the player's report and screen captures. Passed on the Apple TV on 2026-12-04 with real remote presses. See Apple TV run on 2026-12-04. See How Skip behaves during a pause |
+| Left and Right jump 15 seconds while the picture plays, also with the Skip button up and focused, and the button stays. Upstream gave the press to the button, which slid off the screen with no jump | M4 | Works in the Simulator on 2026-12-03 with real remote presses, read from the player's report. Found there the same evening, because the debug remote had skipped the focus engine and hidden it. Passed on the Apple TV on 2026-12-04 with real remote presses. See Apple TV run on 2026-12-04, on the build with the Left fix |
+| Focus stays inside the player while it is up. With the controls hidden and no Skip button, focus rests on a view with nothing to see | M4 | Works in the Simulator on 2026-12-03 with real remote presses. Without it, focus could land on the page behind the player after a focused Skip button left. On the Apple TV on 2026-12-04, after the focused Skip button left, a real Select brought it back and a real Back closed the player, so both presses reached the player. Where focus rested in between was not read by itself there |
 | A title's page opens with focus on Play. Upstream asks for that once, before the page has its content, and on Apple TV focus could land on a genre chip. Daylin decided on 2026-12-04 that it must be Play every time | M4 | Works on a real Apple TV on 2026-12-04. 33 title pages were opened from the home page with a real Select on a card, in three runs. In the last two runs focus was on Play at 1.6 seconds and at 4.8 seconds after Select on 22 of 22. In the first run it was on Play at about 5 seconds on 10 of 11, and one page had focus on nothing then. That run followed 2160p playback with the Apple TV short of memory, a capture of that page failed, and the same card opened on Play in the next run. Focus was never on a genre chip or any other control. tvOS focus engine as the app reports it, and screen captures of three pages showing Play lit |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
@@ -158,7 +158,7 @@ Daylin decided on 2026-12-03 that there are no more in person checks. From that 
 - Presses go along a path that passes through the tvOS focus engine, the way the remote does. The debug remote does not, so it cannot close a check about focus. Each result says which kind of press was used.
 - Every result is labelled with its source: a screen capture, the player's own report, or what tvOS reports. Nothing is described as seen or heard by a person unless a person said so.
 - Where a check asked for the TV's or the receiver's own display, the result is what tvOS reports it is sending.
-- Where a check asked for judgment, it is measured. Daylin decided the same day that a start wait of about 1.5 seconds for SDR and about 6 seconds for Dolby Vision is acceptable.
+- Where a check asked for judgment, it is measured. Daylin decided the same day that a start wait of about 1.5 seconds for SDR and about 6 seconds for Dolby Vision is acceptable. On 2026-12-05, with the measured numbers in hand, Daylin accepted about 3 seconds for SDR. It is the switch from 60 Hz to 24 Hz, and turning frame rate matching off is not an option.
 - What no tool here can know is listed apart from the results: the TV's own badge, the receiver's display, and how anything looks or sounds to a person.
 - A check may change a tvOS setting only when it names it, and puts it back exactly as it was.
 
@@ -189,9 +189,9 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | Skip button and Play/Pause with real remote presses | M4 | 2026-12-04. Pass, 17 results of 17, on the build with the Left fix of pull request 13. Real presses, the player's report and the tvOS focus engine |
 | Dolby Vision, by what tvOS reports | M4 | 2026-12-04. On all four Dolby Vision titles tvOS reports the app asked for Dolby Vision, a mode switch ran and the screen runs at the title's rate. The player reports Dolby Vision accepted with hardware decode. The TV's badge is not known |
 | Atmos and 7.1, by what tvOS reports | M4 | 2026-12-04. E-AC-3 Atmos is passed whole to Apple's player and tvOS reports 8 channels and an output that can carry Atmos. TrueHD 7.1 goes out as 8 channels of PCM with the fix of pull request 15. The receiver's display is not known |
-| Twenty format samples from a real Select on Play | M4 | 2026-12-04. All 20 started and played. 17 direct play and 3 transcode. Steady dropped frames 0 on 19 and 2 on one. The 2160p SDR film stays at 60 Hz, left open. Player's report, what tvOS reports and nine captures |
-| Wait at the start | M4 | 2026-12-04. Dolby Vision holds 3.4 to 6.9 seconds on the first frame. SDR holds 1.6 to 3.7 seconds, about 3 when the screen has to go from 60 Hz to 24 Hz, which is every ordinary start. That is longer than the 1.5 seconds accepted on 2026-12-03, so it is open until Daylin decides. Player's trace and what tvOS reports |
-| Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-04. Started with the debug launch flag, 0 to 19 in the first 3 seconds of moving picture in twelve starts. Started with a real Select on Play on its page, 66 to 227 in six starts of six. The cause is not found. Open with the wait above. Player's report |
+| Twenty format samples from a real Select on Play | M4 | 2026-12-04. All 20 started and played. 17 direct play and 3 transcode. Steady dropped frames 0 on 19 and 2 on one. The 2160p SDR film stays at 60 Hz, a known issue. Player's report, what tvOS reports and nine captures |
+| Wait at the start | M4 | 2026-12-04. Dolby Vision holds 3.4 to 6.9 seconds on the first frame. SDR holds 1.6 to 3.7 seconds, about 3 when the screen has to go from 60 Hz to 24 Hz, which is every ordinary start. That is longer than the 1.5 seconds accepted on 2026-12-03. Daylin accepted about 3 seconds on 2026-12-05. Player's trace and what tvOS reports |
+| Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-04. Started with the debug launch flag, 0 to 19 in the first 3 seconds of moving picture in twelve starts. Started with a real Select on Play on its page, 66 to 227 in six starts of six. The cause is not found. Daylin accepted it for now on 2026-12-05 and it is logged under Known issues. Player's report |
 | Top Shelf image shows with focus on the Gratis icon | M2 | 2026-12-04. Pass. Real presses on the tvOS home screen. The home screen reports focus on the icon labelled Gratis, and a capture shows the Gratis artwork across the top |
 | A title's page opens on Play | M4 | 2026-12-04. Pass on the build of pull request 14 before it merged. 33 pages in three runs, opened with a real Select. tvOS focus engine and captures |
 | The home page with real remote presses | M5 | 2026-12-04. Every check run passed: launch, start focus, the banner and its trailers, the rows, headings, a film straight after a trailer and focus after Back. Check 12 was not run and one step of check 10 used a different film. Real presses, the tvOS focus engine, the app's report, the player's trace. See Home page |
@@ -220,7 +220,7 @@ A launch from the Mac with the play flag twice left the tvOS home screen showing
 
 ### Read this first
 
-Most of this section was measured on 2026-12-02 in the Apple TV 4K (4th generation) simulator on a Mac. **Simulator results are not Apple TV results.** The Simulator has no hardware video decoder, no Dolby Vision, no HDR display and no audio passthrough, and it reports different abilities to the server than a real Apple TV does. The server decides direct play or transcode from what the device reports. The same samples were then run on a real Apple TV, and those results have their own table below. Where the two differ, the Apple TV table is the one to trust. A second Apple TV run on 2026-12-03 checked the freeze fix, jumps, Skip, the start of a Dolby Vision episode and dropped frames. It has its own section. What is still owed is under M4 check still owed.
+Most of this section was measured on 2026-12-02 in the Apple TV 4K (4th generation) simulator on a Mac. **Simulator results are not Apple TV results.** The Simulator has no hardware video decoder, no Dolby Vision, no HDR display and no audio passthrough, and it reports different abilities to the server than a real Apple TV does. The server decides direct play or transcode from what the device reports. The same samples were then run on a real Apple TV, and those results have their own table below. Where the two differ, the Apple TV table is the one to trust. A second Apple TV run on 2026-12-03 checked the freeze fix, jumps, Skip, the start of a Dolby Vision episode and dropped frames. It has its own section. A third run on 2026-12-04 used real remote presses. M4 was closed on 2026-12-05. See M4 checks and Known issues.
 
 **No Apple TV result in this file comes from a person watching the TV.** Each one is the player's own report, what tvOS reports, or a capture of the screen the Apple TV draws, read on the Mac. The few things a person did see are named as such.
 
@@ -366,7 +366,7 @@ A screen capture was taken of each sample while it played. On 18 of them two cap
 
 The first run with real remote presses on the Apple TV. Run from the Mac. **Nobody watched the TV, listened to it or held the remote.** Unless a line says otherwise, every press was a real remote press sent by the `XCUIRemote` runner, which goes through the tvOS focus engine. Each result names its source: the player's own report, what tvOS reports, the tvOS focus engine, or a screen capture. A capture here was read by Claude from the Mac. It is what the Apple TV drew, not what the TV showed.
 
-The checks are the eight under M4 check still owed. They ran on `main`, and again on the fixes of pull requests 13, 14 and 15 before each merged.
+The checks are the eight under M4 checks. They ran on `main`, and again on the fixes of pull requests 13, 14 and 15 before each merged.
 
 **Checks 1 and 7, the Skip button and Play/Pause.** Pass, 17 results of 17, on the build with the Left fix of pull request 13. Source: real presses, the player's report and the tvOS focus engine. Skip Intro took focus when it came up, left about 8 seconds later, and came back with focus on a Select. Select on it landed 2 seconds past the end of the intro and the picture played on. Left and Right each jumped once with the button up, 13 to 17 seconds as the player reports the position against the running clock. One Play/Pause press paused and brought the controls up and a second resumed. A pause in the intro kept the button up with focus above the controls for 10 seconds, Down moved focus to the controls and Up moved it back, and Select skipped and played on. One Back press with the controls hidden closed the player. The run before the fix is how the lost Left press was found. See How Skip behaves.
 
@@ -420,6 +420,7 @@ The checks are the eight under M4 check still owed. They ran on `main`, and agai
 - The SDR wait is not the "about 1.5 seconds" accepted that day. Every SDR title at 23.976 frames a second makes tvOS switch the screen from 60 Hz to 24 Hz, and tvOS flags that switch for about 3 seconds. The picture cannot move until it ends. One SDR episode started three times in a row found the screen back at 60 Hz each time and held 3.5 to 3.9 seconds on its first frame, with 3.0 seconds flagged each time.
 - Where the 1.5 came from, as far as the numbers show: the hold is short only when the first frame arrives late or the screen is already at 24 Hz. Two films whose first frame came 5.3 and 5.6 seconds after Select held 1.6 and 1.8 seconds. Three resumed starts of one episode made shortly after it had last played were flagged for 0 to 1.4 seconds and held 0.8 to 1.6 seconds.
 - **Open, for Daylin.** Whether about 3 seconds on the first frame for SDR is acceptable. It is the cost of matching the frame rate, which is a tvOS setting and not something a check may change. Until Daylin answers, check 5 is not marked as passed and M4 stays open.
+- **Answered on 2026-12-05.** Daylin accepts an SDR start wait of about 3 seconds. Check 5 passes.
 
 **Check 6, the 46 Mbps Dolby Vision film.** This film is 59.94 frames a second and the screen runs at 60. Source: the player's report.
 
@@ -453,13 +454,38 @@ What is left is the difference between the two ways in: the film's own page unde
 
 **Settings on the Apple TV.** No developer or testing setting had to be turned on for the press runner. No tvOS setting was changed in the M4 run.
 
-**Found and left open.**
+**Found and left open.** On 2026-12-05 Daylin accepted the first two for now and the third outright. The first two are logged under Known issues.
 
 - The 2160p SDR film stays at 60 Hz. The app asked tvOS for SDR at 23.98 Hz, tvOS flagged no mode switch, and the screen stayed at 60 frames a second, in 2 starts of 2. Every other 23.976 title went to 24. The picture moved 2.4 seconds after Select, the quickest start of the twenty, and the player dropped no frames, but a 23.976 film on a 60 Hz screen has uneven frame pacing that the player's count does not see. The cause is not known. The request is built inside the MPVUI package.
 - The 46 Mbps Dolby Vision film drops 66 to 227 frames in its first 3 seconds when started with Select on Play from its page. Cause not found. See check 6 above.
 - The SDR wait above.
 
 **What no tool here can know.** Whether the TV was on, which picture mode it chose and whether it showed a Dolby Vision badge. What the receiver displayed. How any of it looks or sounds to a person.
+
+### Known issues
+
+Two faults found on the Apple TV on 2026-12-04. Daylin accepted both for now on 2026-12-05 so that M4 could close. Neither is fixed. They are logged here to be looked at later. The measurements are in the Apple TV run on 2026-12-04, under check 6 and under Found and left open.
+
+**The 46 Mbps film drops frames in its first seconds when it is started from its page.** The film is 2160p Dolby Vision with an HDR10+ base at 59.94 frames a second, with TrueHD sound. Source for every number: the player's report. Nobody watched it.
+
+| How it was started | Starts | Frames dropped in the first 3 seconds of moving picture |
+| --- | --- | --- |
+| A real Select on Play on the film's page, the way a viewer starts it | 6 | 66 to 227, in six of six |
+| The debug launch flag `-GratisDebugScreen play:<id>@<seconds>`, no press | 12 | 0 to 19 |
+
+- 66 to 227 frames at 59.94 frames a second is 1 to 4 seconds of picture. After about ten seconds it plays clean either way.
+- The difference is the way in, not the film's position. Flag starts from 0:00 and from 2:00 were both clean. Select starts from near 0:00 and from past ten minutes both dropped.
+- Ruled out: the test's own reads of the app's status, which cost about ten frames, and the playback controls being on screen, which cost none in steady play.
+- Not looked into: what a start from Play does that a flag start does not. The film's own page is still under the player, and the player is opened along another path.
+- The three other Dolby Vision titles, at 23.976 frames a second, dropped nothing in their first 3 seconds from a real Select. So it may need the high frame rate, the high bitrate or both.
+- The scripts that start the film both ways and count are in the private device tools.
+
+**The 2160p SDR film stays at 60 Hz.** The film is HEVC 2160p SDR at 23.976 frames a second with AAC 5.1. Source: what tvOS reports and the player's report.
+
+- The app asked tvOS for SDR at 23.98 Hz, tvOS flagged no mode switch, and the screen stayed at 60 frames a second, in 2 starts of 2.
+- Every other title at 23.976 frames a second, SDR or HDR, was switched to 24.
+- The player dropped no frames. A 23.976 film on a 60 Hz screen has uneven frame pacing that the player's count does not see.
+- The cause is not known. The request to tvOS is built inside the MPVUI package, so that is where to look first. What sets this film apart from the others is that it is the only 2160p SDR title in the samples.
 
 ### How many channels tvOS sends
 
@@ -904,7 +930,7 @@ The M5 run on the Apple TV, driven from the Mac. **Nobody watched the TV, listen
 
 Two builds of this branch were used. The first had the two focus decisions of 2026-12-04, with the title page fix from `main` under it. The second added the trailer sound fix described below. Launch, the banner, the rows, scrolling and memory were measured on the first and not run again on the second. Silence, other sound and the film after a trailer were run on both. Check 9 was run on the second.
 
-**M5 is not marked closed.** Check 12 was not run on the Apple TV, one step of check 10 was run with a different film, and M4 is still open.
+**M5 was not marked closed that day.** Check 12 was not run on the Apple TV, one step of check 10 was run with a different film, and M4 was still open. Both milestones were closed on 2026-12-05.
 
 | Check | Result | What was measured | Source |
 | --- | --- | --- | --- |
@@ -1068,7 +1094,9 @@ The Dolby Vision episode's wait of 9.9 seconds is longer than the 8.2 to 8.9 sec
 - The iPhone and iPad home. Its code path is not changed. It was not looked at.
 - A real plugin that is off and a real slow server. Only the debug switches were used, because the server is never changed for a test.
 
-## M4 check still owed
+## M4 checks
+
+**M4 was closed on 2026-12-05.** The record of how is below.
 
 M4 is done when checks 1 to 7 in the list under Needs a person pass on the real Apple TV. Since the rule change of 2026-12-03 Claude runs them, with real presses. See Who runs them under Device checks. Check 8 is the one owed from M2. It is run with the rest and does not hold M4 up.
 
@@ -1082,12 +1110,18 @@ On 2026-12-04 all eight were run on the Apple TV with real presses. **None of it
 | 2 | Pass | What tvOS reports, and the player's report |
 | 3 | Pass, with the fix of pull request 15 | What tvOS reports, and the player's report |
 | 4 | Pass. One finding left open, the 2160p SDR film stays at 60 Hz | The player's report, what tvOS reports, nine captures |
-| 5 | Open. Dolby Vision is within what Daylin accepted. SDR holds about 3 seconds on the first frame, not about 1.5 | The player's trace, what tvOS reports |
-| 6 | Open. Started with a real Select on Play, 66 to 227 frames dropped in the first 3 seconds of moving picture, six starts of six. Started with the debug launch flag, 0 to 19. Clean after ten seconds either way. Cause not found | The player's report |
+| 5 | Pass. Dolby Vision is within what Daylin accepted on 2026-12-03. SDR holds about 3 seconds on the first frame, which Daylin accepted on 2026-12-05 | The player's trace, what tvOS reports |
+| 6 | Accepted for now by Daylin on 2026-12-05 and logged under Known issues. Started with a real Select on Play, 66 to 227 frames dropped in the first 3 seconds of moving picture, six starts of six. Started with the debug launch flag, 0 to 19. Clean after ten seconds either way. Cause not found | The player's report |
 | 7 | Pass | Real presses, the player's report |
 | 8 | Pass | Real presses, the tvOS home screen's focus, a capture |
 
-**M4 is not marked closed.** Check 5 is measured and the SDR wait is longer than what Daylin accepted on 2026-12-03. Check 6 is measured, has no accepted number, and by the count the first seconds of that one film are not smooth when it is started from its page. Both wait for Daylin's decision: accept them as they are, or have them worked on.
+**M4 is closed.** On 2026-12-04 checks 5 and 6 were measured and left for Daylin. On 2026-12-05 Daylin decided both.
+
+- Check 5. An SDR start wait of about 3 seconds is accepted. It is the switch from 60 Hz to 24 Hz, and turning frame rate matching off is not an option.
+- Check 6. The dropped frames in the first seconds of the 46 Mbps film are accepted for now. They are logged under Known issues in Playback notes, with the difference between a real press and the launch flag, so they can be looked at later.
+- The 2160p SDR film that stays at 60 Hz is logged there too.
+
+Nothing in M4 was seen or heard by a person. What no tool here can know is listed at the end of the Apple TV run on 2026-12-04.
 
 ### Run from the Mac, not seen by a person
 
@@ -1126,7 +1160,7 @@ These were written for a person with the remote in hand, eyes on the TV and the 
 | 2 | What tvOS reports it is sending to the display |
 | 3 | What tvOS and the player report is sent as sound |
 | 4 | Measured for each format: start wait, dropped frames and sync, with a screen capture |
-| 5 | Measured. About 1.5 seconds for SDR and about 6 for Dolby Vision is acceptable, by Daylin's decision |
+| 5 | Measured. About 3 seconds for SDR and about 6 for Dolby Vision is acceptable, by Daylin's decisions of 2026-12-03 and 2026-12-05 |
 | 6 | Measured. Frames dropped, and when, against the moment the picture starts to move |
 | 8 | Real presses on the tvOS home screen and a screen capture of the top of the screen |
 
