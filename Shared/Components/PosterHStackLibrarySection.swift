@@ -31,6 +31,10 @@ where Library.Element: LibraryElement, Library.Element: Poster {
         }
     }
 
+    // Gratis: the home page on Apple TV keeps focus off headings until a card has focus.
+    @Environment(\.gratisRowHeadingsTakeFocus)
+    private var headingsTakeFocus
+
     @FocusState
     private var focusedSection: FocusSection?
 
@@ -93,6 +97,7 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                 }
             }
             .foregroundStyle(.primary, .secondary)
+            .disabled(!headingsTakeFocus)
             .accessibilityAction(named: Text(L10n.openLibrary), routeToLibrary)
             .if(viewLayout.isLarge) { $0.buttonStyle(HeaderButtonStyle()) }
         } else {
@@ -126,6 +131,8 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                     element.libraryDidSelectElement(router: router, in: namespace)
                 }
                 .withViewContext(.isThumb)
+                // Gratis: a card knows its row, so focus can return to the card a film was started from.
+                .environment(\.gratisHomeRowID, group.id)
                 .focusSection()
                 .focused($focusedSection, equals: .content)
             } header: {

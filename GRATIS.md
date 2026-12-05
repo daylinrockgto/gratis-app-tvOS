@@ -32,14 +32,17 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
-| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>` |
+| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider |
+| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings |
+| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows |
+| `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
 | `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo |
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
-| `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap` and `skipCredits`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
+| `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
 | `Swiftfin tvOS/Components/ColorPicker/ColorPickerDefaults.swift` | The default accent option is titled Gratis |
 | `Swiftfin tvOS/Resources/Assets.xcassets/AppIcons` | Removed. Upstream alternate icons, not used on tvOS |
 | `Shared/Resources/Assets.xcassets/jellyfin-blob-blue.imageset` | Removed. Nothing shows the Jellyfin logo now |
@@ -79,6 +82,8 @@ List each finished feature with the milestone it belongs to.
 | A title's page opens with focus on Play. Upstream asks for that once, before the page has its content, and on Apple TV focus could land on a genre chip. Daylin decided on 2026-12-04 that it must be Play every time | M4 | Works on a real Apple TV on 2026-12-04. 33 title pages were opened from the home page with a real Select on a card, in three runs. In the last two runs focus was on Play at 1.6 seconds and at 4.8 seconds after Select on 22 of 22. In the first run it was on Play at about 5 seconds on 10 of 11, and one page had focus on nothing then. That run followed 2160p playback with the Apple TV short of memory, a capture of that page failed, and the same card opened on Play in the next run. Focus was never on a genre chip or any other control. tvOS focus engine as the app reports it, and screen captures of three pages showing Play lit |
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
+| The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. The banner card focus rests on plays its trailer with no sound. If the server's rows cannot be had, the stock home is drawn | M5 | In progress on the `gratis/m5-home` branch. Not merged. Checked in the Simulator and in two short runs on the real Apple TV on 2026-12-03, from the app's own report and screen captures. Nobody held a remote, watched the screen or listened. See Home page |
+
 ## Server preset
 
 The server address is not in git. Add this line to `XcodeConfig/DevelopmentTeam.xcconfig`, which git ignores, using the address from `CLAUDE.local.md`.
@@ -103,7 +108,7 @@ A debug build on tvOS also stands in for the remote. `Shared/Gratis/Debug/Gratis
 xcrun simctl spawn booted notifyutil -p gratis.debug.<command>
 ```
 
-The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`, `subtitleNext`, `subtitleOff` and `status`. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `subtitleNext` and `subtitleOff` call what the subtitle menu calls, without opening the menu. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
+The commands are `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`, `subtitleNext`, `subtitleOff` and `status`, plus the home page commands listed under Home page. A press runs the handler a real press reaches in the player. It does not go through the focus engine, so it is not proof of how a real remote behaves. `subtitleNext` and `subtitleOff` call what the subtitle menu calls, without opening the menu. `status` writes what the player is doing to `Library/Caches/GratisDebug/status.json` in the app's data container. That includes the position, direct play or transcode with the server's reasons, the chosen tracks, the segments, the ranges MPV has cached and what the overlay shows. It also reports what the device says it can decode and what MPV says about its decoder, its audio output, Dolby Vision and dropped frames.
 
 Since 2026-12-03 `status` also holds the device clock, so a position can be timed against it, and a `display` part with what tvOS says about the screen. That is whether content matching is on, whether a mode switch is in progress, the refresh rate and dynamic range the player asked for, and the refresh rate the screen is running at. The dynamic range is read as a number. On this Apple TV it was 1 for SDR, 4 for HDR10 and HDR10+ and 5 for Dolby Vision. The engine part also has the subtitle track MPV has selected, whether a first frame has been drawn, the frames dropped by the decoder and by the output, the file's frame rate and the time the last start and the last seek took.
 
@@ -188,6 +193,8 @@ The app was first installed on a real Apple TV on 2026-12-02. It is an Apple TV 
 | Dropped frames on the 46 Mbps Dolby Vision film | M4 | 2026-12-04. Started with the debug launch flag, 0 to 19 in the first 3 seconds of moving picture in twelve starts. Started with a real Select on Play on its page, 66 to 227 in six starts of six. The cause is not found. Open with the wait above. Player's report |
 | Top Shelf image shows with focus on the Gratis icon | M2 | 2026-12-04. Pass. Real presses on the tvOS home screen. The home screen reports focus on the icon labelled Gratis, and a capture shows the Gratis artwork across the top |
 | A title's page opens on Play | M4 | 2026-12-04. Pass on the build of pull request 14 before it merged. 33 pages in three runs, opened with a real Select. tvOS focus engine and captures |
+| The home page with real remote presses | M5 | 2026-12-04. Every check run passed: launch, start focus, the banner and its trailers, the rows, headings, a film straight after a trailer and focus after Back. Check 12 was not run and one step of check 10 used a different film. Real presses, the tvOS focus engine, the app's report, the player's trace. See Home page |
+| A banner trailer leaves another app's sound playing | M5 | 2026-12-04. Failed on the first build, tvOS interrupted a test tone when the first trailer started. Pass after the fix, 86.5 seconds of tone in 86.5 seconds of clock through two trailers. The tone app's own log and tvOS's sound session. Not listened to |
 
 To build for the device, take its id from `xcodebuild -showdestinations` and use `-destination "platform=tvOS,id=<id>"` with `-allowProvisioningUpdates`. Selecting it by name fails because it is listed twice. Install the app from `Debug-appletvos` with `xcrun devicectl device install app`. The debug remote works on the device too. Post a command with `xcrun devicectl device notification post --name gratis.debug.<command>` and fetch `status.json` with `xcrun devicectl device copy from`.
 
@@ -616,6 +623,302 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 - The build without the fix froze in two of three tries. The position stopped just past the point Skip landed on and stayed there for more than 20 seconds while the player reported playing, with two cached ranges. The third try carried on.
 - The build with the fix carried on past the point in three of three tries, and MPV reported no kept ranges.
+
+## Home page
+
+M5 work. It lives on the `gratis/m5-home` branch and is not merged. Three slices are built: the rows, the banner of spotlight titles, and the banner's trailers. All three have run in the Simulator and, driven from the Mac, on the real Apple TV. A fourth pass on the afternoon of 2026-12-03 changed the background, when the banner joins the page and where focus starts. On 2026-12-04 the M5 checks were run on the Apple TV with real remote presses, all but check 12. See Checked on the real Apple TV on 2026-12-04 with real remote presses.
+
+### What it does
+
+On Apple TV the Home tab asks the Gratis server's Home Screen Sections plugin which rows to draw for the account. iPhone and iPad keep the stock home.
+
+- The page is the banner, Continue Watching, Next Up, then the server's rows in the server's order, each titled with the server's title.
+- Continue Watching and Next Up come from the app's own libraries, so they change as you watch. The server's own versions of those rows are skipped.
+- Continue Watching is a plain landscape row. The stock full screen picture is not used.
+- A row's cards are landscape or portrait as the server says. Every card the server sends is drawn. There is no cap.
+- A row with no cards is left out. A row whose own request failed is left out and the rest are drawn.
+- The server may list the same section more than once. The section name with its additional data is the identity, and a repeat of the same pair is dropped.
+- Row ids are fixed, so a rebuild keeps each row where it is.
+- The page background is plain ink, `#080A08`. The blurred picture upstream draws behind every tab is covered on this tab.
+- The rows are drawn as soon as they arrive. They never wait for the banner's list.
+
+### The banner
+
+The banner is a row of wide cards on top of the page, one for each title on the server's Gratis Spotlight list. It is the list the web banner uses, a plain text file of item ids at `/web/avatars/list.txt`.
+
+- The cards are in the order the server sent, repeats removed, fifteen at most.
+- A card is the title's backdrop with ink fading in from the left, the title's logo, a line of facts in acid capitals and three lines of the synopsis. A title with no logo shows its name. The facts are the year, the star rating, the age rating and two genres.
+- A title with no backdrop is left out.
+- The focused card grows a little and gets the acid outline. There is no tilt. The next card shows at the right edge.
+- Select opens the title's page.
+- The server shuffles the list on every request. So the list is read once and kept while the app runs, and the banner does not reorder itself. A new launch may start on a different card.
+- The list is asked for alongside the rows and the rows do not wait for it. If the list is here when a set of rows arrives, the banner is drawn with that set. If it is late, that set is drawn with no banner for as long as it is held, and the banner joins at the next refresh. So a late list never moves the page under the viewer.
+- When the banner joins a page that was showing without one, focus goes to its first card, as it does when the page first appears.
+- The list and its titles have 12 seconds before the read gives up. A read that failed is tried again when the page is next built, not sooner than a minute. With no list, or nothing to draw from it, there is no banner and the rest of the page is drawn as usual.
+
+### The trailers
+
+The server keeps a trailer file beside each spotlight title. The banner card that focus rests on plays it.
+
+- The trailer starts three seconds after focus rests on a card. It plays inside the card, cropped to fill it, over the still and under the text.
+- The picture fades in over 0.7 seconds when its first frame is drawn. The synopsis fades out. The logo and the facts stay.
+- It plays once, then the still and the synopsis fade back. It does not start again while focus stays on that card.
+- Moving to another banner card stops it and starts that card's three seconds. Focus landing on anything outside the banner stops it. Focus being nowhere for a moment, as happens while rows load, does not.
+- A title with no trailer file keeps its still. So does a trailer that fails. Nothing is shown to the viewer.
+- Each title's trailer is asked for once and remembered while the app runs. So is having none.
+- There is no sound. Only the picture track is played, so nothing is decoded for sound. A player that starts still makes the app's audio session active, and with the default category tvOS then stops sound from other apps. So the session is set to mix with other apps before each trailer, and music from another app keeps playing. Found and fixed on the Apple TV on 2026-12-04.
+- tvOS has a switch for video previews under Accessibility, Motion. When it is off, or Reduce Motion is on, the banner shows stills only. The two are read each time focus rests on a card. The app also listens for tvOS saying either changed: a trailer that is playing stops at once, and a card that kept focus while previews were off starts its three seconds.
+- The trailer never asks the television to change its mode. It is a bare player layer, not the main player.
+- It is not a Now Playing item, it does not answer the remote's Play/Pause, and it does not keep the television awake.
+- There is one player. It is made on first use and let go when the home page goes away, when the main player opens and when the app leaves the foreground, so the decoder is free before a film starts. When the main player closes or the app comes back, a card that kept focus starts its three seconds again.
+
+### Where focus starts
+
+When the home page appears, focus is on the first banner card, and that card's three seconds start. With no banner it is on the first card of the first row. That holds after a slow start too.
+
+Two things make it so.
+
+- On Apple TV the tab layout defaults to tabs across the top. The loading spinner holds focus while the rows load and focus drops onto the page when the rows show. With upstream's default, the side menu, tvOS opens the menu at launch and keeps focus on it for 10 to 13 seconds, and nothing the app can do moves focus off it. Nine ways were tried on 2026-12-03 and none worked: focus state on a row and on a banner card, asking the root and the page for a focus update, switching the menu's list off, hiding the tab bar, telling the menu its Home row was chosen, an accessibility activate on that row, and a default focus preference at launch. The side menu is still there in Settings, Customize, Layout. With it chosen, focus reaches the first card when tvOS closes the menu.
+- A row's heading is a button that opens the row as a library. After a slow start with no banner, tvOS picked the first row's heading. So on this page a heading cannot take focus until a card has it. From then on it can, and the remote reaches a heading by going up from its row. When focus leaves the page headings are switched off again, so coming back lands on a card too. A heading that cannot take focus looks the same as one that can. A page or the player opened from the home page is the exception. On Apple TV those are presented over the home page, and headings stay on while one is up, so Back gives focus to the heading or the card it was opened from. With headings off, Back from a row's own page put focus on a card of the row above.
+- The Continue Watching heading is the one heading that is never a button on Apple TV. Daylin decided on 2026-12-04 that Up from a Continue Watching card goes straight to the banner in one press, the same as Down from the banner lands on a Continue Watching card. So that heading is plain text there and cannot take focus. Every other heading stays a button, because it opens its full row. On iPhone and iPad the Continue Watching heading is still a button.
+- After a film and Back, focus returns to the card the film was started from. Daylin decided this on 2026-12-04. Watching a title changes Continue Watching, so the page rebuilds its rows when the player closes, and the focus engine could then settle somewhere else, often on the banner. The home page remembers which card had focus when a page or the player covered it. When the home page shows again that card is asked to take focus, and asked again if a rebuild takes focus away, for five seconds. A press that moves focus ends this at once, so the viewer is never pulled back. tvOS reports a direction for a focus move made with the remote and none for one made by the app or a rebuild, and that is how the two are told apart. A row card is known by its title and its row. A card that is no longer on the page, such as a film watched to its end, is not found, and focus stays where tvOS put it. The same holds for a card that moved out of the part of its row that is drawn.
+
+The default only applies where no layout has been chosen. An Apple TV on which the layout was set by hand keeps that choice.
+
+### The hold
+
+The server picks some rows again on every request. So one fetched set is kept for 30 minutes and handed to every rebuild of the page in that time. Reading a row again does not ask the server.
+
+When the set is older than 30 minutes, a new one is fetched and the server's rows are swapped as a set. That happens at three moments: when playback ends, when the app comes back to the foreground, and when the home page returns after more than a minute on another page. If the new fetch fails or brings nothing, the rows on screen stay and the fetch is tried again later, not sooner than a minute.
+
+Cards carry the watch data that came with the fetch the first time they are drawn. Later reads of the same set leave watch data alone, so an old answer cannot undo what the app has learned since.
+
+### The fallback
+
+The stock home is drawn, full screen row included, when the plugin says it is off, when a request fails, or when the whole fetch takes more than 20 seconds. The banner is not drawn there. Its background is ink too, below the stock full screen picture, and its headings follow the same focus rule. The Recently Added and Recently Played settings apply there as before. The server is asked again the next time the page is built.
+
+### How it is built
+
+New files only, apart from one line in `MainTabView.swift`, the layout default in `SwiftfinDefaults.swift`, the heading hook and the row id in `PosterHStackLibrarySection.swift`, the card hook in `PosterButton.swift` and one string. The banner's view, the trailer player and the home tab are in the Apple TV target. The rest is shared.
+
+| File | Job |
+| --- | --- |
+| `Shared/Gratis/Home/GratisHomeContentGroupProvider.swift` | The provider for the Home tab. Builds the rows, or hands over to the stock provider |
+| `Shared/Gratis/Home/GratisHomeStore.swift` | Fetches the rows, holds one set, and asks for a rebuild when the set is too old. Only `GET` is sent |
+| `Shared/Gratis/Home/GratisHomeSectionLibrary.swift` | One server row as a library, so it draws as an ordinary `PosterGroup` |
+| `Shared/Gratis/Home/GratisHomeModels.swift` | The section, the row and the fetched set |
+| `Shared/Gratis/Home/GratisSpotlightStore.swift` | Reads the spotlight list and its titles once and keeps them while the app runs. Only `GET` is sent |
+| `Swiftfin tvOS/Gratis/GratisBannerContentGroup.swift` | The banner row and its card. Tells the trailer player where focus is |
+| `Swiftfin tvOS/Gratis/GratisBannerTrailer.swift` | The one trailer player, its rules and the layer that draws it in a card. Only `GET` is sent |
+| `Swiftfin tvOS/Gratis/GratisHomeTab.swift` | The Home tab on Apple TV. Puts the page on ink and keeps focus off row headings until a card has focus. Headings stay on while a page opened from the home page covers it |
+| `Shared/Gratis/Home/GratisRowHeadingFocus.swift` | The environment value a row heading reads to know whether it can take focus, and the one that tells a card which row it is in |
+| `Swiftfin tvOS/Gratis/GratisHomeFocusReturn.swift` | Remembers the card focus left from and gives focus back to it after a film or a title's page and Back |
+| `Shared/Gratis/Debug/GratisDebugHome.swift` | The home part of the debug report and the scroll commands |
+
+One thing found on the way, read in the code and not tested. Upstream's stock home does not look as if it rebuilds itself when the account's libraries change. Its provider publishes those changes under a type the page does not listen to. The Gratis provider publishes them under the type the page does listen to.
+
+### Debug aids
+
+Debug builds on tvOS only. None of them changes the server.
+
+- The debug `status` command writes a `home` part. It holds the section list exactly as the server sent it, when it was fetched, each row the server sent with its card count, each row handed to the page in order with its title, shape and every card title, how many times the page was built, and where the page is scrolled to. Its `spotlight` part holds the ids in the order the server sent them, the titles drawn in order, and whether each has a logo and a synopsis. Its `trailer` part holds what the trailer is doing, the title focus rests on, the player's position, size and track counts, the seconds from focus to the first frame, which titles have a trailer, and a timed list of what happened. The trailer's address is never written, because it carries the account's token. Its `focus` part holds what kind of thing has focus, its frame on screen, whether it is inside the home page, and a timed list of headings being switched on and off as focus comes and goes.
+- `gratis.debug.homeTop`, `gratis.debug.homeDown` and `gratis.debug.homeUp` scroll the home page. `gratis.debug.homeRow0` to `gratis.debug.homeRow39` scroll it so that row is near the top. They set the scroll position. They do not move focus.
+- `gratis.debug.homeBannerNext` and `gratis.debug.homeBannerPrev` move focus one card along the banner. Nothing can move focus off the banner from the Mac. tvOS only takes a focus request from where focus already is.
+- `-GratisDebugHomePluginOff YES` behaves as if the plugin said it is off. Nothing is asked of the server.
+- `-GratisDebugHomeSlow YES` behaves as if the server never answered. The app waits out its own 20 seconds and nothing is sent.
+- `-GratisDebugHomeLate YES` holds the rows back for 8 seconds and then fetches them as usual. It is the slow start that still ends in the Gratis page.
+- `-GratisDebugHomeShortHold YES` keeps a fetched set for one minute, not thirty.
+- `-GratisDebugHomeSpotlightOff YES` behaves as if the server had no spotlight list. Nothing is asked of the server for the banner.
+- `-GratisDebugHomeSpotlightSlow YES` behaves as if the spotlight list never arrived. The app waits out its own 12 seconds and nothing is sent for the banner.
+- `-GratisDebugHomeSpotlightLate YES` holds the spotlight list back for 8 seconds and then reads it as usual, so it arrives after the rows.
+- `-GratisDebugHomeNoAutoplay YES` behaves as if tvOS had video previews switched off.
+- `-GratisDebugHomeNoTrailers YES` behaves as if no title had a trailer file. Nothing is asked of the server for trailers.
+- `-GratisDebugHomeShortTrailer YES` ends a trailer after ten seconds, so its end can be watched.
+
+### Checked in the Simulator on 2026-12-03
+
+**Simulator only in this part, and nobody held a remote.** Results are the app's own report and screenshots. The short run on the real Apple TV is under the next heading.
+
+- The rows drawn were the sections received, less Continue Watching / Next Up and the empty My List, in the same order with the same titles. Card counts matched row by row, from 4 to 62 cards. The three Because You Watched rows were landscape and the rest portrait. A screenshot of every row was taken and three were looked at.
+- In one launch the server listed the same genre twice. The repeat was dropped, so that launch had two genre rows.
+- The whole fetch took 1.2 to 1.8 seconds.
+- An episode was played to its end and into the next one, then Back. The server's rows, their cards and their fetch time did not change, and the page was not rebuilt.
+- With the hold cut to a minute, 75 seconds of playback and Back swapped the server's rows as a set, with one rebuild. Continue Watching and Next Up kept the same cards.
+- With the hold cut to a minute and focus on the first Continue Watching card, sending the app to the background and back swapped the server's rows. Focus was on the same card before and after.
+- The plugin off switch gave the stock home with its full screen row. The slow switch showed the spinner, then gave the stock home after 20.07 seconds.
+- Both schemes build.
+
+The banner, the same day and the same way:
+
+- The banner was the first row, with 15 cards for the 15 ids listed, in the listed order. The list and its titles took 0.29 to 0.34 seconds. All 15 titles had a logo and a synopsis.
+- Three launches started on three different cards, as the server shuffles the list. Each was looked at: backdrop, logo, acid facts line, three lines of synopsis, the acid outline on the focused card and the next card at the right edge.
+- With the banner on top the row check passed again. 19 rows were on the page and 19 were handed over, and every server row matched in order, title, shape and card count. Screenshots of all 19 rows were taken and the top two were looked at.
+- With the hold cut to a minute and focus on the first banner card, sending the app to the background and back swapped the server's rows. The banner kept its cards and its order, and focus was on the same card before and after.
+- The plugin off switch and the slow rows switch gave the stock home with no banner.
+- The no spotlight list switch gave the page with no banner and all its rows, with focus on the first Continue Watching card.
+- The slow spotlight list switch showed the spinner, then gave the page with no banner after 12.14 seconds.
+
+The trailers, the same day and the same way. This part is the Simulator. The Apple TV runs are under the next heading.
+
+- The trailer stream plays in the system player. Seven different titles' trailers played across the runs. The sizes read were 1920 by 1080 and 1440 by 1080.
+- The wait ended 3.0 to 3.3 seconds after focus came to rest, and the first frame was drawn 3.2 to 4.5 seconds after focus.
+- The player's item held one picture track and no sound track every time, and the player was muted.
+- Screenshots showed the trailer filling the card, with the logo and the facts on top and the synopsis gone. Five were looked at.
+- With the trailer cut to ten seconds it played to its end, the still and the synopsis came back, and it did not start again in the 16 seconds watched after that.
+- Moving focus one card along with the debug command stopped the trailer and started the next card's three seconds, and that card's trailer played. Moving back did the same for the first card.
+- A title with no trailer file on the server kept its still. So did every title with the no trailers switch.
+- With the previews off switch no trailer started and no player was made.
+- Sending the app to the background let the player go. Coming back started the three seconds again on the card that kept focus, and its trailer played from the start.
+- With the hold cut to a minute, coming back also swapped the server's rows. The banner kept its cards, focus stayed on the same card and its trailer played again.
+- A film opened by the debug launch played with no trailer player in existence. After Back, focus was on a banner card and its three seconds started.
+- The display report showed no mode switch in progress and no requested mode while a trailer played. The Simulator cannot switch modes, so this only shows that nothing was asked for.
+- The row check passed again with the trailer playing.
+
+One trailer file has black bars at its sides inside the picture, so its card shows black at the right edge while it plays. That is the file, not the card. It is the trailer for It's a Wonderful Life, found in the pass below.
+
+### Checked in the Simulator on 2026-12-03, the fourth pass
+
+Simulator only, tvOS 27.2, Apple TV 4K (4th generation), tabs across the top. The Simulator takes no remote input, so focus was read from the app's own report and from screenshots. Nothing here has run on the real Apple TV.
+
+- The background was read from full size screenshots. Empty parts of the page are exactly `#080A08`.
+- Four launches were run on the final build: fast and slow, each with and without the banner. With the banner, focus was on the first banner card in both. With no banner, focus was on the first Continue Watching card in both. Before the heading rule, the slow start with no banner put focus on the Continue Watching heading, and a screenshot showed it.
+- On a normal launch focus was on the first banner card about 0.3 seconds after the page showed. The trailer's first frame came 3.4 to 4.4 seconds after focus landed.
+- A screenshot with headings unable to take focus was compared with one where they could. The heading pixels were the same.
+- With the spotlight list held back 8 seconds, the page showed with no banner and stayed that way for a minute, with the list in hand and not drawn. Focus stayed on the first Continue Watching card. With the hold cut to a minute, sending the app to the background and back fetched new rows, the banner joined on top, focus went to its first card and its trailer started.
+- With the spotlight list never arriving, the page showed at once with no banner, and the read gave up at 12 seconds.
+- The plugin off switch and the slow rows switch gave the stock home, with ink below its full screen picture and focus on a card.
+- All 15 banner cards were stepped through with the debug command. 14 played a trailer and one has no trailer file and kept its still. Three frames of each trailer were measured for a dark band at the card's right end. Only It's a Wonderful Life kept one, about 190 points wide on a 1647 point card, with a hard edge. Its film footage is a 4:3 picture inside a 16:9 frame. The studio logo at the start of the same file fills the width.
+- A trailer cut to ten seconds played to its end and the still came back. Sending the app to the background let the player go, and coming back started the three seconds again.
+- An episode was played by the debug launch, then Back. The row check passed after it: 19 rows on the page, 19 handed over, every server row matching. That launch opens the player before the home page has had focus, and after Back focus was on the Home tab, not on a card. Whether that happens after a film started from a card needs a remote.
+- With the side menu chosen, on an earlier build of this pass, the menu held focus until 11 to 13 seconds after launch and focus then landed on the first banner card, or on the first Continue Watching card with no banner.
+- The iPhone and iPad scheme built. It was not run.
+
+### Checked on the real Apple TV on 2026-12-03
+
+Two short runs, driven from the Mac. Nobody held a remote, nobody watched the screen and nobody listened. Results are the app's own report and screen captures. The main build was put back on the Apple TV straight after each run.
+
+The first run, of the rows and the still banner:
+
+- The page was the banner with 15 cards, Continue Watching, Next Up and 17 server rows. The row check passed: 19 rows on the page, 19 handed over, every server row matching in order, title, shape and card count.
+- The rows took 0.97 to 1.26 seconds to fetch and the spotlight list 0.15 seconds.
+- Captures of the top of the page and of four rows down to the last were taken. The top, a portrait row, a landscape row and the last row were looked at. They drew as in the Simulator.
+- With the hold cut to a minute and focus on the first banner card, opening tvOS Settings and coming back swapped the server's rows, 17 rows for 16. The banner kept its cards, and focus was on the same card before and after.
+- The plugin off switch gave the stock home with its full screen row and no banner.
+
+The second run, of the trailers. No film was played, so no watch state changed.
+
+- Three titles' trailers played inside their cards, at 1920 by 1080 and 1440 by 1080, each with one picture track and no sound track. Three captures of a trailer in its card were taken and two were looked at.
+- The wait ended 3.0 to 3.1 seconds after focus came to rest and the first frame was drawn 3.3 to 3.5 seconds after focus.
+- With the trailer cut to ten seconds it played to its end and the still came back.
+- Moving focus along the banner with the debug command stopped a playing trailer and started the next card's three seconds.
+- One title on the list had no trailer file. It kept its still and nothing was shown.
+- Opening tvOS Settings let the player go. Coming back started the three seconds again and the trailer played from the start.
+- The display report showed no mode switch in progress and no requested mode at every read, with mode matching switched on in tvOS.
+- tvOS reported video previews on and Reduce Motion off. With the previews off switch no trailer started and no player was made.
+- At launch the tab menu holds focus for several seconds before it closes. The first card's three seconds start when it closes, so the first trailer began 13 to 18 seconds after launch. The tab menu is upstream's and this branch does not change it.
+
+Against Android TV, check 2 of the plan, from the first run's report. The order patch 0006 would draw from the same server answer is the banner, Continue Watching, Next Up, library tiles, then the server's rows in the server's order. With the library tiles left out, the Apple TV drew the same rows in the same positions with the same titles, and the banner held the same set of titles as the spotlight list. No Android TV was looked at.
+
+### Checked in the Simulator on 2026-12-03 with real remote presses
+
+The evening of the same day. Presses came from an XCUIRemote runner kept in the private device tools, so each one went through the tvOS focus engine the way a remote press does. Results are the focus engine's own item and frame, the app's report and screen captures. Nobody watched or listened, and the Apple TV was not used. Times and frame counts from the Simulator say nothing about the Apple TV.
+
+- After a cold start from the Gratis icon with no other press, focus was on the first banner card and its trailer drew its first frame 4.7 seconds after focus.
+- Right moved one banner card a press. A title with no trailer file kept its still. Select on a card whose trailer was playing opened the title's page, and Back put focus on the same card, where the trailer started again.
+- Down from a playing trailer put focus on the first Continue Watching card and the trailer stopped.
+- Up from a Continue Watching card lights that row's heading first. A second Up reaches the banner. So the banner is two presses above the first row, not one.
+- Up from the banner goes to the tabs. Down from the tabs lands on a banner card.
+- Up from a Next Up card reached the Next Up heading, and Select opened the row's own page. Back then put focus on a Continue Watching card. That is the fault described under Where focus starts. After the fix Back put focus on the Next Up heading.
+- Down from the banner stopped once on each of the 19 rows, each time on one card that was fully on screen.
+- Back from the last row scrolled to the top and put focus on the Home tab.
+- Six Right and six Left presses in a wide row and in a tall row moved one card a press and ended on the first card.
+- A held Down reached the last row. It can end on that row's heading, not on a card. A held Up came back to the banner.
+- A film straight after a trailer, three times: Down from a moving trailer to a Continue Watching card and Select, twice, and Select on a banner card with its trailer moving and then on Play. Each film started, with 0.75 to 1.3 seconds from the player opening to the picture moving and no frames dropped in the first 5 seconds. A trailer played again on the banner after each. The Simulator decodes in software, so this is not the decoder check.
+- A film started from Play on its own page goes back to that page on Back. A second Back gives the home page. Continue Watching has the played title first by then, and focus was on the first banner card twice and on the first Continue Watching card once.
+- A title's page opened from a Continue Watching card started with focus on a genre chip, not on Play, three times in five. That page is upstream's and was not changed.
+- The trailer player was muted, at volume 0 and had no sound track switched on in every read. A test tone app, built for this, played in the background from before Gratis opened through a cold start and two trailers. By its own log its sound never stalled and it was sent no interruption, pause or command. The Simulator does not interrupt one app's sound for another, so this shows the tool works and little more.
+- The two tvOS switches were changed in tvOS Settings with real presses and put back. A Gratis opened after a change obeyed every time: stills with Auto-Play Video Previews off, a trailer with it on again, stills with Reduce Motion on. A Gratis that was left running did not, because the Simulator did not tell it. Its readings of both switches stayed as they were at launch and no change notice arrived. A second app that ran all through was told nothing either. Whether tvOS on the Apple TV tells a running app is for the run there.
+
+### Checked on the real Apple TV on 2026-12-04 with real remote presses
+
+The M5 run on the Apple TV, driven from the Mac. **Nobody watched the TV, listened to it or held the remote.** Every press was a real remote press from the XCUIRemote runner, through the tvOS focus engine, unless a row says debug launch flag. Each row names where its result came from. Check numbers are those of the M5 plan.
+
+Two builds of this branch were used. The first had the two focus decisions of 2026-12-04, with the title page fix from `main` under it. The second added the trailer sound fix described below. Launch, the banner, the rows, scrolling and memory were measured on the first and not run again on the second. Silence, other sound and the film after a trailer were run on both. Check 9 was run on the second.
+
+**M5 is not marked closed.** Check 12 was not run on the Apple TV, one step of check 10 was run with a different film, and M4 is still open.
+
+| Check | Result | What was measured | Source |
+| --- | --- | --- | --- |
+| 13, launch | Pass | Select on the Gratis icon to the rows and the banner being handed to the page: 2.03 and 1.64 seconds. tvOS started the process 0.15 and 0.13 seconds after the press | The press, tvOS's process start time, the app's report |
+| Start focus | Pass | After a cold start with no other press, focus was on the first banner card | The tvOS focus engine, the app's report |
+| Start trailer | Pass by the three second rule. See the note below | First frame 3.5 seconds after focus came to rest on the card. That was 6.6 seconds after the rows were handed to the page | The trailer's event list |
+| 7, how a trailer looks | Pass by the numbers | A 1440 by 1080 picture cropped into a 1600 by 600 card. The app missed 0 of its own refreshes in 31.1 seconds of trailer. A capture shows the picture filling the card with the logo and the facts on top | The trailer player, the app's frame counter, one capture read |
+| 7, the end | Pass | A 142 second trailer played to its own end. The still and the synopsis came back and it did not start again in the 15 seconds after | The trailer's event list, one capture read |
+| 8, Right | Pass | One Right moved to the next card and the card left was a still. The new card's first frame came 5.9 seconds after focus came to rest | The press, the trailer's event list |
+| 8, quick Rights | Pass | Six Rights in 3.6 seconds. Only the card focus stopped on went on to play | The press, the trailer's event list |
+| 9, no trailer | Pass, with the debug launch flag | All fifteen banner titles have a trailer file now, so no card could show this by itself. With `-GratisDebugHomeNoTrailers YES`, two cards were held for 8 seconds each, the second reached with a real Right. Both kept the still with no picture and no error | Debug launch flag, the press, the trailer's event list, one capture read |
+| 15, open and Back | Pass | Select on a card with its trailer playing opened the title's page with focus on Play. Back put focus on the same card and its trailer drew its first frame 3.3 seconds later | The press, the tvOS focus engine, one capture read |
+| 8, Down and Up | Pass | Down put focus on a Continue Watching card and the trailer stopped 0.54 seconds after the press began. One Up put focus back on the banner card, which is the decision of 2026-12-04 | The press, the tvOS focus engine, the trailer's event list |
+| Headings | Pass | Up from the banner went to the tabs and Down landed on a banner card. Up from a Next Up card lit the Next Up heading. Select on it opened the row's page and Back put focus on a card in Next Up | The press, the tvOS focus engine, one capture read |
+| 15, the rows | Pass | Down from the banner stopped once on each of the 19 rows, each time on one card that was fully on screen. Six Rights and six Lefts in a wide row and in a tall row moved one card a press. Back from the last row scrolled to the top and put focus on the Home tab, with Gratis still running | The press, the tvOS focus engine, one capture read |
+| 13, scrolling | Measured. No number was agreed | See Scrolling below | The app's frame counter |
+| 13, memory | Pass | 163 MB after launch, 176 with a trailer playing, 209 at the last row, 217 at the end of a 56 card row. The same process ran from start to end. A second launch peaked at 198 MB | tvOS's process report |
+| 15, silence | Pass | In 20 seconds of trailer the player was muted, at volume 0, with no sound track switched on in every read. tvOS's sound session did not change: 8 channels at 48000 Hz on the HDMI output. Gratis had nothing in Now Playing | The trailer player, tvOS's sound session |
+| 15, other sound | Fail on the first build. Pass on the second | See The trailer and another app's sound below | The tone app's own log, tvOS's sound session |
+| 11, display mode | Pass | While a trailer played tvOS reported no mode switch in progress and Gratis had asked for no mode | What tvOS reports |
+| 10, a Dolby Vision episode after a trailer | Pass, three starts of three, one on the first build and two on the second | Down from a moving trailer, to the episode's card, Select, Select on Play, 16 to 18 seconds after leaving the trailer. Waits of 8.87, 8.24 and 8.56 seconds from the player opening to the picture moving, 6.0 to 6.4 of that the mode switch. 0 frames dropped in the first 5 seconds. Dolby Vision profile 8 accepted, hardware decode | The press, the player's trace, what tvOS reports |
+| 10, Back | Pass | One Back closed the player onto the title's own page with focus on the Play shaped button. One more Back gave the home page with focus on the card the film was started from, which is the decision of 2026-12-04. Focus was still there six seconds later. A trailer played again on the banner, first frame 3.3 to 3.4 seconds after focus came to rest | The press, the tvOS focus engine, the app's report |
+| 10, the second film | Run with another film | The list names the 46 Mbps Dolby Vision film. It was not in Continue Watching, so an HDR10 film was used. Wait 7.18 seconds, 0 dropped in the first 5 seconds, no stall. Two Backs returned to its card | The press, the player's trace, the app's report |
+| 10, the shortest path | Pass, three of three, one on the first build and two on the second | Select on a banner card with its trailer moving, then Select on Play, which had focus with no extra move. Waits of 5.13, 4.23 and 4.17 seconds, 0 dropped in the first 5 seconds. Two Backs returned to the same banner card | The press, the player's trace, the tvOS focus engine |
+| 12, the two tvOS switches | Not run | The run stopped before it. Neither switch was touched. See Not checked | |
+
+**The start trailer.** The list written for a person counts from the page appearing and fails at more than 6 seconds. What was measured is 3.5 seconds from focus coming to rest, which is the three second rule and the time to the first frame. Focus came to rest 3.1 seconds after the rows were handed to the page, and that part was not looked into. When the page was first drawn was not measured. So against the list's count this start is near its limit and not settled.
+
+**Scrolling.** The app counts the screen refreshes it missed. Presses from the runner load the Apple TV themselves, about 1.6 seconds of work a press, so the stock Movies grid was measured the same way as a baseline.
+
+| What | Missed | Longest gap |
+| --- | --- | --- |
+| Home page, Down held to the last row, 15 seconds | 223 of 479 | 0.246 s |
+| Home page, Up held back to the banner, 21 seconds | 203 of 524 | 0.217 s |
+| Home page, Right held along a 56 card row, 39 seconds | 396 of 1632 | 0.381 s |
+| Home page, ten single Downs | 585 of 1532, 38% | 0.250 s |
+| Home page, Down held 6 seconds | 152 of 530, 29% | 0.139 s |
+| Upstream Movies grid, ten single Downs | 269 of 1524, 18% | 0.395 s |
+| Upstream Movies grid, Down held 6 seconds | 205 of 518, 40% | 0.338 s |
+| Nothing pressed | 0 of 535 | none |
+
+Held Down and Up on the home page missed 29% to 47% of refreshes, against 40% on upstream's own grid. Single presses missed about twice as many as on that grid. No gap was longer than 0.4 seconds and nothing froze. Whether that shows as stutter is not something a count can say. A held Down can end on the last row's heading and not on a card.
+
+**The trailer and another app's sound.** A test tone app, kept in the private device tools, played in the background from before Gratis opened. On the first build tvOS sent it an interruption 11.95 seconds in, when the first trailer started, and its sound stopped. A player that starts makes the app's audio session active even when it is muted and plays no sound track, and with the default category tvOS then stops other apps' sound. The Simulator never does this, which is why it was not found there. The fix sets the session to mix with other apps before each trailer. On the second build the tone played 86.5 seconds of sound in 86.5 seconds of clock through a cold start and two trailers, with no interruption, pause or command, and tvOS told Gratis other sound was playing in 23 reads of 23. As a control, a film started in Gratis did interrupt the tone, so the tone app notices when its sound is taken. A film sets its own session, so film sound is unchanged.
+
+**Found and left.**
+
+- Every banner title has a trailer file now, so check 9 can only be run with the debug launch flag.
+- The 46 Mbps Dolby Vision film did not appear in Continue Watching, also after it was played from ten minutes in. It does have a resume point. Those rows come from the server and the reason was not found.
+- Captures were not taken during 2160p HDR playback, because of the memory shortage described under Device checks. So there is no capture of the films in check 10.
+- After one section stopped early with the tvOS home screen in front, about thirty Up presses and one Right meant for Gratis went to the tvOS home screen. No Select was sent and nothing was opened or changed. The scripts now check that Gratis is in front before every section.
+
+**What no tool here can know.** Whether the TV was on. Its Dolby Vision badge or picture mode. What the receiver's display showed. Whether a trailer's fade, crop and motion look right, whether scrolling looks smooth, and whether a trailer is silent to the ear. The numbers above are what the Apple TV drew, sent and counted.
+
+### Not checked
+
+- Check 12 on the real Apple TV: the tvOS switch for video previews, and Reduce Motion. The run of 2026-12-04 stopped before it. In the Simulator the real switches were used on 2026-12-03, see above.
+- The code that listens for tvOS saying a switch changed. The Simulator never sent that notice, so it has not been seen to run.
+- The 46 Mbps Dolby Vision film started straight after a trailer. It could not be reached from the home page on 2026-12-04.
+- Launch, the banner, the rows, scrolling and memory on the build with the trailer sound fix. They were measured on the build before it. The fix only touches the trailer player's audio session.
+- How a trailer looks to a person on the television: the fade, the crop and whether motion is smooth.
+- That a trailer is silent to the ear. Nobody listened.
+- That the screensaver starts over a playing trailer.
+- Thirty minutes on the home page, then a film and Back.
+- A trailer that fails part way.
+- What happens to focus when it sits on a server row that is swapped away.
+- A spotlight title with no logo and one with no backdrop. Every title on the list today had both.
+- The banner joining late while focus is far down the page. The banner then appears above what is on screen, and what that does to the rows in view was not seen.
+- An Apple TV on which the side menu was chosen by hand. It keeps the side menu and the ten second wait.
+- That Continue Watching and Next Up change after watching. That is upstream's own behaviour and those two rows use upstream's libraries, but it was not shown in this run because the episode played was finished, not left part way.
+- The Recently Added and Recently Played switches in the fallback. The stock provider is called as it is, so they should apply. They were not toggled.
+- The iPhone and iPad home. Its code path is not changed. It was not looked at.
+- A real plugin that is off and a real slow server. Only the debug switches were used, because the server is never changed for a test.
 
 ## M4 check still owed
 

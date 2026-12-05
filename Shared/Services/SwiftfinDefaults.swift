@@ -154,8 +154,14 @@ extension Defaults.Keys {
             UserKey("searchPosterType", default: .portrait)
         }
 
+        // Gratis: on Apple TV, tabs across the top by default. With the side menu,
+        // tvOS opens the menu at launch and keeps focus on it for about ten seconds.
         static var tabBarPlacement: Key<TabBarPlacement> {
+            #if os(tvOS)
+            UserKey("tabBarPlacement", default: .tabBar)
+            #else
             UserKey("tabBarPlacement", default: .sidebar)
+            #endif
         }
 
         enum Poster {

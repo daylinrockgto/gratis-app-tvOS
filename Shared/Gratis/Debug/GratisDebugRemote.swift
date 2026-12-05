@@ -20,7 +20,8 @@ import UIKit
 /// `xcrun simctl spawn booted notifyutil -p gratis.debug.<command>`.
 ///
 /// Commands: `select`, `playPause`, `menu`, `up`, `down`, `left`, `right`, `touch`,
-/// `subtitleNext`, `subtitleOff` and `status`. A press runs the handler a real press
+/// `subtitleNext`, `subtitleOff` and `status`, plus the home page commands listed in
+/// `GratisDebugHome`. A press runs the handler a real press
 /// reaches. It does not go through the focus engine, so it is not proof of how a real
 /// remote behaves. The two subtitle commands call what the subtitle menu calls.
 /// `status` writes what the player is doing to
@@ -40,7 +41,7 @@ enum GratisDebugRemote {
         "subtitleNext",
         "subtitleOff",
         "status",
-    ] + GratisDebugMeasure.commands
+    ] + GratisDebugMeasure.commands + GratisDebugHome.commands
     private static var isListening = false
 
     static func listen() {
@@ -94,6 +95,8 @@ enum GratisDebugRemote {
             selectSubtitle(next: false)
         case "status":
             writeStatus(container: container)
+        case _ where GratisDebugHome.commands.contains(command):
+            GratisDebugHome.move(command)
         default:
             GratisDebugMeasure.handle(command)
         }
@@ -132,6 +135,7 @@ enum GratisDebugRemote {
             "hasPlayerScreen": container != nil,
             "display": describeDisplay(),
             "measure": GratisDebugMeasure.describe(),
+            "home": GratisDebugHome.describe(),
         ]
 
         status["device"] = [
