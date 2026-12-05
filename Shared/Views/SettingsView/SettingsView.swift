@@ -158,6 +158,11 @@ struct SettingsView: View {
                 router.route(to: .log)
             }
 
+            // Gratis: About, with the credit and the version, can be opened while signed in.
+            ChevronButton(L10n.aboutApp) {
+                router.route(to: .aboutApp)
+            }
+
             #if DEBUG
             ChevronButton("Debug") {
                 router.route(to: .debugSettings)

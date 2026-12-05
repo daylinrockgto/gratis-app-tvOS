@@ -1,60 +1,25 @@
-<div align="center">
-  <img alt="Swiftfin" src="./Resources/primary-wide.svg">
+# Gratis for Apple TV, iPhone and iPad
 
-  <h1>Swiftfin</h1>
-  <img src="https://img.shields.io/badge/iOS-18+-red"/>
-  <img src="https://img.shields.io/badge/tvOS-26+-red"/>
-  <img src="https://img.shields.io/badge/Jellyfin-12.0-9962be"/>
-  
-  <a href="https://translate.jellyfin.org/engage/swiftfin/">
-    <img src="https://translate.jellyfin.org/widgets/swiftfin/-/svg-badge.svg"/>
-  </a>
-  <a href="https://matrix.to/#/#jellyfin:matrix.org">
-    <img src="https://img.shields.io/matrix/jellyfin:matrix.org">
-  </a>
-  <a href="https://discord.gg/zHBxVSXdBV">
-    <img src="https://img.shields.io/badge/Talk%20on-Discord-brightgreen">
-  </a>
-</div>
+Gratis is a client for one self-hosted Jellyfin server. A Daylin Rockwood Brand.
 
-<p align="center">
-  <b>Swiftfin</b> is a modern video client for the <a href="https://github.com/jellyfin/jellyfin">Jellyfin</a> media server.
-</p>
+This repository is a fork of [Swiftfin](https://github.com/jellyfin/Swiftfin), the Jellyfin client for Apple platforms. Jellyfin stays the server and owns accounts, libraries, transcoding and watch history. Gratis changes how the client looks and behaves: its own name, icon and colours, a server preset, a home page built from the server's rows with a banner of spotlight titles, and a Skip button for intros, recaps and credits.
 
-## ⚡️ Download
+Gratis is not made by, endorsed by or affiliated with the Jellyfin project or the Swiftfin team. Please do not report problems with this app to them.
 
-<a href="https://apps.apple.com/us/app/swiftfin/id1604098728">
-  <img height=75 alt="Download on the Apple App Store" src="./Resources/Download_on_the_App_Store_Badge_US-UK_RGB_blk_092917.svg"/>
-</a>
+## Where things are
 
-## 🛠️ TestFlight
+- `GRATIS.md` records the upstream release this fork sits on, every upstream file Gratis has changed, and what was checked on a device and how.
+- `CLAUDE.md` holds the build command and the rules for working in this repo.
+- `Shared/Gratis` and `Swiftfin tvOS/Gratis` hold the code Gratis adds. Everything else is upstream's, with small hooks marked `// Gratis:`.
 
-Use the TestFlight version to test new features and bug fixes before being published to the App Store. We are grateful for your time and resources for reporting new bugs.
+The Xcode project, targets and schemes keep upstream's names so that upstream releases can be merged.
 
-<a href="https://testflight.apple.com/join/SqNPfdxq">
-  <img height=75 alt="Get the beta on TestFlight" src="./Resources/testflight.svg"/>
-</a>
+## Build
 
-## 📖 Documentation
+Xcode 27.1 or newer. The Apple TV app is the scheme `Swiftfin tvOS`. The iPhone and iPad app is the scheme `Swiftfin`. The exact command is in `CLAUDE.md`.
 
-Swiftfin provides detailed documentation to help you understand key aspects of the app and its development approach:
+The server address and the Apple developer team are not in this repository. They are read from `XcodeConfig/DevelopmentTeam.xcconfig`, which git ignores. Without it the app has no server preset and asks for a server.
 
-- [🎞️ Library Support](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/libraries.md) — Information on library compatibility and supported media types in Swiftin.
-- [🎬 Media Playback](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/players.md) — Learn about Swiftfin's playback.
-- [🧩 OS Version Support](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/version.md) — Read about how we determine the minimum supported OS and which versions of iOS & tvOS are supported.
-- [🐞 Common Issues](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/common_issues.md) — If you are experiencing an issue with Swiftfin, this is the best place to start.
-- [💜 Supporting Development](https://jellyfin.org/docs/general/contributing/direct-donations) — Learn how you can support project development.
+## Licence and credit
 
-## ⚙️ Development
-
-Thank you for your interest in Swiftfin! Please check out the [Contribution Guidelines](https://github.com/jellyfin/Swiftfin/blob/main/Documentation/contributing.md) to get started.
-
-## 📚 Translations
-
-**Don't see Swiftfin in your language?**
-
-Check out our [Weblate instance](https://translate.jellyfin.org/projects/swiftfin/) to help translate Swiftfin and other Jellyfin projects.
-
-<a href="https://translate.jellyfin.org/engage/swiftfin/">
-<img src="https://translate.jellyfin.org/widgets/swiftfin/-/multi-auto.svg"/>
-</a>
+Gratis is built on Swiftfin by the Jellyfin contributors and is under the same licence, the Mozilla Public License 2.0. See `LICENSE.md`. This repository is the source code of the app as the licence requires. The app credits Jellyfin and Swiftfin in Settings, About.

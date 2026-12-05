@@ -40,10 +40,15 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
-| `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo |
+| `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo. An About row under Logs, so the credit and the version can be opened while signed in. Upstream only reaches About from the user picker |
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
+| `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
+| `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
+| `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis |
+| `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version is 1.0 and its build 1. Upstream's 1.4.1 and 70 meant nothing for Gratis. Daylin can pick another number before the first upload |
+| `README.md` | Replaced. A short page that says what Gratis is, that it is a fork of Swiftfin, and where the licence is. Upstream's page offered Swiftfin's App Store and TestFlight links |
 | `Swiftfin tvOS/Components/ColorPicker/ColorPickerDefaults.swift` | The default accent option is titled Gratis |
 | `Swiftfin tvOS/Resources/Assets.xcassets/AppIcons` | Removed. Upstream alternate icons, not used on tvOS |
 | `Shared/Resources/Assets.xcassets/jellyfin-blob-blue.imageset` | Removed. Nothing shows the Jellyfin logo now |
@@ -213,8 +218,9 @@ A launch from the Mac with the play flag twice left the tvOS home screen showing
 ## Upstream branding still to remove
 
 - The iPhone and iPad app icons in `Swiftfin/Resources/AppIcons` and the icon picker are still upstream's. They are M7 work.
-- Strings in languages other than English still name Swiftfin and Jellyfin.
-- `README.md`, `Documentation` and the top level `Resources` folder are upstream's repo pages, not part of the app.
+- Strings in languages other than English named Swiftfin and Jellyfin. On 2026-12-05 the name was replaced by Gratis in the 17 strings the app still uses, in 44 languages, by a plain swap of the name. Nobody who reads those languages checked the grammar around it. Strings no code reads any more were left as they are.
+- `Documentation`, the top level `Resources` folder, `fastlane`, the issue templates and the workflow files are upstream's, not part of the app. They are left so that upstream merges stay clean. `README.md` is Gratis's own since 2026-12-05.
+- The name the app gives the server for its device list is still `Swiftfin tvOS`, and the built product is still `Swiftfin.app`. Both are left for Daylin to decide. See Release readiness.
 
 ## Playback notes
 
@@ -1067,6 +1073,23 @@ By the rule of 2026-12-05 scrolling passes: held scrolling missed 40% against 54
 
 The Dolby Vision episode's wait of 9.9 seconds is longer than the 8.2 to 8.9 seconds of 2026-12-04. It is one start, and the mode switch part is the same.
 
+**The third run**, from 13:07 to 13:25, after M5 was closed. A debug build of the branch `gratis/release-ready`, which is the merged code plus changes that should not touch the home page: the app's name in the other languages, the colour of the chapter time, the logger's label and the version number. The run was repeated because that build was going onto `main`. Check 12 was not run again, so no tvOS setting was touched. Real presses, captures off.
+
+39 results. 37 passed or were measurements. Two did not pass, and neither is new behaviour of the app.
+
+- Held Up from the last row. The page had 18 rows this time, the hold reached the banner before its six seconds were up and went on to the tabs, which is where Up from the banner goes. The script counts only the banner as arriving. Longest gap in that hold 0.260 seconds.
+- The second film of check 10, which is not in Continue Watching.
+
+The numbers, with their sources as in the second run.
+
+- Launch: a banner card had focus 3.28 and 2.59 seconds after Select on the icon. First trailer frame 4.0 seconds after focus came to rest, 4.7 after the rows were handed over.
+- Down held 11 seconds to the last row: longest gap 0.246 seconds.
+- **Right held 25 seconds along the 57 card row: 422 of 903 refreshes missed, longest gap 0.578 seconds.** That is over the 0.4 seconds of the rule. In the second run the same hold had 0.347. So the rule is met in some runs and not in others, and the long row is where it breaks. This is recorded here and not acted on. M5 was closed on the second run.
+- Ten single Downs on the home page 629 of 1222, 51%, longest gap 0.279 seconds. Down held 6 seconds 193 of 462, 42%, longest gap 0.141. Upstream's Movies grid 198 of 1359, 15%, and 228 of 460, 50%, longest gaps 0.328 and 0.377.
+- Memory, MB: 129 and 116 after launch, 149 with a trailer, 195 at the last row, 199 at the end. Peak 281.
+- A Dolby Vision episode after a trailer waited 8.06 seconds, 5.5 of it the mode switch, 0 frames dropped in the first 5 seconds. Back returned to its card. The shortest path waited 5.92 seconds.
+- Silence, the display mode, another app's sound with its control, the rows, the headings, the banner checks and check 9 with the debug flag passed as before. tvOS's sound session read 6 channels on the HDMI output this time and 2 in the second run. It did not change while a trailer played in either.
+
 **When the page is up.** Measured between the two runs, on the build that draws every row at once. The rows being handed to the page is not the page being on screen. On two cold starts with no press, the banner began to draw 0.36 and 0.42 seconds after the rows were handed over, and a banner card first had focus at 3.16 and 3.52 seconds. Nothing responds before that. So from Select on the Gratis icon to a page that can be used is about 5 to 6 seconds, adding the two measurements. The first trailer frame came 3.6 to 6.0 seconds after focus. These two starts were on a build that also asked for smaller row pictures, 360 and 250 points wide, which was never committed to `gratis/m5-home`. A later version at 380 and 260 points is on `gratis/m5-home-speed`. See The first draw. Source: the app's debug report. Reading the code, the page builds every row in one pass on the main thread, and tvOS cannot move focus off the loading spinner until that pass ends. The first draw change is the one attempt Daylin asked for at this, and the second run has it.
 
 **Found today.**
@@ -1174,6 +1197,54 @@ The list as it was written:
 6. The start of the 46 Mbps Dolby Vision film. Say whether the dropped frames in the first 3 seconds show as stutter.
 7. With the controls hidden, one Play/Pause press on the real remote pauses the picture and brings the controls up, and a second press resumes. Daylin decided on 2026-12-03 that Gratis pauses on the first press, so this now checks the new behaviour.
 8. The Top Shelf image shows when Gratis is focused in the top row of the tvOS home screen. This one is M2.
+
+## Release readiness
+
+Where the Apple TV app stands for a first upload, as of 2026-12-05. M6, the App Store Connect record and the TestFlight upload, is not started and needs Daylin's go ahead in the session.
+
+### Done and checked
+
+| What | Result | Source |
+| --- | --- | --- |
+| The Release configuration builds for Apple TV hardware | Pass. Built on 2026-12-05 with the command in `CLAUDE.md`, `-configuration Release` and `-destination "generic/platform=tvOS"`, signed for development with what is already on the Mac. Nothing was created in the developer account. The app is 105 MB before thinning | xcodebuild |
+| Version | 1.0, build 1, display name Gratis, bundle identifier `com.daylinrockwood.gratis` | The built app's Info.plist |
+| The Release build starts on the Apple TV | Pass. Installed over the debug build, sign in kept. Select on the Gratis icon, and a banner card had focus when first read 4.5 seconds later. Reading focus this way slows the app, so that is an upper bound | Real press, the accessibility tree read by the press runner |
+| Home page in Release | Pass. A capture shows the tabs, a banner card outlined in acid with a trailer picture in it, and Continue Watching under it | One capture read |
+| Open a title and play, in Release | Pass, twice. Down to a Continue Watching card, Select, focus on Play, Select, and the player opened. Back gave the title's page with focus on Play, and Back again the home page with focus on the card it was started from. The same from a banner card | Real presses, the accessibility tree |
+| A picture plays in Release | Pass on one SDR episode. Two captures seven seconds apart show two different frames, the first with a subtitle line | Two captures read |
+| About opens from Settings while signed in | Pass on the debug build of the same code. It shows Gratis, the maker line and the credit to Jellyfin and Swiftfin | Real presses, one capture read |
+
+A Release build has no debug report. So there is no start wait, frame count, memory figure or tvOS display mode from it, and a capture was not taken during 2160p HDR playback. Every number elsewhere in this file is from a debug build, which is slower.
+
+Nobody watched the TV, listened to it or held the remote.
+
+### Not checked
+
+- The M5 run on a Release build. It needs the debug report.
+- VoiceOver on the Gratis views.
+- The Trailers button on a title's page, which goes through the player Gratis changed.
+- Whether the Connect screen asks for local network access with a blank reason on Apple TV. It shows only when the preset server cannot be reached.
+- About on a Release build on the Apple TV, where it shows the version in place of the branch.
+
+### For Daylin to decide
+
+Each is left as upstream has it unless a line says otherwise.
+
+1. **Sign out after an hour in the background.** Upstream's default is on, with a one hour limit. When Gratis has been in the background for longer with nothing playing, the next visit shows the user picker and the viewer picks the account again. On an Apple TV that is most evenings. It is a switch in the app's settings, reached from the user picker. Changing the default is one line.
+2. **The version number.** Set to 1.0, build 1 on 2026-12-05 as a placeholder for upstream's 1.4.1 and 70. The build number must rise with each upload.
+3. **Export compliance.** The Apple TV app's Info.plist has no `ITSAppUsesNonExemptEncryption` key, so each upload stops at that question. Upstream's iPhone app answers false. It is a statement Daylin makes, so it was not added.
+4. **The name the server sees.** The app tells the server it is `Swiftfin tvOS`, and the built product is `Swiftfin.app`. A viewer sees neither. The server's device list and App Store Connect's build list do.
+5. **The accent picker.** Settings lets a viewer pick an accent other than acid.
+6. **Experimental and Logs in Settings.** Both rows show in a Release build. Logs keeps the app's network requests on the device.
+7. **Privacy.** The privacy manifest lists two API reasons and no collected data. What it says must match the App Privacy answers in App Store Connect. The app allows plain http to any address, as upstream does.
+8. **Third party licences.** About credits Swiftfin and Jellyfin. There is no screen or file for the roughly forty packages the app links.
+9. **Languages.** All 57 translations still ship, with the app's name swapped in. The other choice is English only.
+10. **A public listing.** The server address is readable in the app's Info.plist, App Review would need an account on the server, and there are no Gratis screenshots. None of this applies to internal TestFlight testers.
+11. **Marks that are not Gratis's.** The critic score is drawn with tomato symbols, and the shared catalog carries device and browser logos for the iPhone admin screens.
+
+### Needs the developer account
+
+An archive signed for distribution, the App Store Connect record, the export and the upload. Xcode can make the distribution certificate and profile with `-allowProvisioningUpdates`, which changes the account. Keep any export options file outside the repo, because it holds the Team ID. Upstream's `fastlane` lane targets upstream's bundle identifier and is not used.
 
 ## Upstream updates
 

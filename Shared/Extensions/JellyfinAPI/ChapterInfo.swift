@@ -117,7 +117,8 @@ private struct ChapterPosterLabel: View {
 
             Text(chapter.startSeconds, format: .runtime)
                 .font(viewLayout.value(standard: .subheadline.weight(.semibold), large: .caption))
-                .foregroundStyle(Color(UIColor.systemBlue))
+                // Gratis: the accent, not system blue.
+                .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 4)
                 .background {
                     Color(.darkGray)
