@@ -44,6 +44,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
+| `Translations/en-GB.lproj/Localizable.strings` | The one string that named the Jellyfin server names the Gratis server, as the English file does |
 | `Swiftfin tvOS/Components/ColorPicker/ColorPickerDefaults.swift` | The default accent option is titled Gratis |
 | `Swiftfin tvOS/Resources/Assets.xcassets/AppIcons` | Removed. Upstream alternate icons, not used on tvOS |
 | `Shared/Resources/Assets.xcassets/jellyfin-blob-blue.imageset` | Removed. Nothing shows the Jellyfin logo now |
