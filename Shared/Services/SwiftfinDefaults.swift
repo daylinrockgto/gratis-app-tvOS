@@ -83,7 +83,8 @@ extension Defaults.Keys {
     static let selectUserAllServersSplashscreen: Key<SelectUserServerSelection> = AppKey("selectUserAllServersSplashscreen", default: .all)
     static let selectUserUseSplashscreen: Key<Bool> = AppKey("selectUserUseSplashscreen", default: true)
 
-    static let signOutOnBackground: Key<Bool> = AppKey("signOutOnBackground", default: true)
+    // Gratis: off by default. Upstream signs out after an hour in the background.
+    static let signOutOnBackground: Key<Bool> = AppKey("signOutOnBackground", default: false)
     static let signOutOnClose: Key<Bool> = AppKey("signOutOnClose", default: false)
 }
 

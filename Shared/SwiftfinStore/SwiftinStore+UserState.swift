@@ -89,6 +89,9 @@ extension UserState {
     /// Deletes the model that this state represents and
     /// all settings from `Defaults` `Keychain`, and `StoredValues`
     func delete() throws {
+        // Gratis: the session is also ended on the server.
+        GratisServerSignOut.endSession(of: self)
+
         var users = StoredValues[.User.users]
         users.removeAll { $0.id == id }
         StoredValues[.User.users] = users
