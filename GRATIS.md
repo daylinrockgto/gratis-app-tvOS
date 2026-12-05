@@ -1336,7 +1336,7 @@ The archive, the export and the two scripts are kept outside this repo. The expo
 | Quick Connect | Add user, then Quick Connect on the sign in page. The page showed a six digit code when read at 3:45:24 pm. It was given to Daylin in the session. When read at 3:45:38 pm the code page was gone and the home page was up with a banner card in focus. No duplicate user alert came up | Real presses, the accessibility tree |
 | Who is signed in | The Settings tab shows the same user name as before | The accessibility tree |
 
-**How the Apple TV was left.** At 3:50 pm: the TestFlight build of Gratis 1.0 build 1 installed and in front, signed in, on its home page with a banner card in focus. That card's trailer was playing in the 3:49 pm and 3:50 pm captures. A trailer has no sound, plays once and stops by itself. The press runner was uninstalled and tvOS lists Gratis as running. No tvOS setting was read or changed in this pass. The TestFlight app is still installed and was left open behind Gratis.
+**How the Apple TV was left.** At 3:51 pm: the TestFlight build of Gratis 1.0 build 1 installed and in front, signed in, on its home page with a banner card in focus. That card's trailer was playing in the 3:49 pm and 3:50 pm captures. In the 3:51 pm capture the still and the synopsis were back, so the trailer had finished and nothing was playing. A trailer has no sound and plays once. The press runner was uninstalled and tvOS lists Gratis as running. No tvOS setting was read or changed in this pass. The TestFlight app is still installed and was left open behind Gratis.
 
 **Not checked.**
 
