@@ -20,5 +20,9 @@ struct GratisSplashView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.gratisInk.ignoresSafeArea())
+        #if os(iOS)
+        // The splash is ink in every appearance, so what sits on it is drawn for dark.
+        .environment(\.colorScheme, .dark)
+        #endif
     }
 }

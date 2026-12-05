@@ -70,7 +70,8 @@ private extension Defaults.Keys {
 extension Defaults.Keys {
 
     /// The appearance default for non-user contexts.
-    static let appAppearance: Key<AppAppearance> = AppKey("appAppearance", default: .system)
+    // Gratis: dark by default on iPhone and iPad. Light and System can still be chosen in Settings.
+    static let appAppearance: Key<AppAppearance> = AppKey("appAppearance", default: .gratisDefault)
 
     static let backgroundSignOutInterval: Key<TimeInterval> = AppKey("backgroundSignOutInterval", default: 3600)
     static let backgroundTimeStamp: Key<Date> = AppKey("backgroundTimeStamp", default: Date.now)
@@ -98,7 +99,8 @@ extension Defaults.Keys {
 
     /// The saved appearance for a specific user.
     static func userAppearance(userID: String) -> Key<AppAppearance> {
-        userKeys.key("userAppearance", default: .system, suiteName: userID)
+        // Gratis: dark by default on iPhone and iPad.
+        userKeys.key("userAppearance", default: .gratisDefault, suiteName: userID)
     }
 
     enum Customization {

@@ -16,6 +16,31 @@ enum GratisBrand {
 
     /// The maker line. A proper noun, so it is not translated.
     static let makerLine = "A Daylin Rockwood Brand"
+
+    /// The URL scheme the app registers in `Info.plist`.
+    static let urlScheme = "gratis"
+}
+
+extension URL {
+
+    /// The public source of this app. About opens it on iPhone and iPad.
+    static let gratisGithub: URL = URL(string: "https://github.com/daylinrockgto/gratis-app-tvOS")!
+
+    /// The licence file in the public source of this app.
+    static let gratisGithubLicense: URL = URL(string: "https://github.com/daylinrockgto/gratis-app-tvOS/blob/main/LICENSE.md")!
+}
+
+extension AppAppearance {
+
+    /// The appearance before the viewer picks one. Dark on iPhone and iPad.
+    /// Apple TV is always dark and does not read this, so it keeps upstream's value.
+    static var gratisDefault: AppAppearance {
+        #if os(iOS)
+        .dark
+        #else
+        .system
+        #endif
+    }
 }
 
 extension Color {

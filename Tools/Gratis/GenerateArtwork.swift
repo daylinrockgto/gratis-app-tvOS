@@ -6,9 +6,9 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
-// Generates the Gratis tvOS app icon layers, Top Shelf images and in-app logo
-// images from the source artwork. The source files are scaled and placed on
-// ink. Nothing is redrawn.
+// Generates the Gratis tvOS app icon layers, Top Shelf images, the iPhone and
+// iPad app icon and the in-app logo images from the source artwork. The source
+// files are scaled and placed on ink. Nothing is redrawn.
 //
 // Run from the repo root:
 //   xcrun --sdk macosx swift Tools/Gratis/GenerateArtwork.swift <path to the Logo folder>
@@ -169,5 +169,31 @@ for scale in [1, 2, 3] {
         fraction: 1,
         background: nil,
         to: "\(shared)/gratis-mark.imageset/gratis-mark\(suffix).png"
+    )
+}
+
+// iPhone and iPad. The app icon is the mark on an ink square with no transparency.
+// The lockup for light backgrounds is shown when the viewer picks the light appearance.
+
+let phone = "Swiftfin/Resources/Assets.xcassets"
+let lightLockup = load("Gratis logo black transparent.png")
+
+render(
+    mark,
+    width: 1024,
+    height: 1024,
+    fraction: 0.6,
+    background: ink,
+    to: "\(phone)/AppIcon.appiconset/AppIcon.png"
+)
+
+for scale in [1, 2, 3] {
+    render(
+        lightLockup,
+        width: 400 * scale,
+        height: 400 * scale,
+        fraction: 1,
+        background: nil,
+        to: "\(phone)/gratis-lockup-light.imageset/gratis-lockup-light\(scale == 1 ? "" : "@\(scale)x").png"
     )
 }
