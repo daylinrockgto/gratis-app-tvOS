@@ -12,7 +12,8 @@ import Logging
 extension Logger {
 
     static func swiftfin() -> Logger {
-        Logger(label: "org.jellyfin.swiftfin")
+        // Gratis: the label is shown on the Logs screen.
+        Logger(label: "com.daylinrockwood.gratis")
     }
 }
 

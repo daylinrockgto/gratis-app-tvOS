@@ -10,7 +10,8 @@ import Foundation
 import JellyfinAPI
 import Pulse
 
-private let redactedMessage = "<Redacted by Swiftfin>"
+// Gratis: the text is shown on the Logs screen.
+private let redactedMessage = "<Redacted by Gratis>"
 
 extension NetworkLogger {
 
