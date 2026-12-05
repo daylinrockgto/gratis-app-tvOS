@@ -13,6 +13,10 @@ struct ContentGroupVStack: View {
     @AdaptiveLayout
     private var viewLayout
 
+    // Gratis: the home page on Apple TV draws its top rows first and the rest a moment later.
+    @Environment(\.gratisRowStaging)
+    private var rowStaging
+
     let groups: [any ContentGroup]
 
     private var spacing: CGFloat {
@@ -27,12 +31,15 @@ struct ContentGroupVStack: View {
     @ContentBuilder
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) {
-            ForEach(groups, id: \.id) { group in
+            // Gratis: only the rows up to the limit, while there is one.
+            ForEach((rowStaging?.limit).map { Array(groups.prefix($0)) } ?? groups, id: \.id) { group in
                 makeGroupBody(group)
                     .eraseToAnyView()
                     .coordinatedFocus(group.id)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        // Gratis: tells the home page on Apple TV that its rows are here and how many there are.
+        .preference(key: GratisRowCountKey.self, value: groups.count)
     }
 }

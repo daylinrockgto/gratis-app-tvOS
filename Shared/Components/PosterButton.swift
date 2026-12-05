@@ -101,6 +101,8 @@ struct PosterButton<Item: Poster>: View {
         .buttonBorderShape(.roundedRectangle)
         #if os(tvOS)
         .focusedValue(\.focusedPoster, AnyPoster(item))
+        // Gratis: on the home page, focus returns to the card a film was started from.
+        .gratisHomeCard(item)
         .trackingSize($posterSize)
         .posterContextMenu(for: item) {
             contextMenuPreview(width: posterSize.width)
