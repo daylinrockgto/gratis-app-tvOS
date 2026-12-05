@@ -17,7 +17,8 @@ extension JellyfinClient.Configuration {
         url: URL,
         accessToken: String? = nil
     ) -> Self {
-        let client = "Swiftfin \(UIDevice.platform)"
+        // Gratis: the server lists this app under its own name.
+        let client = "\(GratisBrand.name) \(UIDevice.platform)"
         let deviceName = UIDevice.current
             .name
             .folding(options: .diacriticInsensitive, locale: .current)

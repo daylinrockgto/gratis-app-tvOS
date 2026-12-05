@@ -33,7 +33,10 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
 | `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider |
-| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings |
+| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings Sign out in the background is off by default, where upstream signs out after an hour. |
+| `Shared/Extensions/JellyfinAPI/JellyfinClient.swift` | The name the app gives the server is Gratis and the platform, `Gratis tvOS` on Apple TV, where upstream sends Swiftfin. |
+| `Shared/SwiftfinStore/SwiftinStore+UserState.swift` | Deleting a user from the app also asks the server to end that session. Upstream removes the user and leaves the token valid on the server. |
+| `Shared/Resources/PrivacyInfo.xcprivacy` | States no tracking and no collected data, and adds the reason for reading system uptime, which two packages do. |
 | `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows |
 | `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing |
 | `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads |
@@ -220,7 +223,7 @@ A launch from the Mac with the play flag twice left the tvOS home screen showing
 - The iPhone and iPad app icons in `Swiftfin/Resources/AppIcons` and the icon picker are still upstream's. They are M7 work.
 - Strings in languages other than English named Swiftfin and Jellyfin. On 2026-12-05 the name was replaced by Gratis in the 17 strings the app still uses, in 44 languages, by a plain swap of the name. Nobody who reads those languages checked the grammar around it. Strings no code reads any more were left as they are.
 - `Documentation`, the top level `Resources` folder, `fastlane`, the issue templates and the workflow files are upstream's, not part of the app. They are left so that upstream merges stay clean. `README.md` is Gratis's own since 2026-12-05.
-- The name the app gives the server for its device list is still `Swiftfin tvOS`, and the built product is still `Swiftfin.app`. Both are left for Daylin to decide. See Release readiness.
+- The built product is still `Swiftfin.app`, because the target keeps upstream's name. The name the app gives the server was changed to `Gratis tvOS` on 2026-12-05.
 
 ## Playback notes
 
@@ -1238,17 +1241,55 @@ Nobody watched the TV, listened to it or held the remote.
 - Whether the Connect screen asks for local network access with a blank reason on Apple TV. It shows only when the preset server cannot be reached.
 - About on a Release build on the Apple TV, where it shows the version in place of the branch.
 
+### Decided on 2026-12-05
+
+Daylin decided these six that afternoon. Each line says what was done.
+
+1. **Sign out after an hour in the background: the default is off.** One line in `SwiftfinDefaults.swift`. The switch is still in the app's settings. An install where the switch was never touched takes the new default. One where it was touched keeps what was chosen.
+2. **Version 1.0, build 1 for the first upload.** The build number rises with every upload after it.
+3. **Export compliance: `ITSAppUsesNonExemptEncryption` set to NO, on the condition that the only encryption is standard HTTPS. The condition is not met, so the key was not added.** See What the player's library holds below. The answer is Daylin's to give in App Store Connect, or by saying to add the key.
+4. **The name the server sees is `Gratis tvOS`.** One line in `JellyfinClient.swift`. The same line makes the iPhone app `Gratis iOS` and the iPad app `Gratis iPadOS`. The device id the app sends is unchanged, so the stored sign in still works.
+5. **A privacy manifest now, the App Store privacy answers later.** Upstream already had a manifest with two API reasons. It now also states no tracking, no tracking domains and no collected data, and gives the reason for reading system uptime. Apple's pages ask for the privacy answers when an app is submitted to the App Store and do not name TestFlight.
+6. **The iPhone icon is the mark on an ink square.** That is what the draft pull request already has.
+
+**What the player's library holds.** Read on 2026-12-05 from the `Libmpv` library that MPVUI 0.10.0 embeds in the Apple TV app, with `nm`, `strings` and `otool`. The package names it `Libmpv-GPL`. It is mpv 0.41.0 with FFmpeg.
+
+- It does not use Apple's TLS. It links no Security framework. It carries its own: GnuTLS 3.8.11 with nettle, built into the library. FFmpeg's `https` goes through that.
+- It also carries encryption that is not HTTPS: Samba's SMB client with NTLM, Kerberos and SMB3 encryption, RTMPE, SRTP and DTLS, FFmpeg's `crypto` protocol and AES for HLS, and MP4 common encryption.
+- libbluray is in it without the AACS and BD+ libraries. There is no OpenSSL, no mbedTLS, no libdvdcss, no SSH and no DRM in the linked library.
+- Everything found is a published standard algorithm in open source code. Nothing is proprietary.
+- The app's own code asks the system for a SHA-1 hash for cache keys and nothing else. The server requests go through Apple's networking.
+- Gratis plays from the server over http or https. No Gratis code names an `smb`, `rtmp` or `bluray` address. The code is in the app all the same.
+- Upstream's iPhone app sets the key to false with the same library in it.
+
+**Ending a session on the server.** Found the same day: nothing in upstream's app ever tells the server a user has signed out. Switch user keeps the user and its token so the user can be picked again. Deleting a user removed it from the app and left the token valid on the server and in the keychain. Since 2026-12-05 deleting a user also asks the server to end that session and removes the token from the keychain, in `Shared/Gratis/GratisServerSignOut.swift`. It is best effort: with no network the user is still deleted here and the session stays on the server. Switch user is unchanged.
+
+**Checked for these changes on 2026-12-05.** Both schemes build for the Simulator and the Apple TV scheme builds for the device. On the Apple TV, a debug build, real remote presses from the press runner, nobody watching.
+
+| What | Result | Source |
+| --- | --- | --- |
+| Start from the icon | Pass four times of five. A banner card had focus when read 3.3 to 7.2 seconds after Select, which is an upper bound. **The first start after the build was installed put focus on the Home tab, not on a banner card.** One Select moved it to the banner. Not looked into | Real presses, the accessibility tree, one capture read |
+| Open a title, Play, Back, Back | Pass. Select on a banner card gave focus to Play. Select on Play and the app reported its player screen up, still up six seconds later. Back gave Play, Back again the same banner card, and its trailer played | Real presses, the accessibility tree, the app's report |
+| The name the server sees | `Gratis tvOS`, version 1.0 | A read of the signed in user's own sessions from the server, by the debug build's read only request |
+
+Not checked.
+
+- That the app stays signed in after more than an hour in the background. It needs the hour.
+- Deleting a user and the server ending the session. It has not been run anywhere. It is to be run when the TestFlight build is on the Apple TV.
+- Whether App Store Connect accepts the privacy manifest. The player's library reads file and file system status itself and has no manifest of its own. A disk space reason was not added for it, because no approved reason describes what it does.
+- Deleting a whole server still leaves its users' tokens valid on the server, as upstream does.
+
 ### For Daylin to decide
 
 Each is left as upstream has it unless a line says otherwise.
 
-1. **Sign out after an hour in the background.** Upstream's default is on, with a one hour limit. When Gratis has been in the background for longer with nothing playing, the next visit shows the user picker and the viewer picks the account again. On an Apple TV that is most evenings. It is a switch in the app's settings, reached from the user picker. Changing the default is one line.
-2. **The version number.** Set to 1.0, build 1 on 2026-12-05 as a placeholder for upstream's 1.4.1 and 70. The build number must rise with each upload.
-3. **Export compliance.** The Apple TV app's Info.plist has no `ITSAppUsesNonExemptEncryption` key, so each upload stops at that question. Upstream's iPhone app answers false. It is a statement Daylin makes, so it was not added.
-4. **The name the server sees.** The app tells the server it is `Swiftfin tvOS`, and the built product is `Swiftfin.app`. A viewer sees neither. The server's device list and App Store Connect's build list do.
+1. **Sign out after an hour in the background.** Decided, see above.
+2. **The version number.** Decided, see above.
+3. **Export compliance.** Decided with a condition that is not met, see above. Still open.
+4. **The name the server sees.** Decided, see above. The built product is still `Swiftfin.app`, which App Store Connect's build list may show.
 5. **The accent picker.** Settings lets a viewer pick an accent other than acid.
 6. **Experimental and Logs in Settings.** Both rows show in a Release build. Logs keeps the app's network requests on the device.
-7. **Privacy.** The privacy manifest lists two API reasons and no collected data. What it says must match the App Privacy answers in App Store Connect. The app allows plain http to any address, as upstream does.
+7. **Privacy.** The manifest is decided, see above. The App Privacy answers in App Store Connect wait for the decision on a public listing and must match the manifest. The app allows plain http to any address, as upstream does.
 8. **Third party licences.** About credits Swiftfin and Jellyfin. There is no screen or file for the roughly forty packages the app links.
 9. **Languages.** All 57 translations still ship, with the app's name swapped in. The other choice is English only.
 10. **A public listing.** The server address is readable in the app's Info.plist, App Review would need an account on the server, and there are no Gratis screenshots. None of this applies to internal TestFlight testers.
