@@ -165,7 +165,23 @@ The iPhone and iPad app icon and `gratis-lockup-light` were added to the script 
 
 Written on 2026-12-05 for the `Swiftfin` scheme, to match what the Apple TV app already had.
 
-**Nothing here has been built or run yet.** No Xcode build, no Simulator and no device. The Swift files pass `swiftformat` and `swiftlint`, and the plist and the project file pass `plutil -lint`. That is all that was checked.
+**Built and run in the iPhone Simulator only, and only as far as the sign in screen.** On 2026-12-05 the `Swiftfin` scheme built for the iPhone Simulator from this branch with Xcode 27.2, and the `Swiftfin tvOS` scheme built too. `swiftformat` and `swiftlint` pass. `xcodebuild -showBuildSettings` gives `com.daylinrockwood.gratis`, version 1.0 (1) and the icon `AppIcon` for both configurations.
+
+What the Simulator showed, on an iPhone 18 Pro with iOS 27.2. Every line is from a screenshot of the Simulator. Nobody looked at a real phone.
+
+| What | Result |
+| --- | --- |
+| Home screen | The icon is the mark on ink and the name under it is Gratis. |
+| Launch and splash | The lockup on ink at 0.6 and 2.6 seconds after launch. |
+| First screen | With the server preset, the app opens the sign in screen, headed "Sign in to" the server's name. Quick Connect is an acid button with ink text. |
+
+Not checked.
+
+- Anything after sign in. Signing in a new Simulator needs a Quick Connect code approved by Daylin, so the home page, libraries, playback, settings, About, the maker line, Spotlight and `gratis` links were not run.
+- iPad. No iPad Simulator was run.
+- The light appearance.
+- A real iPhone or iPad. No build was signed for one.
+- A Release build.
 
 - **Name.** The home screen name is Gratis. The Face ID, local network and location prompts name Gratis, and the local network prompt says Gratis server, as the English strings do.
 - **Bundle identifier.** The Release configuration takes `com.daylinrockwood.gratis`, the team and the server address from `XcodeConfig/Shared.xcconfig` and the ignored file it includes, the way Debug does. Upstream had its own identifier written into Release.
