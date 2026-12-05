@@ -626,7 +626,7 @@ On the Apple TV on 2026-12-03 the same steps were run with the debug remote and 
 
 ## Home page
 
-M5 work. It lives on the `gratis/m5-home` branch and is not merged. Three slices are built: the rows, the banner of spotlight titles, and the banner's trailers. All three have run in the Simulator and, driven from the Mac, on the real Apple TV. A fourth pass on the afternoon of 2026-12-03 changed the background, when the banner joins the page and where focus starts. On 2026-12-04 the M5 checks were run on the Apple TV with real remote presses, all but check 12. See Checked on the real Apple TV on 2026-12-04 with real remote presses.
+M5 work. It lives on the `gratis/m5-home` branch and is not merged. Three slices are built: the rows, the banner of spotlight titles, and the banner's trailers. All three have run in the Simulator and, driven from the Mac, on the real Apple TV. A fourth pass on the afternoon of 2026-12-03 changed the background, when the banner joins the page and where focus starts. On 2026-12-04 the M5 checks were run on the Apple TV with real remote presses, all but check 12. See Checked on the real Apple TV on 2026-12-04 with real remote presses. On 2026-12-05 check 12 passed there and most of the run was repeated on the build with the trailer sound fix. Held scrolling to the last row, the long row and memory are still owed on that build. See Checked on the real Apple TV on 2026-12-05.
 
 ### What it does
 
@@ -900,12 +900,56 @@ Held Down and Up on the home page missed 29% to 47% of refreshes, against 40% on
 
 **What no tool here can know.** Whether the TV was on. Its Dolby Vision badge or picture mode. What the receiver's display showed. Whether a trailer's fade, crop and motion look right, whether scrolling looks smooth, and whether a trailer is silent to the ear. The numbers above are what the Apple TV drew, sent and counted.
 
+### Checked on the real Apple TV on 2026-12-05
+
+The same build as the second one of 2026-12-04, the one with the trailer sound fix, driven from the Mac. **Nobody watched the TV, listened to it or held the remote.** Every press was a real remote press from the XCUIRemote runner, through the tvOS focus engine. Each row names where its result came from.
+
+**M5 is not marked closed.** Check 12 passed. The repeat of launch, the banner and the rows passed. Held scrolling to the last row and back, the long row and memory were not finished on this build, and the single press scrolling run had one gap over 0.4 seconds. Device work stopped at about 11:05.
+
+| Check | Result | What was measured | Source |
+| --- | --- | --- | --- |
+| 12, video previews off | Pass | Auto-Play Video Previews was switched off in tvOS Settings with Gratis left running. Two banner cards that then took focus stayed stills for 8 seconds each, with no trailer frame. The running app logged that tvOS said previews were off | Real presses in tvOS Settings, the Settings accessibility tree, what tvOS tells Gratis, the trailer's event list, one capture read |
+| 12, on again | Pass | With the switch on again and Gratis still running, the app logged that previews were on and a trailer played | Real presses, the trailer's event list |
+| 12, Reduce Motion | Pass | With Reduce Motion on and Gratis left running, a banner card that took focus stayed a still for 8 seconds. tvOS told Gratis reduce motion was on | Real presses, the Settings accessibility tree, the trailer's event list, one capture read |
+| 12, put back | Pass | Both switches were read before the check: Reduce Motion Off, Auto-Play Video Previews On. Both were read again after it and were the same. A Gratis opened fresh then played a trailer | The Settings accessibility tree, the trailer's event list |
+| 13, launch | Pass | Select on the Gratis icon to the rows and the banner being handed to the page: 2.04 and 2.34 seconds. tvOS started the process 0.12 and 0.10 seconds after the press. Memory 167 and 166 MB | The press, tvOS's process start time, the app's report |
+| Start focus | Pass | After a cold start with no other press, focus was on the first banner card | The tvOS focus engine, the app's report |
+| Start trailer | Pass by the three second rule | First frame 3.6 seconds after focus came to rest on the card, 6.6 seconds after the rows were handed to the page | The trailer's event list |
+| 7, how a trailer looks | Pass on the second run | The app missed 0 of its own refreshes in 162.2 seconds of a 1920 by 1080 trailer. The first run's result is a tool failure: two captures took about 40 seconds each, so the trailer had ended before the second read | The trailer player, the app's frame counter |
+| 7, the end | Pass | A trailer played to its own end, the still came back and it did not start again in the next 15 seconds | The trailer's event list |
+| 8, Right and quick Rights | Pass, twice | First frame 3.3 and 3.4 seconds after focus came to rest on the next card. Six Rights in 2.8 seconds, and only the card focus stopped on went on to play | The press, the trailer's event list |
+| 15, open and Back | Pass once of two | Second run: Select on a card with its trailer playing opened the title's page with focus on Play, and Back put focus on the same card with a first frame 3.4 seconds later. First run: 3.5 seconds after Select the title's page was still loading, nothing had focus and the trailer was still playing under it. Back returned to the card. See Found today | The press, the tvOS focus engine |
+| 8, Down and Up | Pass, three times | The trailer stopped 0.61, 0.61 and 0.69 seconds after the Down press began. One Up put focus back on the banner card and its first frame came 3.3 to 3.4 seconds later | The press, the tvOS focus engine, the trailer's event list |
+| Headings | Pass, three times | Up from the banner went to the tabs and Down landed on a banner card. Up from a Next Up card lit the Next Up heading. Select on it opened the row's page and Back put focus on a card in Next Up | The press, the tvOS focus engine |
+| 15, the rows | Pass, twice | Down from the banner stopped once on each of the 19 rows, and on a later run on each of 18, each time on one card fully on screen. A third run stopped at the fourth row when tvOS ended the press runner, which is a tool failure. Back from the last row scrolled to the top with Gratis still running, twice. Six Rights and six Lefts in a wide row and in a tall row moved one card a press, once | The press, the tvOS focus engine |
+| 13, held scrolling to the last row and back | Not finished | The one run that reached it timed the hold at 77 seconds and counted more missed refreshes than refreshes, so its numbers are not used. Memory read 200 MB at the last row | |
+| 13, the long row and memory | Not run | The press runner was ended before them three times | |
+
+**Scrolling.** Measured the same way as on 2026-12-04, with captures switched off, at 10:53 while the Apple TV was short of memory.
+
+| What | Missed | Longest gap |
+| --- | --- | --- |
+| Home page, ten single Downs | 662 of 1195, 55% | 0.559 s |
+| Home page, Down held 6 seconds | 166 of 461, 36% | 0.161 s |
+| Upstream Movies grid, ten single Downs | 266 of 1215, 22% | 0.366 s |
+| Upstream Movies grid, Down held 6 seconds | 254 of 435, 58% | 0.595 s |
+| Nothing pressed | 0 of 509 | none |
+
+The rule set on 2026-12-05 is that scrolling passes if held scrolling is no worse than upstream's Movies grid measured the same way and no single gap is over 0.4 seconds. Held scrolling met it: 36% against 58%, longest gap 0.161 seconds. The single press run did not: one gap of 0.559 seconds. On 2026-12-04 the same run had no gap over 0.25 seconds.
+
+**When the page is up.** The rows being handed to the page is not the page being on screen. On two cold starts with no press, the banner began to draw 0.36 and 0.42 seconds after the rows were handed over, and a banner card first had focus at 3.16 and 3.52 seconds. Nothing responds before that. So from Select on the Gratis icon to a page that can be used is about 5 to 6 seconds, adding the two measurements. The first trailer frame came 3.6 to 6.0 seconds after focus. These two starts were on a build that also asked for smaller row pictures, which is not committed to this branch. Source: the app's debug report. Reading the code, the page builds every row in one pass on the main thread, and tvOS cannot move focus off the loading spinner until that pass ends.
+
+**Found today.**
+
+- tvOS ended the press runner three times, at 10:10, 10:29 and 10:42, and about half the captures failed. tvOS's own memory reports show it ending `testmanagerd` and the screen capture daemon for passing their memory limits while the system was short of memory. In those reports the display server held 539 to 1088 MB, the media playback daemon 194 to 289 MB and Gratis 177 to 243 MB, with 33 to 150 MB free. The Apple TV was restarted from the Mac at 10:17 and that did not cure it. No setting was changed. Whether the home page's row pictures are what fills the display server was not measured.
+- A title's page that takes more than about 3.5 seconds to load shows its loading spinner with nothing in focus, and a trailer that was playing on the banner keeps playing under it until the page takes focus. Seen once on the Apple TV and once in the Simulator.
+
+**What no tool here can know.** Whether the TV was on. Whether a card that stayed a still looked right, whether a trailer's motion and scrolling look smooth, and whether anything was heard. The numbers above are what the Apple TV drew, reported and counted.
+
 ### Not checked
 
-- Check 12 on the real Apple TV: the tvOS switch for video previews, and Reduce Motion. The run of 2026-12-04 stopped before it. In the Simulator the real switches were used on 2026-12-03, see above.
-- The code that listens for tvOS saying a switch changed. The Simulator never sent that notice, so it has not been seen to run.
+- Held scrolling to the last row and back, the long row, and memory, on the build with the trailer sound fix. See Checked on the real Apple TV on 2026-12-05.
 - The 46 Mbps Dolby Vision film started straight after a trailer. It could not be reached from the home page on 2026-12-04.
-- Launch, the banner, the rows, scrolling and memory on the build with the trailer sound fix. They were measured on the build before it. The fix only touches the trailer player's audio session.
 - How a trailer looks to a person on the television: the fade, the crop and whether motion is smooth.
 - That a trailer is silent to the ear. Nobody listened.
 - That the screensaver starts over a playing trailer.
