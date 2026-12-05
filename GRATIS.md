@@ -22,7 +22,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | --- | --- |
 | `.gitignore` | Ignores `CLAUDE.local.md` |
 | `XcodeConfig/Shared.xcconfig` | Gratis bundle identifier and the empty `GRATIS_SERVER_URL` default |
-| `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme in place of `swiftfin` and `jellyfin` |
+| `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme in place of `swiftfin` and `jellyfin`. `ITSAppUsesNonExemptEncryption` is false, as in upstream's iPhone plist, decided for the first upload on 2026-12-05 |
 | `Swiftfin/Resources/Info.plist` | The `GratisServerURL` key, the `gratis` URL scheme and the Gratis lockup on the launch screen |
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
@@ -1247,7 +1247,7 @@ Daylin decided these six that afternoon. Each line says what was done.
 
 1. **Sign out after an hour in the background: the default is off.** One line in `SwiftfinDefaults.swift`. The switch is still in the app's settings. An install where the switch was never touched takes the new default. One where it was touched keeps what was chosen.
 2. **Version 1.0, build 1 for the first upload.** The build number rises with every upload after it.
-3. **Export compliance: `ITSAppUsesNonExemptEncryption` set to NO, on the condition that the only encryption is standard HTTPS. The condition is not met, so the key was not added.** See What the player's library holds below. The answer is Daylin's to give in App Store Connect, or by saying to add the key.
+3. **Export compliance: `ITSAppUsesNonExemptEncryption` is NO in the first upload.** Daylin first made it a condition that the only encryption is standard HTTPS. It is not, see What the player's library holds. Told that, Daylin decided the same afternoon to set it to NO for the first upload, the same as upstream's iPhone app does with the same library. The key is in the Apple TV app's `Info.plist`. **This is to be looked at again with the decision on a public listing**, together with the licence of the player's library. See To look at again before a public listing.
 4. **The name the server sees is `Gratis tvOS`.** One line in `JellyfinClient.swift`. The same line makes the iPhone app `Gratis iOS` and the iPad app `Gratis iPadOS`. The device id the app sends is unchanged, so the stored sign in still works.
 5. **A privacy manifest now, the App Store privacy answers later.** Upstream already had a manifest with two API reasons. It now also states no tracking, no tracking domains and no collected data, and gives the reason for reading system uptime. Apple's pages ask for the privacy answers when an app is submitted to the App Store and do not name TestFlight.
 6. **The iPhone icon is the mark on an ink square.** That is what the draft pull request already has.
@@ -1261,6 +1261,11 @@ Daylin decided these six that afternoon. Each line says what was done.
 - The app's own code asks the system for a SHA-1 hash for cache keys and nothing else. The server requests go through Apple's networking.
 - Gratis plays from the server over http or https. No Gratis code names an `smb`, `rtmp` or `bluray` address. The code is in the app all the same.
 - Upstream's iPhone app sets the key to false with the same library in it.
+
+**To look at again before a public listing.** Two questions were set aside on 2026-12-05 for internal TestFlight testing and are open for anything wider.
+
+- **Export compliance.** The key says the app uses no encryption that needs export documents. The reasoning for now: the first upload is for internal testers only, upstream ships the same library with the same answer, everything in the library is a published standard algorithm in open source code, and Gratis itself only talks to its server over http or https. Against that: the library does not use the system's TLS, it carries its own (GnuTLS with nettle), and it carries SMB, RTMPE, SRTP and DTLS code and MP4 common encryption that Gratis never calls. Apple's wording for the key covers the libraries an app links. Whether that still counts as exempt for a public app is a legal statement by Daylin and was not settled here.
+- **The licence of the player's library.** MPVUI 0.10.0 names its binary `Libmpv-GPL`. Gratis and Swiftfin are under the Mozilla Public License 2.0. Whether a GPL build of mpv and FFmpeg can go on the App Store inside this app was not looked at. It does not bear on internal testing.
 
 **Ending a session on the server.** Found the same day: nothing in upstream's app ever tells the server a user has signed out. Switch user keeps the user and its token so the user can be picked again. Deleting a user removed it from the app and left the token valid on the server and in the keychain. Since 2026-12-05 deleting a user also asks the server to end that session and removes the token from the keychain, in `Shared/Gratis/GratisServerSignOut.swift`. It is best effort: with no network the user is still deleted here and the session stays on the server. Switch user is unchanged.
 
@@ -1279,13 +1284,15 @@ Not checked.
 - Whether App Store Connect accepts the privacy manifest. The player's library reads file and file system status itself and has no manifest of its own. A disk space reason was not added for it, because no approved reason describes what it does.
 - Deleting a whole server still leaves its users' tokens valid on the server, as upstream does.
 
+To look into later, by Daylin's word on 2026-12-05 and not that day: why the first start after an install sometimes puts focus on the Home tab and not on a banner card.
+
 ### For Daylin to decide
 
 Each is left as upstream has it unless a line says otherwise.
 
 1. **Sign out after an hour in the background.** Decided, see above.
 2. **The version number.** Decided, see above.
-3. **Export compliance.** Decided with a condition that is not met, see above. Still open.
+3. **Export compliance.** Decided for the first upload, see above. Open again for a public listing.
 4. **The name the server sees.** Decided, see above. The built product is still `Swiftfin.app`, which App Store Connect's build list may show.
 5. **The accent picker.** Settings lets a viewer pick an accent other than acid.
 6. **Experimental and Logs in Settings.** Both rows show in a Release build. Logs keeps the app's network requests on the device.
@@ -1303,12 +1310,13 @@ Done, all by `xcodebuild` with the account signed in to Xcode. No password or co
 
 | Step | Result |
 | --- | --- |
-| Release archive of `main` for Apple TV | Made. Version 1.0, build 1, 69 MB app, with the privacy manifest in it and no export compliance key |
+| Release archive of `main` for Apple TV | Made. Version 1.0, build 1, with the privacy manifest and the export compliance key in it |
 | Bundle ID | `com.daylinrockwood.gratis` is registered as its own App ID. Xcode did it during the export |
 | Distribution certificate | Xcode made a cloud managed Apple Distribution certificate, good for a year. There is no certificate file on the Mac |
 | Provisioning profile | Xcode made the tvOS store profile for the bundle ID |
 | Export for App Store Connect | Made. A signed `.ipa` of 40 MB, TestFlight internal testing only |
-| Upload | **Stopped. App Store Connect has no app record for the bundle ID.** |
+| App record | Daylin created it on 2026-12-05. The App Store name is "Gratis by Daylin Rockwood", because "Gratis" was taken. The name on the Apple TV stays Gratis |
+| Upload | The first try stopped because there was no app record yet |
 
 Why it stopped. `xcodebuild` does not create an app record, and neither does the App Store Connect API. Xcode's Distribute window and the App Store Connect website do. The session that ran this could not press buttons in Xcode's windows, because the Mac does not allow it to control other apps.
 
@@ -1316,7 +1324,7 @@ Waiting on Daylin.
 
 1. The app record, on the App Store Connect website or in Xcode's Distribute window.
 2. Then the upload is one command, and the build processes.
-3. The export compliance answer for the build, in App Store Connect. See What the player's library holds.
+3. The export compliance answer is in the build since Daylin's second decision, so there is nothing to answer on the website.
 4. An internal testing group with Daylin in it. That is on the website, or through the API with a key.
 
 The TestFlight app is already on the Apple TV. The archive, the export and the two scripts are kept outside this repo. The export options hold the Team ID, so they are written to a temporary file and deleted.
