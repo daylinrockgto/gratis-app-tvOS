@@ -1097,15 +1097,27 @@ The numbers, with their sources as in the second run.
 - In the first run tvOS ended the press runner three times, at 10:10, 10:29 and 10:42, and about half the captures failed. tvOS's own memory reports show it ending `testmanagerd` and the screen capture daemon for passing their memory limits while the system was short of memory. In those reports the display server held 539 to 1088 MB, the media playback daemon 194 to 289 MB and Gratis 177 to 243 MB, with 33 to 150 MB free. The Apple TV was restarted from the Mac at 10:17 and that did not cure it. No setting was changed. Whether the home page's row pictures are what fills the display server was not measured. In the second run, with captures off and the row pictures at card size, it did not happen. Which of the two made the difference was not separated.
 - A title's page that takes more than about 3.5 seconds to load shows its loading spinner with nothing in focus, and a trailer that was playing on the banner keeps playing under it until the page takes focus. Seen once on the Apple TV and once in the Simulator.
 
+**The screensaver.** Run in the afternoon on a debug build of the code on `main`. Gratis was started from its icon with a real Select, and focus rested on the first banner card. No press was sent for 16 minutes. One capture and one read of the app's own report were taken each minute.
+
+- The trailer played and finished inside the second minute. While it played, its player reported that it does not hold the display awake.
+- The captures at minutes 2 to 14 show the home page with the card's still picture. The capture at 14 minutes 6 seconds after the last press shows the home page. The capture at 15 minutes 5 seconds shows the tvOS aerial screensaver, and so does the one at minute 16.
+- With the screensaver up, Gratis still answered, and reported that no banner card was selected and no trailer was playing.
+- One real Menu press ended the screensaver. A capture seven seconds later shows the home page with the same card outlined and its still picture.
+- Earlier the same afternoon, with no press for five minutes on the Settings tab, the captures at minutes 1 and 5 show the Settings tab.
+
+So the screensaver starts over the home page, between 14 and 15 minutes after the last press on this Apple TV. tvOS's own screensaver setting was not read or changed. A trailer is far shorter than that wait, so the screensaver starting while a trailer is still playing did not come up and was not forced.
+
+**How the Apple TV was left.** At 2:17 pm: the tone app and the press runner uninstalled, a debug build of `main` installed and started from its icon with a real Select, a banner card in focus, the trailer finished and nothing playing, by the app's own report and one capture. Reduce Motion and Auto-Play Video Previews were read from tvOS Settings at 2:14 pm with real presses and were Off and On, as found. tvOS Settings was left on its first page.
+
 **What no tool here can know.** Whether the TV was on. Whether a card that stayed a still looked right, whether a trailer's motion and scrolling look smooth, and whether anything was heard. The numbers above are what the Apple TV drew, reported and counted.
 
 ### Not checked
 
 - The 46 Mbps Dolby Vision film started straight after a trailer. It could not be reached from the home page on 2026-12-04 or on 2026-12-05, because it is not in Continue Watching.
-- A Release build on the Apple TV. Every run used a debug build.
+- The checks above on a Release build. Every measured run used a debug build. A Release build was started and played on the Apple TV on 2026-12-05, see Release readiness.
 - How a trailer looks to a person on the television: the fade, the crop and whether motion is smooth.
 - That a trailer is silent to the ear. Nobody listened.
-- That the screensaver starts over a playing trailer.
+- The screensaver starting while a trailer is still playing. It starts over the home page after about 15 minutes, and a trailer ends long before that.
 - Thirty minutes on the home page, then a film and Back.
 - A trailer that fails part way.
 - What happens to focus when it sits on a server row that is swapped away.
