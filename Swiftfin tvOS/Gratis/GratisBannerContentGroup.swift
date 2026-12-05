@@ -134,6 +134,8 @@ struct GratisBannerRow: View {
             focusChanged(to: focusedID)
         }
         .onAppear {
+            // For the debug report: when the banner was drawn, against when focus reached it.
+            GratisHomeStore.shared.noteFocus("the banner is drawn")
             takeFocusIfJustJoined()
         }
         .onDisappear {

@@ -91,7 +91,7 @@ final class GratisHomeStore {
     }
     #endif
 
-    /// When row headings were switched on and off, for the debug report.
+    /// Timed notes about focus and drawing on the home page, for the debug report.
     func noteFocus(_ event: String) {
         #if DEBUG
         focusNotes.append((.now, event))
@@ -469,6 +469,7 @@ final class GratisHomeStore {
 /// - `-GratisDebugHomeNoAutoplay YES` behaves as if tvOS had video previews switched off
 /// - `-GratisDebugHomeNoTrailers YES` behaves as if no title had a trailer file
 /// - `-GratisDebugHomeShortTrailer YES` ends a banner trailer after ten seconds
+/// - `-GratisDebugHomeFirstRows 2` draws that many rows with the page on Apple TV, not three
 enum GratisHomeDebugSwitches {
 
     static var pluginOff: Bool {
@@ -513,6 +514,12 @@ enum GratisHomeDebugSwitches {
 
     static var shortTrailer: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomeShortTrailer")
+    }
+
+    static var firstRows: Int? {
+        let count = UserDefaults.standard.integer(forKey: "GratisDebugHomeFirstRows")
+
+        return count > 0 ? count : nil
     }
 }
 #endif

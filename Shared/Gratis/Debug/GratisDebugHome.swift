@@ -59,6 +59,7 @@ enum GratisDebugHome {
                 "noAutoplay": GratisHomeDebugSwitches.noAutoplay,
                 "noTrailers": GratisHomeDebugSwitches.noTrailers,
                 "shortTrailer": GratisHomeDebugSwitches.shortTrailer,
+                "firstRows": GratisHomeDebugSwitches.firstRows ?? 3,
             ],
             "groups": store.builtGroups.map(describe),
             "scroll": describeScroll(),

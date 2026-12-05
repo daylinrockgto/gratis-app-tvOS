@@ -95,7 +95,7 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
             library: ResumeItemsLibrary(mediaTypes: [.video]),
             displayTitle: L10n.continueWatching,
             posterDisplayType: .landscape,
-            posterSize: .medium,
+            posterSize: Self.cardImageSize(.landscape),
             environment: .init(isHeaderButtonEnabled: false, viewContext: .isInResume)
         )
         #else
@@ -111,7 +111,8 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
 
         PosterGroup(
             id: "gratis-home-next-up",
-            library: NextUpLibrary()
+            library: NextUpLibrary(),
+            posterSize: Self.cardImageSize(.portrait)
         )
 
         snapshot.rows.map { row in
@@ -119,8 +120,27 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
                 id: row.section.id,
                 library: GratisHomeSectionLibrary(section: row.section),
                 displayTitle: row.section.title,
-                posterDisplayType: row.section.posterDisplayType
+                posterDisplayType: row.section.posterDisplayType,
+                posterSize: Self.cardImageSize(row.section.posterDisplayType)
             )
         }
+    }
+
+    /// The size of the picture a row card asks the server for.
+    ///
+    /// On Apple TV a row is five landscape cards or seven portrait cards across, 328 and
+    /// 223 points wide. Upstream asks for a 500 point picture for every card there, which
+    /// on a 4K screen is 1000 pixels for a card 656 or 446 pixels wide. The larger picture
+    /// costs more to decode and to draw each time a row scrolls in. The card with focus
+    /// grows by about an eighth, to 368 points for a landscape card in a screen capture
+    /// of the Apple TV, so the width leaves room for that. Only the width is limited.
+    ///
+    /// On iPhone and iPad it is the size upstream uses for a row.
+    private static func cardImageSize(_ type: PosterDisplayType) -> PosterDisplayType.Size {
+        #if os(tvOS)
+        .custom(width: type == .landscape ? 380 : 260)
+        #else
+        .small
+        #endif
     }
 }
