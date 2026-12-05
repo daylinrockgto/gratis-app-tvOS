@@ -1110,7 +1110,7 @@ The numbers, with their sources as in the second run.
 
 So the screensaver starts over the home page, between 14 and 15 minutes after the last press on this Apple TV. tvOS's own screensaver setting was not read or changed. A trailer is far shorter than that wait, so the screensaver starting while a trailer is still playing did not come up and was not forced.
 
-**How the Apple TV was left.** At 2:17 pm: the tone app and the press runner uninstalled, a debug build of `main` installed and started from its icon with a real Select, a banner card in focus, the trailer finished and nothing playing, by the app's own report and one capture. Reduce Motion and Auto-Play Video Previews were read from tvOS Settings at 2:14 pm with real presses and were Off and On, as found. tvOS Settings was left on its first page.
+**How the Apple TV was left.** At 2:17 pm: the tone app and the press runner uninstalled, a debug build of `main` installed and started from its icon with a real Select, a banner card in focus, the trailer finished and nothing playing, by the app's own report and one capture. Reduce Motion and Auto-Play Video Previews were read from tvOS Settings at 2:14 pm with real presses and were Off and On, as found. tvOS Settings was left on its first page. Later the same day the TestFlight build replaced this build, see M6, the first upload.
 
 **What no tool here can know.** Whether the TV was on. Whether a card that stayed a still looked right, whether a trailer's motion and scrolling look smooth, and whether anything was heard. The numbers above are what the Apple TV drew, reported and counted.
 
@@ -1249,7 +1249,7 @@ Daylin decided these six that afternoon. Each line says what was done.
 2. **Version 1.0, build 1 for the first upload.** The build number rises with every upload after it.
 3. **Export compliance: `ITSAppUsesNonExemptEncryption` is NO in the first upload.** Daylin first made it a condition that the only encryption is standard HTTPS. It is not, see What the player's library holds. Told that, Daylin decided the same afternoon to set it to NO for the first upload, the same as upstream's iPhone app does with the same library. The key is in the Apple TV app's `Info.plist`. **This is to be looked at again with the decision on a public listing**, together with the licence of the player's library. See To look at again before a public listing.
 4. **The name the server sees is `Gratis tvOS`.** One line in `JellyfinClient.swift`. The same line makes the iPhone app `Gratis iOS` and the iPad app `Gratis iPadOS`. The device id the app sends is unchanged, so the stored sign in still works.
-5. **A privacy manifest now, the App Store privacy answers later.** Upstream already had a manifest with two API reasons. It now also states no tracking, no tracking domains and no collected data, and gives the reason for reading system uptime. Apple's pages ask for the privacy answers when an app is submitted to the App Store and do not name TestFlight.
+5. **A privacy manifest now, the App Store privacy answers later.** Upstream already had a manifest with two API reasons. It now also states no tracking, no tracking domains and no collected data, and gives the reason for reading system uptime. Apple's pages ask for the privacy answers when an app is submitted to the App Store and do not name TestFlight. The first upload bore that out: App Store Connect took the build, processed it and gave it to an internal tester with no privacy answers given.
 6. **The iPhone icon is the mark on an ink square.** That is what the draft pull request already has.
 
 **What the player's library holds.** Read on 2026-12-05 from the `Libmpv` library that MPVUI 0.10.0 embeds in the Apple TV app, with `nm`, `strings` and `otool`. The package names it `Libmpv-GPL`. It is mpv 0.41.0 with FFmpeg.
@@ -1280,7 +1280,7 @@ Daylin decided these six that afternoon. Each line says what was done.
 Not checked.
 
 - That the app stays signed in after more than an hour in the background. It needs the hour.
-- Deleting a user and the server ending the session. It has not been run anywhere. It is to be run when the TestFlight build is on the Apple TV.
+- Deleting a user with no network, where the session stays on the server. Deleting a user with the server reachable was run on the TestFlight build, see M6, the first upload.
 - Whether App Store Connect accepts the privacy manifest. The player's library reads file and file system status itself and has no manifest of its own. A disk space reason was not added for it, because no approved reason describes what it does.
 - Deleting a whole server still leaves its users' tokens valid on the server, as upstream does.
 
@@ -1316,18 +1316,38 @@ Done, all by `xcodebuild` with the account signed in to Xcode. No password or co
 | Provisioning profile | Xcode made the tvOS store profile for the bundle ID |
 | Export for App Store Connect | Made. A signed `.ipa` of 40 MB, TestFlight internal testing only |
 | App record | Daylin created it on 2026-12-05. The App Store name is "Gratis by Daylin Rockwood", because "Gratis" was taken. The name on the Apple TV stays Gratis |
-| Upload | The first try stopped because there was no app record yet |
+| Upload | Sent on 2026-12-05 at 3:25 pm after the record existed. `xcodebuild` said the upload succeeded. It warned that the player's library, `Libmpv.framework`, has no symbol file in the archive, so a crash inside the library will not show its function names |
+| Processing | Done by 3:34 pm, nine minutes later. Daylin put the build in an internal testing group and sent a capture of the invitation page with a redeem code |
+| Export compliance and privacy answers | App Store Connect asked for neither. The key answers the first. The second is not needed for an internal tester |
 
-Why it stopped. `xcodebuild` does not create an app record, and neither does the App Store Connect API. Xcode's Distribute window and the App Store Connect website do. The session that ran this could not press buttons in Xcode's windows, because the Mac does not allow it to control other apps.
+`xcodebuild` does not create an app record, and neither does the App Store Connect API. Xcode's Distribute window and the App Store Connect website do. The session that ran this could not press buttons in Xcode's windows, because the Mac does not allow it to control other apps. So the record was Daylin's step.
 
-Waiting on Daylin.
+The archive, the export and the two scripts are kept outside this repo. The export options hold the Team ID, so they are written to a temporary file and deleted.
 
-1. The app record, on the App Store Connect website or in Xcode's Distribute window.
-2. Then the upload is one command, and the build processes.
-3. The export compliance answer is in the build since Daylin's second decision, so there is nothing to answer on the website.
-4. An internal testing group with Daylin in it. That is on the website, or through the API with a key.
+**The TestFlight build on the Apple TV, 2026-12-05.** Real remote presses from the press runner, nobody watching. The TestFlight build is a Release build, so there is no debug report: results are the accessibility tree, captures, the app's own Logs page and what tvOS reports.
 
-The TestFlight app is already on the Apple TV. The archive, the export and the two scripts are kept outside this repo. The export options hold the Team ID, so they are written to a temporary file and deleted.
+| What | Result | Source |
+| --- | --- | --- |
+| Redeem the code | TestFlight on the Apple TV showed only its welcome page, so the code was typed on the tvOS keyboard. The field held the eight letters before Redeem was pressed | Real presses, one capture read |
+| Install | TestFlight asked whether to replace the installed app with the test version. Select on Install. About ten seconds later it showed "Gratis by Daylin Rockwood", version 1.0 build 1, expires in 90 days, with Open in focus | Real presses, the accessibility tree, one capture read |
+| Open | Select on Open at 3:40:55 pm. Gratis was in front with a banner card in focus when read at 3:41 pm, with the Continue Watching and Next Up rows on the page. It was still signed in: replacing the debug build kept the app's data | Real presses, the accessibility tree, tvOS's process list |
+| Delete the user | Settings, Switch user, then Select held for 1.5 seconds on the user's tile. A menu with Delete came up, then an alert asking to confirm, with focus on Cancel. Right, then Select on Delete at 3:44:30 pm. The picker then held only Add user | Real presses, the accessibility tree, two captures read |
+| The server ending the session | The app's Logs page lists `POST /Sessions/Logout` at 3:44:31 pm, answered `204 No Content` in 47 ms. This was the first run of that code anywhere | The app's own log, read from the accessibility tree |
+| Quick Connect | Add user, then Quick Connect on the sign in page. The page showed a six digit code when read at 3:45:24 pm. It was given to Daylin in the session. When read at 3:45:38 pm the code page was gone and the home page was up with a banner card in focus. No duplicate user alert came up | Real presses, the accessibility tree |
+| Who is signed in | The Settings tab shows the same user name as before | The accessibility tree |
+
+**How the Apple TV was left.** At 3:50 pm: the TestFlight build of Gratis 1.0 build 1 installed and in front, signed in, on its home page with a banner card in focus. That card's trailer was playing in the 3:49 pm and 3:50 pm captures. A trailer has no sound, plays once and stops by itself. The press runner was uninstalled and tvOS lists Gratis as running. No tvOS setting was read or changed in this pass. The TestFlight app is still installed and was left open behind Gratis.
+
+**Not checked.**
+
+- That the old key is refused by the server. The server answered the sign out with 204 and Jellyfin removes the token on that call, by a read of its source. No request was made with the old key to see it refused. The server's dashboard lists the devices and keys it still holds.
+- Who approved the Quick Connect code. The tools see only that the sign in went through, about ten seconds after the code was posted in the session.
+- A TestFlight install onto an Apple TV that has never had Gratis. This one replaced a debug build and kept its data.
+- A crash report from this build, with the symbol file warning in mind.
+
+**What no tool here can know.** Whether the TV was on, how the TestFlight pages or the app looked on the television, and whether anything was heard.
+
+M6 is done as the roadmap defines it: the TestFlight build runs on the Apple TV and signs in. No external testing, no App Review and no public listing were started.
 
 ## Upstream updates
 
