@@ -23,7 +23,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `.gitignore` | Ignores `CLAUDE.local.md` |
 | `XcodeConfig/Shared.xcconfig` | Gratis bundle identifier and the empty `GRATIS_SERVER_URL` default |
 | `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme in place of `swiftfin` and `jellyfin` |
-| `Swiftfin/Resources/Info.plist` | The `GratisServerURL` key, the `gratis` URL scheme and the Gratis lockup on the launch screen |
+| `Swiftfin/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme. The Face ID, local network and location prompts name Gratis. The launch screen is the Gratis lockup on the ink colour `LaunchScreenBackground` |
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
@@ -33,21 +33,20 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
 | `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider |
-| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings |
+| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings. The two appearance defaults are `AppAppearance.gratisDefault`, which is dark on iPhone and iPad. Apple TV does not read them |
 | `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows |
 | `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing |
 | `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
-| `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
-| `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
-| `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo. An About row under Logs, so the credit and the version can be opened while signed in. Upstream only reaches About from the user picker |
+| `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin. On iPhone and iPad the source code and licence rows open the Gratis repo, and upstream's bugs and features row is removed |
+| `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title. On iPhone and iPad the app icon row is removed and `GratisMakerLineSection` is the last section |
+| `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo. An About row under Logs, so the credit and the version can be opened while signed in. Upstream only reaches About from the user picker. On iPhone and iPad `GratisMakerLineSection` is the last section |
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
 | `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis |
-| `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version is 1.0 and its build 1. Upstream's 1.4.1 and 70 meant nothing for Gratis. Daylin can pick another number before the first upload |
 | `README.md` | Replaced. A short page that says what Gratis is, that it is a fork of Swiftfin, and where the licence is. Upstream's page offered Swiftfin's App Store and TestFlight links |
 | `Swiftfin tvOS/Components/ColorPicker/ColorPickerDefaults.swift` | The default accent option is titled Gratis |
 | `Swiftfin tvOS/Resources/Assets.xcassets/AppIcons` | Removed. Upstream alternate icons, not used on tvOS |
@@ -63,6 +62,12 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
 | `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself |
+| `Swiftfin.xcodeproj/project.pbxproj` | The project level Release configuration reads `XcodeConfig/Shared.xcconfig`, as the project level Debug configuration does. The iPhone and iPad Release configuration no longer sets upstream's bundle identifier. Both iPhone and iPad configurations name `AppIcon` as the app icon and list no alternate icons. The Apple TV app's version is 1.0 and its build 1. Upstream's 1.4.1 and 70 meant nothing for Gratis. Daylin can pick another number before the first upload |
+| `Swiftfin/Resources/AppIcons` | Removed. Upstream's six app icons |
+| `Swiftfin/Resources/Assets.xcassets` | Upstream's six `AppIcon-dark` image sets are removed. The Gratis `AppIcon`, the ink `LaunchScreenBackground` colour and `gratis-lockup-light` are added |
+| `Swiftfin/App/SwiftfinSpotlight.swift` | The Spotlight entry is titled Gratis |
+| `Swiftfin/Views/JellyfinWebView.swift` | With no server name the page is titled Gratis |
+| `Shared/Services/DeepLink.swift` | One line hands the link to `GratisDeepLink`, so a `gratis` link is read on iPhone and iPad. Apple TV gets the link unchanged |
 
 ## Gratis features
 
@@ -146,13 +151,54 @@ New Gratis code is in `Shared/Gratis`. `GratisLogo` is the one view that shows t
 
 ## Artwork
 
-The source artwork is kept outside this repo. The tvOS icon layers, the Top Shelf images and the in-app `gratis-lockup` and `gratis-mark` images are generated from it. To regenerate them, run this from the repo root.
+The source artwork is kept outside this repo. The tvOS icon layers, the Top Shelf images, the iPhone and iPad app icon and the in-app `gratis-lockup`, `gratis-lockup-light` and `gratis-mark` images are generated from it. To regenerate them, run this from the repo root.
 
 ```sh
 xcrun --sdk macosx swift Tools/Gratis/GenerateArtwork.swift <path to the Logo folder>
 ```
 
 The script scales the source files and places them on ink. It does not redraw anything.
+
+The iPhone and iPad app icon and `gratis-lockup-light` were added to the script on 2026-12-05, and the script has not been run since. The files in the repo were made that day with `sips` for the scaling and a few lines of `python3` to place the mark on ink, with the same sizes the script uses. They carry no text or profile data from the source files.
+
+## iPhone and iPad identity
+
+Written on 2026-12-05 for the `Swiftfin` scheme, to match what the Apple TV app already had.
+
+**Built and run in the iPhone Simulator only, and only as far as the sign in screen.** On 2026-12-05 the `Swiftfin` scheme built for the iPhone Simulator from this branch with Xcode 27.2, and the `Swiftfin tvOS` scheme built too. `swiftformat` and `swiftlint` pass. `xcodebuild -showBuildSettings` gives `com.daylinrockwood.gratis`, version 1.0 (1) and the icon `AppIcon` for both configurations.
+
+What the Simulator showed, on an iPhone 18 Pro with iOS 27.2. Every line is from a screenshot of the Simulator. Nobody looked at a real phone.
+
+| What | Result |
+| --- | --- |
+| Home screen | The icon is the mark on ink and the name under it is Gratis. |
+| Launch and splash | The lockup on ink at 0.6 and 2.6 seconds after launch. |
+| First screen | With the server preset, the app opens the sign in screen, headed "Sign in to" the server's name. Quick Connect is an acid button with ink text. |
+
+Not checked.
+
+- Anything after sign in. Signing in a new Simulator needs a Quick Connect code approved by Daylin, so the home page, libraries, playback, settings, About, the maker line, Spotlight and `gratis` links were not run.
+- iPad. No iPad Simulator was run.
+- The light appearance.
+- A real iPhone or iPad. No build was signed for one.
+- A Release build.
+
+- **Name.** The home screen name is Gratis. The Face ID, local network and location prompts name Gratis, and the local network prompt says Gratis server, as the English strings do.
+- **Bundle identifier.** The Release configuration takes `com.daylinrockwood.gratis`, the team and the server address from `XcodeConfig/Shared.xcconfig` and the ignored file it includes, the way Debug does. Upstream had its own identifier written into Release.
+- **App icon.** One icon, `AppIcon`: the mark at 60 percent of the width, centred on a 1024 by 1024 ink square with no transparency. Upstream's six icons and the row in settings that picked between them are gone. The picker screen itself, `AppIconSelectorView`, is still in `Shared` and nothing opens it.
+- **Launch screen and splash.** The launch screen is the lockup on ink. The splash is the shared `GratisSplashView`, which is ink in every appearance.
+- **Look.** Acid was already the default accent, because it is set in `Shared`. The appearance is dark until the viewer picks another. Light and System are still in Settings. In the light appearance the logo is `gratis-lockup-light`, the lockup made for light backgrounds.
+- **Backgrounds.** Ink is drawn where the app draws the page itself: the launch screen and the splash. Every other page on iPhone and iPad uses the system background, which is black in the dark appearance, not ink. The Apple TV home page is ink because Gratis draws that page. iPhone and iPad still have upstream's home page.
+- **Maker line.** About shows the logo, the maker line and the credit to Jellyfin and Swiftfin. The two settings screens end with the mark and the maker line, from `Swiftfin/Gratis/GratisMakerLineSection.swift`.
+- **Links.** In About the source code row opens the Gratis repo and the licence row opens `LICENSE.md` in it. The bugs and features row is removed.
+- **Spotlight.** The entry the app adds is titled Gratis.
+- **Links into the app.** The app registers `gratis` and nothing else. Upstream's reader only knew its own two schemes, so `GratisDeepLink` hands it a `gratis` link in the form it reads. This is on iPhone and iPad only. By the code, on Apple TV a `gratis` link still opens the app and then does nothing.
+
+Left alone on purpose.
+
+- The help buttons in the admin dashboard open the Jellyfin documentation. They are for the server's administrator and the pages describe the server.
+- The plugin page in the admin dashboard labels a plugin's target server version Jellyfin.
+- The entitlements file asks for Access Wi-Fi Information, as upstream's does. Signing a build for a real iPhone or iPad will need an App ID for the bundle identifier with that capability. Creating one is a change in the Apple developer account, which needs Daylin's go ahead.
 
 ## Device checks
 
@@ -217,10 +263,11 @@ A launch from the Mac with the play flag twice left the tvOS home screen showing
 
 ## Upstream branding still to remove
 
-- The iPhone and iPad app icons in `Swiftfin/Resources/AppIcons` and the icon picker are still upstream's. They are M7 work.
+- The icon picker screen, `Shared/Views/AppIconSelectorView.swift` with `Shared/Objects/AppIcons.swift`, is still in the code. No row opens it and its images are removed.
+- The two screenshot test targets still carry upstream's bundle identifier. They are not part of the app.
 - Strings in languages other than English named Swiftfin and Jellyfin. On 2026-12-05 the name was replaced by Gratis in the 17 strings the app still uses, in 44 languages, by a plain swap of the name. Nobody who reads those languages checked the grammar around it. Strings no code reads any more were left as they are.
 - `Documentation`, the top level `Resources` folder, `fastlane`, the issue templates and the workflow files are upstream's, not part of the app. They are left so that upstream merges stay clean. `README.md` is Gratis's own since 2026-12-05.
-- The name the app gives the server for its device list is still `Swiftfin tvOS`, and the built product is still `Swiftfin.app`. Both are left for Daylin to decide. See Release readiness.
+- The name the app gives the server for its device list still starts with Swiftfin, such as `Swiftfin tvOS`, set in `Shared/Extensions/JellyfinAPI/JellyfinClient.swift`, and the built product is still `Swiftfin.app`. Both are left for Daylin to decide. See Release readiness.
 
 ## Playback notes
 

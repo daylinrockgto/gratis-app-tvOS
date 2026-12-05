@@ -67,12 +67,9 @@ struct AppSettingsView: View {
             }
 
             #if os(iOS)
-            Section(L10n.customize) {
-                ChevronButton(L10n.appIcon) {
-                    router.route(to: .appIconSelector)
-                }
-
-                if !selectUserUseSplashscreen {
+            // Gratis: upstream's app icon row is gone. There is one icon, so no viewer can pick an upstream one.
+            if !selectUserUseSplashscreen {
+                Section(L10n.customize) {
                     Picker(
                         L10n.appearance,
                         selection: $appearance
@@ -139,6 +136,11 @@ struct AppSettingsView: View {
             ChevronButton("Debug") {
                 router.route(to: .debugSettings)
             }
+            #endif
+
+            #if os(iOS)
+            // Gratis: the maker line at the foot of the form. Apple TV shows it beside the form.
+            GratisMakerLineSection()
             #endif
         }
         .animation(.linear, value: selectUserUseSplashscreen)

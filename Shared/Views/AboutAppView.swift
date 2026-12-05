@@ -74,12 +74,14 @@ struct AboutAppView: View {
             Section {
                 // tvOS cannot open generic web links
                 #if !os(tvOS)
+                // Gratis: the source and the licence rows open the Gratis repo.
+                // Upstream's bugs and features row is gone. A fork does not send its reports to upstream.
                 ChevronButton(
                     L10n.sourceCode,
                     image: .logoGithub,
                     external: true
                 ) {
-                    UIApplication.shared.open(.swiftfinGithub)
+                    UIApplication.shared.open(.gratisGithub)
                 }
 
                 ChevronButton(
@@ -88,17 +90,8 @@ struct AboutAppView: View {
                     systemName: "text.document",
                     external: true
                 ) {
-                    UIApplication.shared.open(.swiftfinGithubLicense)
+                    UIApplication.shared.open(.gratisGithubLicense)
                 }
-
-                ChevronButton(
-                    L10n.bugsAndFeatures,
-                    systemName: "plus.circle.fill",
-                    external: true
-                ) {
-                    UIApplication.shared.open(.swiftfinGithubIssues)
-                }
-                .symbolRenderingMode(.monochrome)
                 #endif
             }
         }
