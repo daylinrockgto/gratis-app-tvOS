@@ -68,10 +68,13 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
-| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself. In debug builds each change of the subtitle text on screen is handed to `GratisDebugSubtitleLog` |
 | `Shared/Objects/PlaybackBitrate/PlaybackBitrate.swift` | Maximum is listed before Auto. A list opens with focus on its first entry, so a stray Select picks Maximum |
 | `Shared/Views/ItemContentGroupView/ItemContentGroupProvider.swift` | A quality picked on a title's page is saved as the setting |
 | `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/PlaybackSettingsActionButton.swift` | A quality picked in the player is saved as the setting |
+| `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/SubtitleActionButton.swift` | A subtitle track picked in the player's menu turns subtitles on |
+| `Shared/Views/VideoPlayer/Components/MPVVideoPlayerView.swift` | The subtitle lines are told how much room the controls need, through `GratisSubtitleLift` |
+| `Shared/Views/VideoPlayer/Components/TextSubtitleOverlay.swift` | The subtitle lines take their margins from Gratis while the controls are up |
 
 ## Gratis features
 
@@ -501,6 +504,7 @@ Two faults found on the Apple TV on 2026-12-04. Daylin accepted both for now on 
 - Every other title at 23.976 frames a second, SDR or HDR, was switched to 24.
 - The player dropped no frames. A 23.976 film on a 60 Hz screen has uneven frame pacing that the player's count does not see.
 - The cause is not known. The request to tvOS is built inside the MPVUI package, so that is where to look first. What sets this film apart from the others is that it is the only 2160p SDR title in the samples.
+- A debug build can now ask tvOS for a display mode by hand while the film plays (`GratisDebugDisplayTry`): the same request at 1080p, with 8 bits, with no colour description, as H.264, at 24 and at 60, and the player's own request cleared and made again. Whichever of those makes tvOS switch names the cause. It has to run on the Apple TV. The Simulator has no display modes. Written on 2026-12-06 and not run yet.
 
 ### How many channels tvOS sends
 
@@ -543,6 +547,47 @@ What this does not show. The figure is the audio session's output channel count.
 The account's server settings are subtitle mode Always with English preferred. The server's default subtitle for 4250 of 4253 items is an English track. The other three episodes have no subtitle tracks. All 17 samples that played started with the server's default English track selected. Text tracks are read from the file or fetched as a side file. PGS on a transcode is burned in by the server.
 
 Upstream let two things replace the server's choice. The next episode inherited the previous episode's track, and the Apple TV caption settings could pick another one. Gratis turns both off in `GratisPlayback.subtitlesFollowServer`. A track picked in the player still applies to the item being watched.
+
+#### Out of line or missing
+
+Found by Daylin on TestFlight build 1 on 2026-12-05: subtitles out of line or missing. The note did not say whether out of line meant late against the speech or in the wrong place on the screen, so both were looked at in the Simulator on 2026-12-06.
+
+**Timing.** A debug build now keeps a log of every change of the subtitle text on screen, with the player's position at that moment (`GratisDebugSubtitleLog`). On request it also reads every line of the selected track from the file. A line that is on time arrives at a position equal to its start in the file. The picture is drawn on the next frame, so one frame, 42 ms at 23.976 frames a second, is the least it can be.
+
+One episode, H.264 1080p at 23.976 with two English text tracks inside the file, direct play unless a row says otherwise. Every row was driven with real remote presses. Source for every number: the player's report.
+
+| What was done | Lines shown | Late at their start, median and worst | Over 100 ms late | Played through and never shown |
+| --- | --- | --- | --- | --- |
+| Nothing, about two minutes of dialogue | 33 | 40 ms, 41 ms | 0 | Not counted on that build |
+| Three Rights, two Lefts and four quick Rights on the progress bar | 16, and 3 more joined part way | 41 ms, 82 ms | 0 | 0 |
+| Pause for 6 seconds and resume, four times | 15 | 40 ms, 41 ms | 0 | 0 |
+| Controls up with Select, down with Back, up again and left to time out, three times | 23 | 41 ms, 41 ms | 0 | 0 |
+| Select on Skip Intro, 36 to 98 seconds | 18 | 40 ms, 41 ms | 0 | 0 |
+| Subtitles Off then On in the player's menu, three times | 47, and 2 more joined part way | 41 ms, 82 ms | 0 | 0 while they were on |
+| Home for 10 seconds, back to the app, Play/Pause | 14 | 41 ms, 41 ms | 0 | 0 |
+| 1.5 Mbps picked in the player's menu, which makes the server transcode | 20, and 1 more joined part way | 4 ms, 41 ms | 0 | 0 |
+| The episode ran out and the next one started by itself | 29 | 40 ms, 83 ms | 0 | 0 |
+
+- Joined part way means the picture landed inside a line that was already running, after a jump, a quality change or On in the menu. Each of those six lines came up at the landing. The 10 Hz position trace cannot time that more finely than 0.1 seconds.
+- The third On in the menu fell between lines, and the next line came at its start.
+- The next episode started with the server's English track selected.
+- Sound against picture at each of those moments, as the player measures it: 22 ms at worst right after the quality change, 12 ms at worst right after a jump, 0.1 ms or less in every other row.
+- The first row is a run from earlier the same day, on a build whose log could not yet mark where a run began, so lines never shown were not counted for it.
+
+A transcode could still show the picture shifted against the position the player reports, and then every line would be out of line with the speech while these numbers looked perfect. So the picture's hard cuts were timed against the player's clock, from screen captures a third of a second apart, over the same 45 seconds in direct play, in the transcode right after the quality change and in the transcode after a jump back. The same 12 cuts fell at the same positions in all three: the median difference was 0.00 seconds and the largest 0.22 seconds, which is inside the gap between captures [captures for the cuts, the player's report for the positions].
+
+So in the Simulator the lines are on time and none is dropped, in direct play and in an H.264 transcode. Nothing was changed about timing.
+
+**Place on the screen.** Two faults were found here, and both are fixed in `GratisSubtitles`.
+
+| Fault | Cause | What Gratis does |
+| --- | --- | --- |
+| With the controls up, a line sat under the progress bar and its times, dimmed by the shade behind the controls [capture] | Upstream draws the lines at the bottom of the screen whatever else is on it | The lines move up above the controls while the controls are up and back down when they leave, as in Apple's player. With only the progress bar up they stop a quarter of the screen from the bottom, with the full controls 31 percent. Lines that carry a position of their own are left where the file puts them. Apple TV only [two captures] |
+| A track picked in the player's menu while subtitles were off showed nothing | Upstream keeps on or off apart from which track. The pick was stored and nothing was turned on | Picking a track turns subtitles on. Run with real presses: Off, then the second track picked, the player selected that track and 11 of its 11 lines were shown on time [the player's report] |
+
+**Not checked.** None of this has run on the Apple TV. A transcode there is made for the Apple TV's own abilities and may differ from the Simulator's. Picture subtitles, PGS, are drawn by the player or burned in by the server and do not pass through the log. A side file fetched from the server was only seen in the transcode row. How a line reads against the speech to a person is not something a tool here can know.
+
+**Also seen.** The player's menu does not open on the same row each time: once on Playback speed, later on Audio. And its button has no spoken name. Both are for the audit.
 
 ### Picture quality
 
