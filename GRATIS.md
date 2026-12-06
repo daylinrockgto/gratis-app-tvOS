@@ -59,8 +59,11 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Objects/MediaPlayerManager/MediaSegment.swift` | Which segment types offer Skip comes from `GratisPlayback`, so recaps offer it too |
 | `Shared/Objects/MediaPlayerManager/MediaSegmentObserver.swift` | Owns a `GratisSkipController`. The Skip button shows only while the controller offers it and is titled for the segment. After the seek, Skip asks `GratisPlayback.resumeAfterSkip`, so Skip pressed during a pause carries on playing |
 | `Shared/Views/VideoPlayer/Container/VideoPlayer+ViewState.swift` | Adds `restoreDismissedOverlayActions()` and tells Gratis when the controls hide, so the Skip button can come up. On tvOS a pause inside a segment keeps the Skip button among the visible elements while the controls are up, Gratis looks after its focus through `gratisUpdateSkipFocus`, and Skip pressed above the controls hides them |
-| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. With the controls hidden, the first Play/Pause press pauses, when `GratisPlayback.playPausePausesWithControlsHidden` says so. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator, and the debug Select finds the Skip button by its Gratis focus name. `gratisJump` takes a Left or Right press handed on by a focused Skip button. The player tells `GratisPlayerFocusGuard` when it appears and when it leaves, and offers the guard's resting view as its preferred focus when nothing else can take focus |
-| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackControls+PressHandling.swift` | Arrow presses tell Gratis about the press so the Skip button returns. While the picture plays, Left and Right jump even with the Skip button up, when `GratisPlayback.arrowsJumpWithSkipUp` says so. With the button focused, Left jumps as the press goes down |
+| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. With the controls hidden, the first Play/Pause press pauses, when `GratisPlayback.playPausePausesWithControlsHidden` says so. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator, and the debug Select finds the Skip button by its Gratis focus name. `gratisJump` takes a Left or Right press handed on by a focused Skip button. The player tells `GratisPlayerFocusGuard` when it appears and when it leaves, and offers the guard's resting view as its preferred focus when nothing else can take focus. On tvOS it tells `GratisPlayerTouch` when the player appears and leaves, so swipes work in the player and it opens with focus on the progress bar |
+| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackControls+PressHandling.swift` | Arrow presses tell Gratis about the press so the Skip button returns. While the picture plays, Left and Right jump even with the Skip button up, when `GratisPlayback.arrowsJumpWithSkipUp` says so. With the button focused, Left jumps as the press goes down. A debug launch flag hands Up and Down to the focus engine untouched, which is how a swipe arrives |
+| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackProgress.swift` | The progress bar's focus area reaches `GratisPlayback.progressFocusOutset` above and below what is drawn. When a pan on the bar ends, Gratis is told, so a twitch of the thumb does not leave the buttons hidden |
+| `Swiftfin tvOS/Components/SliderContainer/SliderInteractionModifier.swift` | The view that takes focus for a slider can be taller than the slider, by the `gratisSliderFocusOutset` environment value. Zero everywhere but the player's progress bar |
+| `Swiftfin tvOS/Components/SliderContainer/UISliderContainer.swift` | A pan starts a scrub only when it is `GratisPlayback.scrubSidewaysRatio` times more sideways than up or down. Upstream took any pan that leaned sideways |
 | `Shared/Views/VideoPlayer/Components/VideoPlayer+OverlayActions.swift` | The focused Skip button is ink on acid. The view takes `gratisIsAboveControls` for the copy drawn above the Apple TV controls during a pause. Only one copy draws the button at a time and each has its own focus name. While the picture plays, Left and Right on the focused button are handed to the player as a jump and the button stays |
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
@@ -611,6 +614,39 @@ Seen in the Simulator on 2026-12-03 with real remote presses, on the build with 
 Two things were tried first and did not work. Switching off touch on the presenting view does not stop SwiftUI's buttons there from taking focus. And the player's `shouldUpdateFocus(in:)` is never asked about the move, so it cannot turn it down.
 
 What works is `GratisPlayerFocusGuard`. While the player is up it holds a clear 8 point view that can take focus only when `gratisNothingCanTakeFocus` is true, and the player offers it as its preferred focus. Presses on it travel up to the player as they do with no focus. `GratisPlayback.focusStaysInPlayer` turns it off. The debug report's `measure.focus` says whether focus is inside the player and whether it is on the resting view.
+
+### Focus in the player with the touch surface
+
+Found by Daylin on TestFlight build 1 on 2026-12-05: in the player, focus flicks between the progress bar and the buttons with hardly any touch.
+
+A press on the remote's ring is a press. A thumb moving on the touch surface is a swipe, and tvOS moves focus for a swipe with no press at all. Upstream's player was built around presses, and every check here before 2026-12-06 used presses. That is why this was not seen.
+
+The layout, from captures: the round buttons sit above the progress bar and the Info and Chapters tabs sit below it. So Up from the bar goes to the buttons, Down from the buttons goes back to the bar, and Down from the bar opens the tabs. The brief of 2026-12-05 said Down for the buttons. The layout was left as it is.
+
+**What presses do.** Proven in the Simulator on 2026-12-06 with real remote presses, on the build of this change. Source: the app's focus log (`GratisDebugFocusLog`, every focus change with its time, heading, where from and where to) merged with the press runner's own log of each press.
+
+- While the controls are up, every focus change follows a press within a second and goes where the press pointed. Playing: 7 changes for 8 presses, the eighth press was Left at the end of the row. Paused inside a segment with the Skip button up: 7 changes, none without a press. The only changes with no press before them are the controls or the Skip button arriving or leaving.
+- Left and Right on a button move along the buttons and never seek. At the end of the row the move finds nothing and nothing happens. The position moved only with play time.
+- Left and Right seek only with the progress bar focused: 15 seconds a press, and four quick presses in half a second moved 60 seconds.
+- One thing the app does move by itself: when Right pushes the Skip button away during a pause, focus passes over the first button and settles on the bar 0.15 seconds later. That is upstream's rule for where focus goes when the Skip button leaves.
+
+So with presses the player already did what was asked. The faults are on the swipe side. Each was found by reading the code. The first two were also run with a debug launch flag, `-GratisDebugArrowsAsSwipes YES`, which hands Up and Down to the focus engine untouched, the way a swipe arrives.
+
+| Fault | Cause | What `GratisPlayerTouch` does |
+| --- | --- | --- |
+| The player opened with focus on the picture fill button, so a first Select changed the fill | The buttons ask for focus first, and the bar cannot take focus until the stream can seek | Focus is asked onto the bar every 0.15 seconds until it holds, a viewer moves it, the controls leave or 12 seconds pass. Measured: on the bar 0.44 seconds after focus first landed, 1.7 seconds on a slower start [the app's focus log] |
+| With only the progress bar up, a swipe up or down did nothing | The buttons are not on screen then, so the move finds nothing. Only a press brought them up | A move up or down that finds nothing brings the full controls up. The next one reaches the buttons. Run with the debug flag: Up with only the bar up brought the controls, and the next Up landed on the first button [the app's focus log] |
+| The bar lost focus to the lightest touch | Its focus area was 14 points tall. The focus engine moves on as soon as a swipe leaves the focused thing | The focus area is 62 points tall, 24 more above and below. The bar is drawn as before [the focus engine's frame in the debug report] |
+| The controls left while the thumb was still moving | Only a press or the first touch counted as the viewer being busy | A moving thumb keeps the controls up |
+| A swipe towards the buttons could hide them | During a pause any pan that leaned sideways started a scrub, and a scrub hides the buttons until Select or Back | A pan starts a scrub only when it is twice as sideways as it is up or down. A scrub that ends within 2 seconds of where it began is dropped and the buttons come back |
+
+The switch for all of it is `GratisPlayback.swipesWorkInPlayer`.
+
+**Not checked.** Nothing about a real swipe. No tool on this Mac can make a touch on the Apple TV's remote: the press runner sends presses only. The last three rows of the table have not been run at all. Whether the flicking is gone can only be answered on the Apple TV by something that swipes. See For Daylin to decide.
+
+**The M4 remote checks were run again** in the Simulator on this change, steps 1 to 14 with real presses: 16 of 17 passed. The one that did not is step 1.5, where the check reads the Skip button after the picture has already played past the end of the intro. The check is timed too tightly, the app did what it should [the player's report].
+
+**A Play/Pause press is sometimes lost in the Simulator.** With the Skip button focused in its corner and the controls hidden, a Play/Pause press did nothing 3 times in about 75 presses on 2026-12-06, and a Back press did nothing once [the player's report]. In the two cases where the player's own press log was on, the press reached the player as began and then cancelled in the same instant [the player's press log]. One of those was with the new touch code switched off, 1 miss in 20 pauses, so this change did not bring it. Not yet counted on the Apple TV, where the M4 runs of 2026-12-04 did not show it. The loop that counts it is in the private device tools.
 
 ### How Play/Pause behaves
 
@@ -1330,6 +1366,7 @@ Each is left as upstream has it unless a line says otherwise.
 9. **Languages.** All 57 translations still ship, with the app's name swapped in. The other choice is English only.
 10. **A public listing.** The server address is readable in the app's Info.plist, App Review would need an account on the server, and there are no Gratis screenshots. None of this applies to internal TestFlight testers.
 11. **Marks that are not Gratis's.** The critic score is drawn with tomato symbols, and the shared catalog carries device and browser logos for the iPhone admin screens.
+12. **A way to swipe from the Mac.** Asked on 2026-12-06. The press runner sends presses only, so nothing here can check how the player's focus behaves under a thumb on the touch surface. A remote control tool on the Mac that speaks Apple's Companion link can send swipes once it is paired. Pairing shows a code on the TV once and adds the Mac under Remote App and Devices in tvOS Settings. That changes a tvOS setting, so it waits for a yes. Until then the swipe fixes in Focus in the player with the touch surface are unchecked.
 
 ### M6, the first upload
 

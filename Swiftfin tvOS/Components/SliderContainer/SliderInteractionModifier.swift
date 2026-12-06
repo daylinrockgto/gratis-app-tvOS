@@ -16,6 +16,10 @@ struct SliderInteractionModifier<Value: BinaryFloatingPoint>: ViewModifier {
     let onEditingChanged: (Bool) -> Void
     let onFocusChanged: (Bool) -> Void
 
+    // Gratis: the view that takes focus can reach above and below what is drawn.
+    @Environment(\.gratisSliderFocusOutset)
+    private var gratisFocusOutset
+
     @ContentBuilder
     func body(content: Content) -> some View {
         SliderContainerRepresentable(
@@ -25,6 +29,7 @@ struct SliderInteractionModifier<Value: BinaryFloatingPoint>: ViewModifier {
             onEditingChanged: onEditingChanged,
             onFocusChanged: onFocusChanged
         )
+        .padding(.vertical, -gratisFocusOutset)
         .overlay {
             content
                 .allowsHitTesting(false)

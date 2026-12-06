@@ -113,6 +113,11 @@ enum GratisDebugFocusLog {
         append(entry)
     }
 
+    /// A line from the app's own focus code, so a request can be told from what the engine then did.
+    static func note(_ text: String) {
+        append(["kind": "note", "note": text])
+    }
+
     fileprivate static func recordPress(_ type: UIPress.PressType, phase: String) {
         append(["kind": "press", "press": pressName(type), "phase": phase])
     }

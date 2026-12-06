@@ -13,6 +13,12 @@ extension VideoPlayer.PlaybackControls {
     func handlePressEvent(_ press: VideoPlayer.UIContainerViewController.PressEvent) {
         let isSeekPress = press.type == .leftArrow || press.type == .rightArrow
 
+        // Gratis: a debug switch sends Up and Down to the focus engine untouched, the way a swipe arrives.
+        if GratisPlayback.debugArrowsActLikeSwipes, press.type == .upArrow || press.type == .downArrow {
+            press.resolve(.fallback)
+            return
+        }
+
         // Gratis: a press that brings back the Skip button does nothing else.
         if press.phase == .began, viewState.gratisRemotePress(isSeek: isSeekPress) {
             press.resolve(.handled)
