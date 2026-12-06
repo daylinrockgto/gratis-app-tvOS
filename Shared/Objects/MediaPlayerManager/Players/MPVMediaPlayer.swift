@@ -130,6 +130,12 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         textSubtitles.start(player) { [weak self] in
             self?.loadedItem?.replaySubtitles?.refresh()
+            #if DEBUG && os(tvOS)
+            // Gratis: a debug log of when each subtitle line reached the screen.
+            if let self {
+                GratisDebugSubtitleLog.changed(self.textSubtitles.snapshot, player: self.player)
+            }
+            #endif
         }
 
         item.setTrackIndexes(.init())

@@ -41,7 +41,8 @@ enum GratisDebugRemote {
         "subtitleNext",
         "subtitleOff",
         "status",
-    ] + GratisDebugMeasure.commands + GratisDebugHome.commands + GratisDebugFocusLog.commands
+    ] + GratisDebugMeasure.commands + GratisDebugHome.commands + GratisDebugFocusLog.commands + GratisDebugSubtitleLog.commands
+        + GratisDebugDisplayTry.commands
     private static var isListening = false
 
     static func listen() {
@@ -100,6 +101,10 @@ enum GratisDebugRemote {
             GratisDebugHome.move(command)
         case _ where GratisDebugFocusLog.commands.contains(command):
             GratisDebugFocusLog.handle(command)
+        case _ where GratisDebugSubtitleLog.commands.contains(command):
+            GratisDebugSubtitleLog.handle(command)
+        case _ where GratisDebugDisplayTry.commands.contains(command):
+            GratisDebugDisplayTry.handle(command)
         default:
             GratisDebugMeasure.handle(command)
         }
@@ -323,6 +328,8 @@ enum GratisDebugRemote {
         } else {
             value["requested"] = "none"
         }
+
+        value["tried"] = GratisDebugDisplayTry.describe()
 
         return value
     }
