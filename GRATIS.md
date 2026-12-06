@@ -27,13 +27,13 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
-| `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts |
+| `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts. When a user's session appears, a stored Auto quality is moved to Maximum, once for each user |
 | `Shared/Extensions/Color.swift` | `jellyfinPurple` now resolves to acid, so every upstream default accent is acid |
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
 | `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider |
-| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings Sign out in the background is off by default, where upstream signs out after an hour. |
+| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings Sign out in the background is off by default, where upstream signs out after an hour. Picture quality defaults to Maximum where upstream starts on Auto, and a per user key records that a stored Auto was moved once. |
 | `Shared/Extensions/JellyfinAPI/JellyfinClient.swift` | The name the app gives the server is Gratis and the platform, `Gratis tvOS` on Apple TV, where upstream sends Swiftfin. |
 | `Shared/SwiftfinStore/SwiftinStore+UserState.swift` | Deleting a user from the app also asks the server to end that session. Upstream removes the user and leaves the token valid on the server. |
 | `Shared/Resources/PrivacyInfo.xcprivacy` | States no tracking and no collected data, and adds the reason for reading system uptime, which two packages do. |
@@ -66,6 +66,9 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
 | `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself |
+| `Shared/Objects/PlaybackBitrate/PlaybackBitrate.swift` | Maximum is listed before Auto. A list opens with focus on its first entry, so a stray Select picks Maximum |
+| `Shared/Views/ItemContentGroupView/ItemContentGroupProvider.swift` | A quality picked on a title's page is saved as the setting |
+| `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/PlaybackSettingsActionButton.swift` | A quality picked in the player is saved as the setting |
 
 ## Gratis features
 
@@ -537,6 +540,32 @@ What this does not show. The figure is the audio session's output channel count.
 The account's server settings are subtitle mode Always with English preferred. The server's default subtitle for 4250 of 4253 items is an English track. The other three episodes have no subtitle tracks. All 17 samples that played started with the server's default English track selected. Text tracks are read from the file or fetched as a side file. PGS on a transcode is burned in by the server.
 
 Upstream let two things replace the server's choice. The next episode inherited the previous episode's track, and the Apple TV caption settings could pick another one. Gratis turns both off in `GratisPlayback.subtitlesFollowServer`. A track picked in the player still applies to the item being watched.
+
+### Picture quality
+
+Found by Daylin on TestFlight build 1 on 2026-12-05: quality kept going back to Auto. He wants Maximum, always.
+
+The cause was in the app. The setting defaulted to Auto, and a quality picked in the player or on a title's page only lasted for that one playback. Episodes that followed in the same run kept it, so it sometimes seemed to stick. The next title started from the setting again, which was still Auto.
+
+What Gratis does now, in `GratisQuality`.
+
+- The setting defaults to Maximum.
+- A quality picked in the player's menu or on a title's page is saved as the setting, the same one the Settings page changes. Every later title uses it until it is changed again. A pick on a music item is not saved, because music has its own lower list.
+- On the first start of a build with this change, a stored Auto becomes Maximum, once for each user. Auto can still be chosen afterwards and is then kept.
+- Maximum sends the server a limit of 360 Mbps and runs no speed test, so the server sends every file as it is when the device can play it. Only Auto runs the test.
+- Maximum is first in the list. The list opens with focus on its first entry, which used to be Auto, so one stray Select picked Auto.
+
+Checked in the Simulator on 2026-12-06 with real remote presses. Source for each line is in brackets.
+
+| Check | Result |
+| --- | --- |
+| Auto stored in the user's settings, then the new build started | The stored value became 360000000 and the once only flag was set [the app's settings file] |
+| Playback menu on a film's page | Playback quality reads Maximum [capture] |
+| 1.5 Mbps picked on that page, then a second film's page opened after a restart | The setting file held 1500000 and the second film's page read 1.5 Mbps [the app's settings file, capture] |
+| The second film played, the player's menu opened | Playback quality read 1.5 Mbps [capture] |
+| Maximum picked in the player | The setting file held 360000000 and the stream was asked for again [the app's settings file, the player's report] |
+
+Not checked yet: the Release build installed over build 1 on the Apple TV, three titles after a restart, and that P1 to P4 direct play.
 
 ### Segment data on the server
 

@@ -331,6 +331,7 @@ final class ItemContentGroupProvider: ViewModel, ContentGroupProvider {
             intent.configuration.selectTracks(subtitle: index ?? -1)
         case let .bitrate(bitrate):
             intent.configuration.requestedBitrate = bitrate
+            GratisQuality.remember(bitrate, for: intent.item)
         }
 
         playbackIntent = intent

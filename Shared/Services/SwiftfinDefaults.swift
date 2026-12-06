@@ -353,8 +353,14 @@ extension Defaults.Keys {
                 UserKey("appMaximumResolution", default: .max)
             }
 
+            // Gratis: Maximum by default. Upstream starts on Auto.
             static var appMaximumBitrate: Key<PlaybackBitrate> {
-                UserKey("appMaximumBitrate", default: .auto)
+                UserKey("appMaximumBitrate", default: GratisQuality.initial)
+            }
+
+            // Gratis: true once a stored Auto has been moved to Maximum. See `GratisQuality`.
+            static var gratisQualityMoved: Key<Bool> {
+                UserKey("gratisQualityMoved", default: false)
             }
 
             static var appMaximumBitrateTest: Key<PlaybackBitrateTestSize> {
