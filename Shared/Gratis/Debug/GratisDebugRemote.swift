@@ -41,7 +41,7 @@ enum GratisDebugRemote {
         "subtitleNext",
         "subtitleOff",
         "status",
-    ] + GratisDebugMeasure.commands + GratisDebugHome.commands
+    ] + GratisDebugMeasure.commands + GratisDebugHome.commands + GratisDebugFocusLog.commands
     private static var isListening = false
 
     static func listen() {
@@ -50,6 +50,7 @@ enum GratisDebugRemote {
         isListening = true
 
         GratisDebugMeasure.start()
+        GratisDebugFocusLog.start()
 
         for command in commands {
             CFNotificationCenterAddObserver(
@@ -97,6 +98,8 @@ enum GratisDebugRemote {
             writeStatus(container: container)
         case _ where GratisDebugHome.commands.contains(command):
             GratisDebugHome.move(command)
+        case _ where GratisDebugFocusLog.commands.contains(command):
+            GratisDebugFocusLog.handle(command)
         default:
             GratisDebugMeasure.handle(command)
         }
@@ -326,7 +329,7 @@ enum GratisDebugRemote {
 
     // MARK: - Player screen
 
-    private static func playerContainer() -> VideoPlayer.UIContainerViewController? {
+    static func playerContainer() -> VideoPlayer.UIContainerViewController? {
         for scene in UIApplication.shared.connectedScenes {
             guard let scene = scene as? UIWindowScene else { continue }
 
