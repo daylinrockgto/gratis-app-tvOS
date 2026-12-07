@@ -174,7 +174,7 @@ private struct UserViewLibraryGridElement: View {
     private var router
 
     @State
-    private var imageSources: [ImageSource] = []
+    private var pick = GratisLibraryTile.Pick()
 
     let element: UserViewLibraryElement
 
@@ -183,7 +183,8 @@ private struct UserViewLibraryGridElement: View {
         case .favorites:
             true
         case .userView:
-            useRandomImage
+            // Gratis: the library's own art carries its name, also when it stands in for a random picture.
+            !pick.isLibraryArt
         }
     }
 
@@ -192,12 +193,13 @@ private struct UserViewLibraryGridElement: View {
         Button {
             element.libraryDidSelectElement(router: router, in: namespace)
         } label: {
-            ImageView(imageSources)
-                .image { image in
+            ImageView(pick.sources)
+                .image { (image: UIImage) in
+                    // Gratis: the picture fills the tile and is cropped, never stretched.
                     if isTitleLabelVisible {
-                        titleLabelOverlay(with: image)
+                        titleLabelOverlay(with: GratisLibraryTile.filled(image, for: element))
                     } else {
-                        image
+                        GratisLibraryTile.filled(image, for: element)
                     }
                 }
                 .placeholder { imageSource in
@@ -211,7 +213,7 @@ private struct UserViewLibraryGridElement: View {
                                 .foregroundStyle(.primary)
                         }
                 }
-                .id(imageSources.hashValue)
+                .id(pick.sources.hashValue)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .posterStyle(.landscape)
                 .matchedTransitionSource(id: "item", in: namespace)
@@ -250,7 +252,7 @@ private struct UserViewLibraryGridElement: View {
 
     private func setImageSources() {
         Task { @MainActor in
-            imageSources = await element.libraryImageSources(useRandomImage: useRandomImage)
+            pick = await GratisLibraryTile.pick(for: element, useRandomImage: useRandomImage)
         }
     }
 }
@@ -270,7 +272,7 @@ private struct UserViewLibraryListElement: View {
     private var router
 
     @State
-    private var imageSources: [ImageSource] = []
+    private var pick = GratisLibraryTile.Pick()
 
     let element: UserViewLibraryElement
 
@@ -304,7 +306,10 @@ private struct UserViewLibraryListElement: View {
             Color.secondarySystemFill
                 .opacity(0.75)
 
-            ImageView(imageSources)
+            ImageView(pick.sources)
+                .image { (image: UIImage) in
+                    GratisLibraryTile.filled(image, for: element)
+                }
                 .placeholder { imageSource in
                     DefaultPlaceholderView(blurHash: imageSource.blurHash)
                 }
@@ -312,7 +317,7 @@ private struct UserViewLibraryListElement: View {
                     Image(systemName: element.systemImage)
                         .foregroundStyle(.secondary)
                 }
-                .id(imageSources.hashValue)
+                .id(pick.sources.hashValue)
         }
         .posterStyle(.landscape)
         .subtleShadow()
@@ -321,61 +326,7 @@ private struct UserViewLibraryListElement: View {
 
     private func setImageSources() {
         Task { @MainActor in
-            imageSources = await element.libraryImageSources(useRandomImage: useRandomImage)
+            pick = await GratisLibraryTile.pick(for: element, useRandomImage: useRandomImage)
         }
-    }
-}
-
-@MainActor
-private extension UserViewLibraryElement {
-
-    func libraryImageSources(useRandomImage: Bool) async -> [ImageSource] {
-        switch self {
-        case .favorites:
-            return await (try? randomItemImageSources()) ?? []
-        case let .userView(item):
-            if useRandomImage {
-                return await (try? randomItemImageSources()) ?? []
-            }
-
-            return [item.snapshot.imageSource(.primary, itemID: item.itemID, environment: ImageSourceOptions(maxWidth: 500))]
-                .compactMap(\.self)
-        }
-    }
-
-    func randomItemImageSources() async throws -> [ImageSource] {
-        guard let userSession = Container.shared.currentUserSession() else {
-            throw UserSessionError.missingCurrentSession
-        }
-
-        var parentID: String?
-        var filters: [ItemTrait]?
-        var includeItemTypes: [BaseItemKind] = BaseItemKind.supportedCases
-
-        switch self {
-        case .favorites:
-            filters = [.isFavorite]
-        case let .userView(item):
-            if item.snapshot.collectionType == .livetv {
-                includeItemTypes = [.tvProgram, .liveTvProgram]
-            } else {
-                parentID = item.itemID
-            }
-        }
-
-        var parameters = Paths.GetItemsParameters()
-        parameters.filters = filters
-        parameters.includeItemTypes = includeItemTypes
-        parameters.isRecursive = true
-        parameters.limit = 3
-        parameters.parentID = parentID
-        parameters.sortBy = [.random]
-        parameters.userID = userSession.user.id
-
-        let request = Paths.getItems(parameters: parameters)
-        let response = try await userSession.send(request)
-
-        return (response.value.items ?? [])
-            .flatMap { $0.imageSources(for: .landscape, size: .custom(width: 200)) }
     }
 }

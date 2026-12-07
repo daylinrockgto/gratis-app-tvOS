@@ -68,6 +68,8 @@ enum GratisDebugHome {
             "focus": describeFocus(),
         ]
 
+        // What each library tile of the Media tab picked: item, image type and the picture's size.
+        value["libraryTiles"] = GratisLibraryTile.debugPicks
         value["builtAt"] = store.builtAt?.timeIntervalSince1970
         value["lastAttempt"] = store.lastAttempt?.timeIntervalSince1970
         value["lastAttemptSeconds"] = store.lastAttemptSeconds
