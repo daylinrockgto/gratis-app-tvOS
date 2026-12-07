@@ -37,9 +37,12 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Extensions/JellyfinAPI/JellyfinClient.swift` | The name the app gives the server is Gratis and the platform, `Gratis tvOS` on Apple TV, where upstream sends Swiftfin. |
 | `Shared/SwiftfinStore/SwiftinStore+UserState.swift` | Deleting a user from the app also asks the server to end that session. Upstream removes the user and leaves the token valid on the server. |
 | `Shared/Resources/PrivacyInfo.xcprivacy` | States no tracking and no collected data, and adds the reason for reading system uptime, which two packages do. |
-| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows |
+| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows. The row's cards sit inside `GratisSteadyRow`, so they are not built again when only the row's focus state changed |
 | `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing |
-| `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads |
+| `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads. Each row is wrapped in `GratisWindowedRow`, which does nothing unless `gratisRowWindow` is in the environment, and only the Apple TV home page puts it there |
+| `Shared/Components/FocusedPosterCinematicBackgroundView.swift` | The blurred picture behind a library page on Apple TV. It asks `GratisPageBackground` which card to show and at what size: a 320 point picture in place of the stored backdrop, and none while focus is in a page that draws its own background |
+| `Shared/Extensions/JellyfinAPI/BaseItemDto+LibraryElement.swift` | One line: a card in a library grid asks for its picture at the size `GratisPosterSizes` gives. On Apple TV that is 290 points for a portrait or square card. Everywhere else it is upstream's size |
+| `Shared/Extensions/Nuke/ImagePipeline.swift` | The two picture loaders only record their downloads in the log store when `GratisLogging.recordsPictures` is true, and it is false |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
@@ -1131,6 +1134,68 @@ So the screensaver starts over the home page, between 14 and 15 minutes after th
 - The Recently Added and Recently Played switches in the fallback. The stock provider is called as it is, so they should apply. They were not toggled.
 - The iPhone and iPad home. Its code path is not changed. It was not looked at.
 - A real plugin that is off and a real slow server. Only the debug switches were used, because the server is never changed for a test.
+
+## Browsing speed
+
+Work of 2026-12-06 on the branch `gratis/smooth-browsing`, after a night with build 1.0 (1) in which the home page, Movies and Shows felt slow to move around. Everything here was measured in the tvOS Simulator on the Mac with real remote presses. None of it has been measured on the Apple TV yet, and the Simulator cannot record animation hitches, so the numbers are main thread time from the Time Profiler and counts the debug build keeps. The Apple TV numbers on a Release build are still owed, before and after.
+
+### What was suspected and what the counts showed
+
+| Suspect | Result | Proof |
+| --- | --- | --- |
+| Every press rebuilds the home page, because the page reads the card with focus at its root | Mostly not true | A Left or Right press runs the page body once and the content view body once, and no row, card or picture. Counted by `GratisDebugBodyCount` |
+| An Up or Down press rebuilds cards | True | One press ran 1 or 2 row bodies and built 8 to 16 cards again. The row holds a focus state, and its body hands the collection a new copy of the same cards |
+| Library posters are decoded far larger than they are drawn | True for the library grids only | Movies and Shows decoded posters at 1000 by 1500 pixels for cards 254 points wide, 508 pixels. Home rows were already 520 by 780 for cards 222 points wide |
+| Every picture is written to the log store | True | The Simulator's store held 20,203 requests, 1,693 of them pictures, in 210 MB |
+| The page background | Found while counting | Each time focus rested half a second on a card, the title's backdrop was downloaded as stored and decoded, up to 3840 by 2160 pixels, about 33 MB, to sit under a blur. Six Down presses decoded four of them. The home page did this too, behind its ink background, where the picture is never seen |
+| The cost of a move grows with the whole page | True, and the largest | See below |
+
+### Why a vertical move on the home page was slow
+
+Six single Down presses on the home page kept the main thread busy for 4.9 s in the Simulator, about 0.7 s in every second. Six Right presses cost 1.1 s, most of it the press tool. Symbols for the system frames, read from the running process, show where the time goes: `_UIHostingView.layoutSubviews`, then `ViewGraph.updateOutputs`, with `_UIHostingView.updateTransform` beside it. None of the app's own code is in 98 percent of the samples.
+
+Every card on a page lives in its own hosted view. When the page scrolls, every hosted view is told its place on screen changed and runs a layout pass, on every frame, whether the card is on screen or not. The home page built all of its rows at once, about 18 rows and 128 cards. With the page cut to four rows for a test, the same presses cost a quarter. With plain grey cards the cost halved. None of the card's own modifiers made a difference when removed one at a time.
+
+The library grids do not have this problem. A grid is one collection that only keeps the cards on screen, about 24, and a held Down there costs 0.1 to 0.15 s of main thread in every second.
+
+### The fixes
+
+| Fix | Where | Measured in the Simulator |
+| --- | --- | --- |
+| Library grid posters at the drawn size | `GratisPosterSizes.swift` | Decoded size 580 by 870 pixels, was 1000 by 1500. About a third of the memory for each poster |
+| Pictures not written to the log store | `GratisLogging.swift` | After a browse that downloaded every grid poster again, the store had 61 more requests and no more pictures |
+| Small page background, none behind home | `GratisPageBackground.swift` | Six Down presses on home decode no picture, were four of 3840 by 2160. On Movies they decode 640 by 360 |
+| A row's cards stay as they are when only its focus state changed | `GratisSteadyRow.swift` | Cards built again by one Up or Down press: none, were 8 to 16 |
+| Rows far from the screen are not built | `GratisRowWindow.swift` | Cards alive at rest 22 to 52, were 128. Six single Down presses 2.8 s of main thread, were 4.9 s. About 1 s of each figure is the press tool |
+
+### How the row window behaves
+
+- A row is built while it is within two rows of the row with focus or of a row on screen. Any other row is an empty space of the height the row last had, so the page keeps its length.
+- Rows are built the moment they come near. They are swapped out only after the page has been still for one second. Swapping a row out while a press was held made tvOS drop the held press, and focus stopped part way down the page. That was seen three times before the rule was added and not since.
+- An empty space can take focus, so focus sent far down the page in one step has somewhere to land. That path was not reached in any run.
+- A row that comes back starts at its first card. A row within two rows of focus keeps its place.
+- A held Down still costs the same main thread time as before, because rows are built as it goes and none are swapped out until it ends.
+- The banner is never swapped out.
+
+### Checked in the Simulator with real presses, on the final build
+
+- Launch: focus on the first banner card, 22 cards alive.
+- Five Downs, then Up: Up reaches the row's heading, Up again reaches a card in the row above.
+- Select on a card three to the right opens its page with focus on Play. Back returns focus to the same card.
+- Held Up for 6 s from the fifth row: focus on the first banner card.
+- Held Down for 6 s: focus on the last row, on its heading. Without the row window a held Down also ends on that heading.
+- Back from the bottom: the page is at the top with the banner and the first row drawn, focus on the Home tab. Down: the first banner card.
+- Captures were read for blank rows after each step. None.
+
+### Not checked
+
+- Anything on the Apple TV. Hitch time, memory and how the page feels there are not known.
+- A Release build. Every count needs a debug build.
+- The M5 checks that need playback: focus after a film ends, the trailer, the hold.
+- Focus landing on an empty space.
+- A row whose cards change while it is an empty space.
+- The iPhone and iPad app. It builds. The row window is not switched on there and the grid size is upstream's.
+- Whether the Logs screen in settings is missed without pictures in it.
 
 ## M4 checks
 
