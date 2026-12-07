@@ -48,6 +48,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
+| `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
 | `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis |
 | `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version is 1.0 and its build 1. Upstream's 1.4.1 and 70 meant nothing for Gratis. Daylin can pick another number before the first upload |
@@ -689,6 +690,7 @@ The banner is a row of wide cards on top of the page, one for each title on the 
 - A card is the title's backdrop with ink fading in from the left, the title's logo, a line of facts in acid capitals and three lines of the synopsis. A title with no logo shows its name. The facts are the year, the star rating, the age rating and two genres.
 - A title with no backdrop is left out.
 - The focused card grows a little and gets the acid outline. There is no tilt. The next card shows at the right edge.
+- The card with focus always rests with its left edge on the page margin, 60 points, whichever way focus came from, the first card and the last included. With focus it grows 24 points to each side, so its drawn edge is at 36. See Banner and library tiles.
 - Select opens the title's page.
 - The server shuffles the list on every request. So the list is read once and kept while the app runs, and the banner does not reorder itself. A new launch may start on a different card.
 - The list is asked for alongside the rows and the rows do not wait for it. If the list is here when a set of rows arrives, the banner is drawn with that set. If it is late, that set is drawn with no banner for as long as it is held, and the banner joins at the next refresh. So a late list never moves the page under the viewer.
@@ -1212,6 +1214,68 @@ The list as it was written:
 6. The start of the 46 Mbps Dolby Vision film. Say whether the dropped frames in the first 3 seconds show as stutter.
 7. With the controls hidden, one Play/Pause press on the real remote pauses the picture and brings the controls up, and a second press resumes. Daylin decided on 2026-12-03 that Gratis pauses on the first press, so this now checks the new behaviour.
 8. The Top Shelf image shows when Gratis is focused in the top row of the tvOS home screen. This one is M2.
+
+## Banner and library tiles
+
+Part 4 of the brief of 2026-12-06, on branch `gratis/banner-and-tiles`. Checked in the Simulator on 2026-12-06 with real remote presses. Nothing here has run on the Apple TV yet.
+
+### The banner card rests in one place
+
+The report: the banner cards were out of line after Left and Right.
+
+| When | Left edge of the card with focus, points |
+| --- | --- |
+| Before, at the start | 36 |
+| Before, after each Right | 216 |
+| Before, after each Left | 56 |
+| After, at the start and after every press | 36 |
+
+- The cause. The banner was a plain horizontal scroll view. tvOS scrolled just far enough to bring the card with focus on screen, so where the card stopped depended on which way the press went.
+- The fix. The row uses view aligned scrolling. Each card is a scroll target, the leading margin is the page's 60 points, and there is room after the last card so that it reaches the margin too. It is in `GratisBannerContentGroup.swift`, a Gratis file.
+- 36 is the 60 point margin less the 24 points the card grows to each side with focus. It is 1600 points wide and 1648 with focus.
+- Measured from the accessibility frame of the card with focus: 14 Rights then 14 Lefts across all 15 cards, left edge 36 after every press, spread 0 points. Before the change the spread was 180 points over 5 Rights and 5 Lefts.
+- From captures: the card before shows as a strip of about 20 points at the left edge and the card after as a strip of about 220 points at the right edge. It is the same after the first Right, on the last card (which has no card after it) and back on the first card.
+- The banner's other behaviours, each with real presses: focus starts on the first card and its trailer starts. A Right starts the next card's trailer. Down goes to the first row and Up comes back to the same card in the same place. Select opens the title and Back comes back to the same card in the same place. A held Left ends on the first card and a held Right moves along the row, both resting at 36.
+- Not checked: that each press is one smooth slide. A capture is a still. Where the card rests is right, and the motion between is for the Apple TV with a hitch recording.
+
+### The library tiles of the Media tab
+
+The report: the Genres tile was stretched.
+
+- The cause. With the random image setting on, a tile took three random items of its library and the first picture any of them had. Genres is a library of sets, and its sets have portrait posters and no backdrops. The tile is landscape and drew the picture at the tile's shape, whatever the picture's own shape, so the poster was pulled wide. A capture from before the change shows the Comedy set's poster across the Genres tile.
+- The fix is in the new `Shared/Gratis/Library/GratisLibraryTile.swift`, with a hook in upstream's `UserViewLibrary.swift`.
+  1. The random query asks the server only for items that have a backdrop, with `imageTypes` set to Backdrop, and the tile shows that backdrop. On Apple TV it is asked for at 430 points wide times the screen's scale, which is the width of a tile with focus. Upstream asked for 200.
+  2. In a library of sets where no set has a backdrop, three random sets are asked for. Each in turn is asked for one random film that has a backdrop, until one is found.
+  3. If that finds nothing, the tile shows the library's own art with no title over it, because that art carries the library's name.
+  4. Whatever the picture is, it fills the tile at its own shape and is cropped. It is never stretched. The list style draws it the same way.
+- The random image setting is left as it was. Off still shows the library's own art.
+- The Favorites tile has no art of its own. With no favourite that has a backdrop it is a plain tile with its name, as it was before.
+- Debug builds list what each tile picked in the status, under `home.libraryTiles`: the library, how the picture was found, the item, the image type and the picture's size in pixels.
+
+Checked in the Simulator on a debug build, with real presses to the Media tab. The picks come from the app's own list, the look from captures.
+
+| Tile | Ten opens | Picture |
+| --- | --- | --- |
+| Movies | 10 random films | Backdrop, 860 by 484 pixels, 1.78 |
+| Shows | 10 random shows | Backdrop, 860 by 484, 1.78 (one at 860 by 483) |
+| Collections | 10 random sets that have a backdrop | Backdrop, 860 by 484, 1.78 |
+| Genres | 10 films, each from a random set | Backdrop, 860 by 484, 1.78 |
+| Favorites | No pick, 10 times | Plain tile with its name |
+
+- 40 pictures over ten opens, every one a backdrop at 1.78, so none was a poster. The Genres tile took the second path every time. Captures of opens 1, 5 and 10 show every picture at its own shape.
+- 860 pixels is 430 points at the Simulator's scale of 2.
+- List style, set in Settings, Customize, Libraries with real presses and put back to Grid after: the small pictures are landscape and cropped, not stretched.
+- Random image off, set with real presses and put back on after: each library shows its own art, 960 by 540 pixels, with no title over it.
+- Before the change, one capture: the Genres tile showed a portrait poster pulled to the tile's shape.
+
+Not checked:
+
+- Anything on the Apple TV, where the screen's scale and so the picture's pixel size may differ.
+- The third path. Every library on the server has items with backdrops, so no tile fell back to the library's own art while Random image was on.
+- A live TV library. The Media tab has none.
+- The iPhone and iPad app. It builds. The iPhone Simulator is not signed in, so the tiles were not looked at there.
+
+Checked in the Simulator on a Release build of the same code, ten opens with a capture of each. A Release build has no list of picks, so this is from the captures alone: on all ten, the Collections, Genres, Movies and Shows tiles show a landscape picture at its own shape under the library's name. None is stretched. Favorites is the plain tile.
 
 ## Release readiness
 
