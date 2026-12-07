@@ -69,7 +69,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
-| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself. In debug builds each change of the subtitle text on screen is handed to `GratisDebugSubtitleLog` |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. When a title starts to play it tells `GratisDisplayRequestAgain`, which makes the display request again if tvOS missed the first, and it tells it again when the title is let go. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself. In debug builds each change of the subtitle text on screen is handed to `GratisDebugSubtitleLog` |
 | `Shared/Objects/PlaybackBitrate/PlaybackBitrate.swift` | Maximum is listed before Auto. A list opens with focus on its first entry, so a stray Select picks Maximum |
 | `Shared/Views/ItemContentGroupView/ItemContentGroupProvider.swift` | A quality picked on a title's page is saved as the setting |
 | `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/PlaybackSettingsActionButton.swift` | A quality picked in the player is saved as the setting |
@@ -504,8 +504,15 @@ Two faults found on the Apple TV on 2026-12-04. Daylin accepted both for now on 
 - The app asked tvOS for SDR at 23.98 Hz, tvOS flagged no mode switch, and the screen stayed at 60 frames a second, in 2 starts of 2.
 - Every other title at 23.976 frames a second, SDR or HDR, was switched to 24.
 - The player dropped no frames. A 23.976 film on a 60 Hz screen has uneven frame pacing that the player's count does not see.
-- The cause is not known. The request to tvOS is built inside the MPVUI package, so that is where to look first. What sets this film apart from the others is that it is the only 2160p SDR title in the samples.
-- A debug build can now ask tvOS for a display mode by hand while the film plays (`GratisDebugDisplayTry`): the same request at 1080p, with 8 bits, with no colour description, as H.264, at 24 and at 60, and the player's own request cleared and made again. Whichever of those makes tvOS switch names the cause. It has to run on the Apple TV. The Simulator has no display modes. Written on 2026-12-06 and not run yet.
+- The cause was found on the Apple TV on 2026-12-07 with `GratisDebugDisplayTry`, on a Release build with the debug report compiled in, on a test account, with a real Select on Play. Source: what tvOS reports to the app.
+  - With the film playing, the player's request for 23.976 Hz SDR was in place and the screen stayed at 60, in 2 starts of 2.
+  - Asking again for 23.976 Hz while that request was in place did nothing, at 2160p, at 1080p, with 8 bits, with no colour description and as H.264.
+  - Asking for 24.000 Hz switched the screen to 24 in about 2 seconds.
+  - The player's own request, cleared and made again 2 seconds later, switched the screen to 24.
+  - With no film playing, the 2160p 23.976 request switched the screen to 24.
+  - So tvOS accepts the request. The first one is made too early for tvOS to act on, and asking for the same thing again changes nothing until the request has been cleared.
+- A fix is written and has not run on the Apple TV: `GratisDisplayRequestAgain`. Once for each title, 2 seconds after it starts to play, it looks at the screen. If a request is in place, tvOS is not switching, and the screen's rate does not fit the title's (60 does not fit 23.976 or 25, and does fit 30 and 60), it clears the request and puts it back 2 seconds later. A start that already ends on the right rate is left alone. The Simulator has no display modes, so there it does nothing and proves nothing.
+- Still to check on the Apple TV: that the film reaches 24 by itself, how long the picture holds when it does, that P1 to P4 start as before, and that the home page is back at 60 after the player closes.
 
 ### How many channels tvOS sends
 

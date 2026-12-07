@@ -246,6 +246,7 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         loadedItem = nil
         loadGeneration = nil
+        GratisDisplayRequestAgain.stopped()
 
         cancelSeek()
 
@@ -400,6 +401,15 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         state.isSeekable = state.isSeekable || observedState == .ended
         // Gratis: MPV holds on one frame while the TV changes mode. Say so, as the native player does.
         state.isWaitingForDisplay = GratisDisplaySwitch.isInProgress
+
+        // Gratis: tvOS can miss a display request made as the player opens. Ask once more if it did.
+        if state.isPlaying, !state.isWaitingForDisplay, let item = loadedItem {
+            GratisDisplayRequestAgain.pictureMoves(
+                title: item,
+                frameRate: item.videoStreams.first.flatMap { $0.realFrameRate ?? $0.averageFrameRate },
+                isStillLoaded: { [weak self, weak item] in item != nil && self?.loadedItem === item }
+            )
+        }
 
         mediaSession?.playerDidUpdate(state, from: self)
 
