@@ -27,7 +27,7 @@ import UIKit
 @MainActor
 enum GratisDebugMeasure {
 
-    static let commands = ["framesReset", "traceOn", "traceOff", "trace"]
+    static let commands = ["framesReset", "traceOn", "traceOff", "trace", "bodiesReset"]
 
     private static let frames = FrameMonitor()
     private static var traceTimer: Timer?
@@ -46,6 +46,9 @@ enum GratisDebugMeasure {
         switch command {
         case "framesReset":
             frames.reset()
+
+        case "bodiesReset":
+            GratisDebugBodyCount.reset()
 
         case "traceOn":
             traceOn()
@@ -79,6 +82,8 @@ enum GratisDebugMeasure {
             "focus": describeFocus(),
             "isSampling": traceTimer != nil,
             "sampleCount": samples.count,
+            "bodies": GratisDebugBodyCount.counts,
+            "events": GratisDebugBodyCount.events,
         ]
     }
 
