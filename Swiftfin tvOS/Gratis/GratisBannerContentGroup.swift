@@ -62,6 +62,11 @@ enum GratisBannerLayout {
     static let verticalPadding: CGFloat = 30
     static let textWidth: CGFloat = 800
     static let logoSize = CGSize(width: 600, height: 190)
+    /// Where the left edge of the card with focus rests, before it grows. The page's own margin on Apple TV.
+    static let pageMargin: CGFloat = 60
+    /// The space after the last card, so the last card can rest on the page margin like every other:
+    /// the screen's 1920 points less the margin and one card.
+    static let roomAfterLastCard: CGFloat = 1920 - pageMargin - cardSize.width
 }
 
 struct GratisBannerRow: View {
@@ -105,9 +110,14 @@ struct GratisBannerRow: View {
                     .accessibilityLabel(item.displayTitle)
                 }
             }
-            .edgePadding(.horizontal)
+            .scrollTargetLayout()
             .padding(.vertical, GratisBannerLayout.verticalPadding)
         }
+        // The card with focus always comes to rest with its left edge on the page margin, whichever way
+        // focus came from. The room after the last card lets it reach the margin too.
+        .contentMargins(.leading, GratisBannerLayout.pageMargin, for: .scrollContent)
+        .contentMargins(.trailing, GratisBannerLayout.roomAfterLastCard, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
         .scrollIndicators(.hidden)
         .focusSection()
