@@ -27,13 +27,13 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
-| `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts |
+| `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts. When a user's session appears, a stored Auto quality is moved to Maximum, once for each user |
 | `Shared/Extensions/Color.swift` | `jellyfinPurple` now resolves to acid, so every upstream default accent is acid |
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
 | `Shared/Components/ButtonStyles/BackportGlassButtonStyles.swift` | Disabled label on a prominent button stays ink. The default light label is unreadable on acid |
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` |
 | `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider |
-| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings Sign out in the background is off by default, where upstream signs out after an hour. |
+| `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings Sign out in the background is off by default, where upstream signs out after an hour. Picture quality defaults to Maximum where upstream starts on Auto, and a per user key records that a stored Auto was moved once. |
 | `Shared/Extensions/JellyfinAPI/JellyfinClient.swift` | The name the app gives the server is Gratis and the platform, `Gratis tvOS` on Apple TV, where upstream sends Swiftfin. |
 | `Shared/SwiftfinStore/SwiftinStore+UserState.swift` | Deleting a user from the app also asks the server to end that session. Upstream removes the user and leaves the token valid on the server. |
 | `Shared/Resources/PrivacyInfo.xcprivacy` | States no tracking and no collected data, and adds the reason for reading system uptime, which two packages do. |
@@ -59,13 +59,22 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Objects/MediaPlayerManager/MediaSegment.swift` | Which segment types offer Skip comes from `GratisPlayback`, so recaps offer it too |
 | `Shared/Objects/MediaPlayerManager/MediaSegmentObserver.swift` | Owns a `GratisSkipController`. The Skip button shows only while the controller offers it and is titled for the segment. After the seek, Skip asks `GratisPlayback.resumeAfterSkip`, so Skip pressed during a pause carries on playing |
 | `Shared/Views/VideoPlayer/Container/VideoPlayer+ViewState.swift` | Adds `restoreDismissedOverlayActions()` and tells Gratis when the controls hide, so the Skip button can come up. On tvOS a pause inside a segment keeps the Skip button among the visible elements while the controls are up, Gratis looks after its focus through `gratisUpdateSkipFocus`, and Skip pressed above the controls hides them |
-| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. With the controls hidden, the first Play/Pause press pauses, when `GratisPlayback.playPausePausesWithControlsHidden` says so. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator, and the debug Select finds the Skip button by its Gratis focus name. `gratisJump` takes a Left or Right press handed on by a focused Skip button. The player tells `GratisPlayerFocusGuard` when it appears and when it leaves, and offers the guard's resting view as its preferred focus when nothing else can take focus |
-| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackControls+PressHandling.swift` | Arrow presses tell Gratis about the press so the Skip button returns. While the picture plays, Left and Right jump even with the Skip button up, when `GratisPlayback.arrowsJumpWithSkipUp` says so. With the button focused, Left jumps as the press goes down |
+| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | Select, Play/Pause and a touch tell Gratis about the press so the Skip button returns. With the controls hidden, the first Play/Pause press pauses, when `GratisPlayback.playPausePausesWithControlsHidden` says so. Debug builds on tvOS get `gratisDebugPress` and `gratisDebugTouch` for the headless Simulator, and the debug Select finds the Skip button by its Gratis focus name. `gratisJump` takes a Left or Right press handed on by a focused Skip button. The player tells `GratisPlayerFocusGuard` when it appears and when it leaves, and offers the guard's resting view as its preferred focus when nothing else can take focus. On tvOS it tells `GratisPlayerTouch` when the player appears and leaves, so swipes work in the player and it opens with focus on the progress bar |
+| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackControls+PressHandling.swift` | Arrow presses tell Gratis about the press so the Skip button returns. While the picture plays, Left and Right jump even with the Skip button up, when `GratisPlayback.arrowsJumpWithSkipUp` says so. With the button focused, Left jumps as the press goes down. A debug launch flag hands Up and Down to the focus engine untouched, which is how a swipe arrives |
+| `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/Components/PlaybackProgress.swift` | The progress bar's focus area reaches `GratisPlayback.progressFocusOutset` above and below what is drawn. When a pan on the bar ends, Gratis is told, so a twitch of the thumb does not leave the buttons hidden |
+| `Swiftfin tvOS/Components/SliderContainer/SliderInteractionModifier.swift` | The view that takes focus for a slider can be taller than the slider, by the `gratisSliderFocusOutset` environment value. Zero everywhere but the player's progress bar |
+| `Swiftfin tvOS/Components/SliderContainer/UISliderContainer.swift` | A pan starts a scrub only when it is `GratisPlayback.scrubSidewaysRatio` times more sideways than up or down. Upstream took any pan that leaned sideways |
 | `Shared/Views/VideoPlayer/Components/VideoPlayer+OverlayActions.swift` | The focused Skip button is ink on acid. The view takes `gratisIsAboveControls` for the copy drawn above the Apple TV controls during a pause. Only one copy draws the button at a time and each has its own focus name. While the picture plays, Left and Right on the focused button are handed to the player as a jump and the button stays |
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
-| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself. In debug builds each change of the subtitle text on screen is handed to `GratisDebugSubtitleLog` |
+| `Shared/Objects/PlaybackBitrate/PlaybackBitrate.swift` | Maximum is listed before Auto. A list opens with focus on its first entry, so a stray Select picks Maximum |
+| `Shared/Views/ItemContentGroupView/ItemContentGroupProvider.swift` | A quality picked on a title's page is saved as the setting |
+| `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/PlaybackSettingsActionButton.swift` | A quality picked in the player is saved as the setting |
+| `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/SubtitleActionButton.swift` | A subtitle track picked in the player's menu turns subtitles on |
+| `Shared/Views/VideoPlayer/Components/MPVVideoPlayerView.swift` | The subtitle lines are told how much room the controls need, through `GratisSubtitleLift` |
+| `Shared/Views/VideoPlayer/Components/TextSubtitleOverlay.swift` | The subtitle lines take their margins from Gratis while the controls are up |
 
 ## Gratis features
 
@@ -495,6 +504,7 @@ Two faults found on the Apple TV on 2026-12-04. Daylin accepted both for now on 
 - Every other title at 23.976 frames a second, SDR or HDR, was switched to 24.
 - The player dropped no frames. A 23.976 film on a 60 Hz screen has uneven frame pacing that the player's count does not see.
 - The cause is not known. The request to tvOS is built inside the MPVUI package, so that is where to look first. What sets this film apart from the others is that it is the only 2160p SDR title in the samples.
+- A debug build can now ask tvOS for a display mode by hand while the film plays (`GratisDebugDisplayTry`): the same request at 1080p, with 8 bits, with no colour description, as H.264, at 24 and at 60, and the player's own request cleared and made again. Whichever of those makes tvOS switch names the cause. It has to run on the Apple TV. The Simulator has no display modes. Written on 2026-12-06 and not run yet.
 
 ### How many channels tvOS sends
 
@@ -537,6 +547,73 @@ What this does not show. The figure is the audio session's output channel count.
 The account's server settings are subtitle mode Always with English preferred. The server's default subtitle for 4250 of 4253 items is an English track. The other three episodes have no subtitle tracks. All 17 samples that played started with the server's default English track selected. Text tracks are read from the file or fetched as a side file. PGS on a transcode is burned in by the server.
 
 Upstream let two things replace the server's choice. The next episode inherited the previous episode's track, and the Apple TV caption settings could pick another one. Gratis turns both off in `GratisPlayback.subtitlesFollowServer`. A track picked in the player still applies to the item being watched.
+
+#### Out of line or missing
+
+Found by Daylin on TestFlight build 1 on 2026-12-05: subtitles out of line or missing. The note did not say whether out of line meant late against the speech or in the wrong place on the screen, so both were looked at in the Simulator on 2026-12-06.
+
+**Timing.** A debug build now keeps a log of every change of the subtitle text on screen, with the player's position at that moment (`GratisDebugSubtitleLog`). On request it also reads every line of the selected track from the file. A line that is on time arrives at a position equal to its start in the file. The picture is drawn on the next frame, so one frame, 42 ms at 23.976 frames a second, is the least it can be.
+
+One episode, H.264 1080p at 23.976 with two English text tracks inside the file, direct play unless a row says otherwise. Every row was driven with real remote presses. Source for every number: the player's report.
+
+| What was done | Lines shown | Late at their start, median and worst | Over 100 ms late | Played through and never shown |
+| --- | --- | --- | --- | --- |
+| Nothing, about two minutes of dialogue | 33 | 40 ms, 41 ms | 0 | Not counted on that build |
+| Three Rights, two Lefts and four quick Rights on the progress bar | 16, and 3 more joined part way | 41 ms, 82 ms | 0 | 0 |
+| Pause for 6 seconds and resume, four times | 15 | 40 ms, 41 ms | 0 | 0 |
+| Controls up with Select, down with Back, up again and left to time out, three times | 23 | 41 ms, 41 ms | 0 | 0 |
+| Select on Skip Intro, 36 to 98 seconds | 18 | 40 ms, 41 ms | 0 | 0 |
+| Subtitles Off then On in the player's menu, three times | 47, and 2 more joined part way | 41 ms, 82 ms | 0 | 0 while they were on |
+| Home for 10 seconds, back to the app, Play/Pause | 14 | 41 ms, 41 ms | 0 | 0 |
+| 1.5 Mbps picked in the player's menu, which makes the server transcode | 20, and 1 more joined part way | 4 ms, 41 ms | 0 | 0 |
+| The episode ran out and the next one started by itself | 29 | 40 ms, 83 ms | 0 | 0 |
+
+- Joined part way means the picture landed inside a line that was already running, after a jump, a quality change or On in the menu. Each of those six lines came up at the landing. The 10 Hz position trace cannot time that more finely than 0.1 seconds.
+- The third On in the menu fell between lines, and the next line came at its start.
+- The next episode started with the server's English track selected.
+- Sound against picture at each of those moments, as the player measures it: 22 ms at worst right after the quality change, 12 ms at worst right after a jump, 0.1 ms or less in every other row.
+- The first row is a run from earlier the same day, on a build whose log could not yet mark where a run began, so lines never shown were not counted for it.
+
+A transcode could still show the picture shifted against the position the player reports, and then every line would be out of line with the speech while these numbers looked perfect. So the picture's hard cuts were timed against the player's clock, from screen captures a third of a second apart, over the same 45 seconds in direct play, in the transcode right after the quality change and in the transcode after a jump back. The same 12 cuts fell at the same positions in all three: the median difference was 0.00 seconds and the largest 0.22 seconds, which is inside the gap between captures [captures for the cuts, the player's report for the positions].
+
+So in the Simulator the lines are on time and none is dropped, in direct play and in an H.264 transcode. Nothing was changed about timing.
+
+**Place on the screen.** Two faults were found here, and both are fixed in `GratisSubtitles`.
+
+| Fault | Cause | What Gratis does |
+| --- | --- | --- |
+| With the controls up, a line sat under the progress bar and its times, dimmed by the shade behind the controls [capture] | Upstream draws the lines at the bottom of the screen whatever else is on it | The lines move up above the controls while the controls are up and back down when they leave, as in Apple's player. With only the progress bar up they stop a quarter of the screen from the bottom, with the full controls 31 percent. Lines that carry a position of their own are left where the file puts them. Apple TV only [two captures] |
+| A track picked in the player's menu while subtitles were off showed nothing | Upstream keeps on or off apart from which track. The pick was stored and nothing was turned on | Picking a track turns subtitles on. Run with real presses: Off, then the second track picked, the player selected that track and 11 of its 11 lines were shown on time [the player's report] |
+
+**Not checked.** None of this has run on the Apple TV. A transcode there is made for the Apple TV's own abilities and may differ from the Simulator's. Picture subtitles, PGS, are drawn by the player or burned in by the server and do not pass through the log. A side file fetched from the server was only seen in the transcode row. How a line reads against the speech to a person is not something a tool here can know.
+
+**Also seen.** The player's menu does not open on the same row each time: once on Playback speed, later on Audio. And its button has no spoken name. Both are for the audit.
+
+### Picture quality
+
+Found by Daylin on TestFlight build 1 on 2026-12-05: quality kept going back to Auto. He wants Maximum, always.
+
+The cause was in the app. The setting defaulted to Auto, and a quality picked in the player or on a title's page only lasted for that one playback. Episodes that followed in the same run kept it, so it sometimes seemed to stick. The next title started from the setting again, which was still Auto.
+
+What Gratis does now, in `GratisQuality`.
+
+- The setting defaults to Maximum.
+- A quality picked in the player's menu or on a title's page is saved as the setting, the same one the Settings page changes. Every later title uses it until it is changed again. A pick on a music item is not saved, because music has its own lower list.
+- On the first start of a build with this change, a stored Auto becomes Maximum, once for each user. Auto can still be chosen afterwards and is then kept.
+- Maximum sends the server a limit of 360 Mbps and runs no speed test, so the server sends every file as it is when the device can play it. Only Auto runs the test.
+- Maximum is first in the list. The list opens with focus on its first entry, which used to be Auto, so one stray Select picked Auto.
+
+Checked in the Simulator on 2026-12-06 with real remote presses. Source for each line is in brackets.
+
+| Check | Result |
+| --- | --- |
+| Auto stored in the user's settings, then the new build started | The stored value became 360000000 and the once only flag was set [the app's settings file] |
+| Playback menu on a film's page | Playback quality reads Maximum [capture] |
+| 1.5 Mbps picked on that page, then a second film's page opened after a restart | The setting file held 1500000 and the second film's page read 1.5 Mbps [the app's settings file, capture] |
+| The second film played, the player's menu opened | Playback quality read 1.5 Mbps [capture] |
+| Maximum picked in the player | The setting file held 360000000 and the stream was asked for again [the app's settings file, the player's report] |
+
+Not checked yet: the Release build installed over build 1 on the Apple TV, three titles after a restart, and that P1 to P4 direct play.
 
 ### Segment data on the server
 
@@ -582,6 +659,39 @@ Seen in the Simulator on 2026-12-03 with real remote presses, on the build with 
 Two things were tried first and did not work. Switching off touch on the presenting view does not stop SwiftUI's buttons there from taking focus. And the player's `shouldUpdateFocus(in:)` is never asked about the move, so it cannot turn it down.
 
 What works is `GratisPlayerFocusGuard`. While the player is up it holds a clear 8 point view that can take focus only when `gratisNothingCanTakeFocus` is true, and the player offers it as its preferred focus. Presses on it travel up to the player as they do with no focus. `GratisPlayback.focusStaysInPlayer` turns it off. The debug report's `measure.focus` says whether focus is inside the player and whether it is on the resting view.
+
+### Focus in the player with the touch surface
+
+Found by Daylin on TestFlight build 1 on 2026-12-05: in the player, focus flicks between the progress bar and the buttons with hardly any touch.
+
+A press on the remote's ring is a press. A thumb moving on the touch surface is a swipe, and tvOS moves focus for a swipe with no press at all. Upstream's player was built around presses, and every check here before 2026-12-06 used presses. That is why this was not seen.
+
+The layout, from captures: the round buttons sit above the progress bar and the Info and Chapters tabs sit below it. So Up from the bar goes to the buttons, Down from the buttons goes back to the bar, and Down from the bar opens the tabs. The brief of 2026-12-05 said Down for the buttons. The layout was left as it is.
+
+**What presses do.** Proven in the Simulator on 2026-12-06 with real remote presses, on the build of this change. Source: the app's focus log (`GratisDebugFocusLog`, every focus change with its time, heading, where from and where to) merged with the press runner's own log of each press.
+
+- While the controls are up, every focus change follows a press within a second and goes where the press pointed. Playing: 7 changes for 8 presses, the eighth press was Left at the end of the row. Paused inside a segment with the Skip button up: 7 changes, none without a press. The only changes with no press before them are the controls or the Skip button arriving or leaving.
+- Left and Right on a button move along the buttons and never seek. At the end of the row the move finds nothing and nothing happens. The position moved only with play time.
+- Left and Right seek only with the progress bar focused: 15 seconds a press, and four quick presses in half a second moved 60 seconds.
+- One thing the app does move by itself: when Right pushes the Skip button away during a pause, focus passes over the first button and settles on the bar 0.15 seconds later. That is upstream's rule for where focus goes when the Skip button leaves.
+
+So with presses the player already did what was asked. The faults are on the swipe side. Each was found by reading the code. The first two were also run with a debug launch flag, `-GratisDebugArrowsAsSwipes YES`, which hands Up and Down to the focus engine untouched, the way a swipe arrives.
+
+| Fault | Cause | What `GratisPlayerTouch` does |
+| --- | --- | --- |
+| The player opened with focus on the picture fill button, so a first Select changed the fill | The buttons ask for focus first, and the bar cannot take focus until the stream can seek | Focus is asked onto the bar every 0.15 seconds until it holds, a viewer moves it, the controls leave or 12 seconds pass. Measured: on the bar 0.44 seconds after focus first landed, 1.7 seconds on a slower start [the app's focus log] |
+| With only the progress bar up, a swipe up or down did nothing | The buttons are not on screen then, so the move finds nothing. Only a press brought them up | A move up or down that finds nothing brings the full controls up. The next one reaches the buttons. Run with the debug flag: Up with only the bar up brought the controls, and the next Up landed on the first button [the app's focus log] |
+| The bar lost focus to the lightest touch | Its focus area was 14 points tall. The focus engine moves on as soon as a swipe leaves the focused thing | The focus area is 62 points tall, 24 more above and below. The bar is drawn as before [the focus engine's frame in the debug report] |
+| The controls left while the thumb was still moving | Only a press or the first touch counted as the viewer being busy | A moving thumb keeps the controls up |
+| A swipe towards the buttons could hide them | During a pause any pan that leaned sideways started a scrub, and a scrub hides the buttons until Select or Back | A pan starts a scrub only when it is twice as sideways as it is up or down. A scrub that ends within 2 seconds of where it began is dropped and the buttons come back |
+
+The switch for all of it is `GratisPlayback.swipesWorkInPlayer`.
+
+**Not checked.** Nothing about a real swipe. No tool on this Mac can make a touch on the Apple TV's remote: the press runner sends presses only. The last three rows of the table have not been run at all. Whether the flicking is gone can only be answered on the Apple TV by something that swipes. See For Daylin to decide.
+
+**The M4 remote checks were run again** in the Simulator on this change, steps 1 to 14 with real presses: 16 of 17 passed. The one that did not is step 1.5, where the check reads the Skip button after the picture has already played past the end of the intro. The check is timed too tightly, the app did what it should [the player's report].
+
+**A Play/Pause press is sometimes lost in the Simulator.** With the Skip button focused in its corner and the controls hidden, a Play/Pause press did nothing 3 times in about 75 presses on 2026-12-06, and a Back press did nothing once [the player's report]. In the two cases where the player's own press log was on, the press reached the player as began and then cancelled in the same instant [the player's press log]. One of those was with the new touch code switched off, 1 miss in 20 pauses, so this change did not bring it. Not yet counted on the Apple TV, where the M4 runs of 2026-12-04 did not show it. The loop that counts it is in the private device tools.
 
 ### How Play/Pause behaves
 
@@ -1301,6 +1411,7 @@ Each is left as upstream has it unless a line says otherwise.
 9. **Languages.** All 57 translations still ship, with the app's name swapped in. The other choice is English only.
 10. **A public listing.** The server address is readable in the app's Info.plist, App Review would need an account on the server, and there are no Gratis screenshots. None of this applies to internal TestFlight testers.
 11. **Marks that are not Gratis's.** The critic score is drawn with tomato symbols, and the shared catalog carries device and browser logos for the iPhone admin screens.
+12. **A way to swipe from the Mac.** Asked on 2026-12-06. The press runner sends presses only, so nothing here can check how the player's focus behaves under a thumb on the touch surface. A remote control tool on the Mac that speaks Apple's Companion link can send swipes once it is paired. Pairing shows a code on the TV once and adds the Mac under Remote App and Devices in tvOS Settings. That changes a tvOS setting, so it waits for a yes. Until then the swipe fixes in Focus in the player with the touch surface are unchecked.
 
 ### M6, the first upload
 

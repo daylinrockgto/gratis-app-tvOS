@@ -35,6 +35,9 @@ struct UserSessionRootView: View {
                     MainTabView()
                 }
                 .id(userSessionManager.currentSession.map(ObjectIdentifier.init))
+                .onAppear {
+                    GratisQuality.moveStoredAutoToMaximum()
+                }
             }
         }
         .animation(.linear(duration: 0.1), value: userSessionManager.state)

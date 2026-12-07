@@ -49,6 +49,7 @@ struct MPVVideoPlayerView: View {
             .overlay {
                 if !isPictureInPictureActive, let snapshot = textSubtitles.snapshot {
                     TextSubtitleOverlay(snapshot: snapshot, videoLayout: layout, reportCaptions: nil)
+                        .modifier(GratisSubtitleLift())
                 }
             }
             .modifier(

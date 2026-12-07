@@ -58,6 +58,35 @@ enum GratisPlayback {
     /// that button. Found with real remote presses.
     static let focusStaysInPlayer = true
 
+    /// On Apple TV the player works for a thumb on the touch surface as well as for presses.
+    /// See `GratisPlayerTouch`.
+    static let swipesWorkInPlayer = true
+
+    /// A pan on the paused progress bar that ends within this many seconds of where it began
+    /// was a twitch, not a scrub.
+    static let scrubTwitchSeconds: Double = 2
+
+    /// A pan starts a scrub only when it is this many times more sideways than up or down.
+    /// Upstream takes any pan that is more sideways than not, so a swipe up towards the
+    /// buttons that leans a little started a scrub, and a scrub hides the buttons.
+    static let scrubSidewaysRatio: CGFloat = 2
+
+    /// How far the progress bar's focus area reaches above and below the bar. The bar is drawn
+    /// 14 points tall. The focus engine moves on when a swipe leaves the focused thing, so a
+    /// thing that thin lost focus to the lightest touch.
+    static let progressFocusOutset: CGFloat = 24
+
+    /// A debug launch flag, `-GratisDebugArrowsAsSwipes YES`, hands Up and Down straight to the
+    /// focus engine, which is how a swipe arrives. No tool here can swipe, so this is how the
+    /// swipe paths are exercised with real presses. Always off in a release build.
+    static var debugArrowsActLikeSwipes: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "GratisDebugArrowsAsSwipes")
+        #else
+        false
+        #endif
+    }
+
     /// Extra options for the MPV player.
     ///
     /// MPV keeps each stretch of the file it has read and joins two of them when playback

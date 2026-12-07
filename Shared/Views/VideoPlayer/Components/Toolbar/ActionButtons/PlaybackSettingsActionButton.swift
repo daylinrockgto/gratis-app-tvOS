@@ -72,6 +72,7 @@ extension VideoPlayer.PlaybackControls.Toolbar.ActionButtons {
                                 set: { newBitrate in
                                     guard newBitrate != playbackItem.configuration.requestedBitrate else { return }
 
+                                    GratisQuality.remember(newBitrate, for: playbackItem.baseItem)
                                     mediaSession.setBitrate(bitrate: newBitrate)
                                 }
                             )

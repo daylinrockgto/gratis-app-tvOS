@@ -129,8 +129,13 @@ extension VideoPlayer.PlaybackControls {
             .onEditingChanged { isEditing in
                 if isEditing {
                     viewState.beginScrub()
+                } else {
+                    // Gratis: a pan that ends where it began does not leave the buttons hidden.
+                    viewState.gratisScrubPanEnded()
                 }
             }
+            // Gratis: the focus engine sees a taller bar than is drawn.
+            .environment(\.gratisSliderFocusOutset, GratisPlayback.swipesWorkInPlayer ? GratisPlayback.progressFocusOutset : 0)
             .sliderContainerStyle(.capsule(showsProgressWhenUnfocused: false))
             .if(chapterSlider) { view in
                 if let chapters = mediaSession.item.chapters, chapters.isNotEmpty {

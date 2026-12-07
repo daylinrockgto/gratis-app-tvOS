@@ -85,6 +85,15 @@ final class UISliderContainer<Value: BinaryFloatingPoint>: UIControl {
 
         switch gestureRecognizer.state {
         case .began:
+            // Gratis: a pan that is not clearly sideways is a swipe towards something else.
+            let velocity = gestureRecognizer.velocity(in: self)
+
+            if GratisPlayback.swipesWorkInPlayer, abs(velocity.x) < abs(velocity.y) * GratisPlayback.scrubSidewaysRatio {
+                gestureRecognizer.isEnabled = false
+                gestureRecognizer.isEnabled = isScrollingEnabled
+                return
+            }
+
             stopDecelerating()
             onEditingChanged(true)
             panStartValue = value.wrappedValue

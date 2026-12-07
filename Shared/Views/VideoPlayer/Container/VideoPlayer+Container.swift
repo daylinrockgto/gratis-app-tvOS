@@ -807,6 +807,8 @@ extension VideoPlayer {
             GratisPlayerFocusGuard.playerDidAppear(self) { [weak self] in
                 self?.viewState.gratisNothingCanTakeFocus ?? false
             }
+            // Gratis: swipes on the remote work in the player, and it opens with focus on the progress bar.
+            GratisPlayerTouch.playerDidAppear(self, isFirstAppearance: !didInitiallyAppear)
             #endif
 
             if !didInitiallyAppear {
@@ -1054,6 +1056,7 @@ extension VideoPlayer {
             #if os(tvOS)
             // Gratis: focus is free to go back to the page behind as the player leaves.
             GratisPlayerFocusGuard.playerWillDisappear(self)
+            GratisPlayerTouch.playerWillDisappear(self)
             #endif
 
             isDismissing = false
