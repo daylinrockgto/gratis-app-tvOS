@@ -22,7 +22,8 @@ import SwiftUI
 /// Rows are built the moment they come near. They are only swapped out once the page has been still for
 /// `rest`, because taking a view away while a press is held makes tvOS drop the held press.
 ///
-/// A row that comes back starts at its first card.
+/// A row that comes back is scrolled to the card focus left it on. Only that card's id is kept for each row,
+/// not the row's views. See `GratisRowPosition`.
 @MainActor
 @Observable
 final class GratisRowWindow {
@@ -49,6 +50,9 @@ final class GratisRowWindow {
     private var heights: [String: CGFloat] = [:]
     @ObservationIgnored
     private var trim: Task<Void, Never>?
+    /// The card focus was last on in each row, by the row's id.
+    @ObservationIgnored
+    private var cards: [String: AnyHashable] = [:]
 
     func isBuilt(_ index: Int, id: String) -> Bool {
         if Self.alwaysBuilt.contains(id) {
@@ -68,6 +72,14 @@ final class GratisRowWindow {
 
     func note(height: CGFloat, of id: String) {
         heights[id] = height
+    }
+
+    func note(card: AnyHashable, in row: String) {
+        cards[row] = card
+    }
+
+    func card(in row: String) -> AnyHashable? {
+        cards[row]
     }
 
     func note(index: Int, isOnScreen: Bool) {
@@ -119,6 +131,7 @@ final class GratisRowWindow {
 
             if built != near {
                 built = near
+                GratisHomeStore.shared.noteFocus("rows built now: \(near.sorted().map(String.init).joined(separator: " "))")
             }
         }
     }

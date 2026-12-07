@@ -21,6 +21,10 @@ struct PosterHStack<
     let size: PosterDisplayType.Size
     let action: (Data.Element, Namespace.ID) -> Void
 
+    // Gratis: a home row built again is scrolled back to the card focus left it on.
+    @StateObject
+    private var gratisProxy = CollectionHStackProxy()
+
     private var layout: CollectionHStackLayout {
         #if os(tvOS)
         .grid(
@@ -51,11 +55,13 @@ struct PosterHStack<
                 action(item, namespace)
             }
         }
+        .proxy(gratisProxy)
         .clipsToBounds(false)
         .insets(horizontal: viewLayout.edgePadding)
         .itemSpacing(viewLayout.itemSpacing)
         .scrollBehavior(.continuousLeadingEdge)
         .contentInsetAdjustmentBehavior(.never)
         .withViewContext(.isThumb)
+        .modifier(GratisRowPosition(proxy: gratisProxy))
     }
 }
