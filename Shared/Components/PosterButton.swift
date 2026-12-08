@@ -58,11 +58,15 @@ struct PosterButton<Item: Poster>: View {
             size: size
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { overlay.posterStyle(displayType) }
+        .overlay {
+            if GratisDraws.cardOverlay.isOn {
+                overlay.posterStyle(displayType)
+            }
+        }
         .contentShape(.contextMenuPreview, Rectangle())
         .matchedTransitionSource(id: "item", in: namespace)
-        .subtleShadow()
-        .hoverEffect(.highlight)
+        .if(GratisDraws.cardShadow.isOn) { $0.subtleShadow() }
+        .if(GratisDraws.cardHover.isOn) { $0.hoverEffect(.highlight) }
     }
 
     @ContentBuilder

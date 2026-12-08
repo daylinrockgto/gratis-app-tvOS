@@ -125,6 +125,7 @@ private struct GratisHomePage: View {
                 Color.gratisInk
                     .ignoresSafeArea()
             }
+            .toolbar(GratisDraws.tabBar.isOn ? .automatic : .hidden, for: .tabBar)
             .onChange(of: isFocusOnCard, initial: true) { _, onCard in
                 guard onCard, !headingsTakeFocus else { return }
 

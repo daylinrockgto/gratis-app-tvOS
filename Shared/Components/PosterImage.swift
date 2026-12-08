@@ -58,7 +58,7 @@ struct PosterImage<Element: Poster>: View {
                         element.transform(image: image, displayType: displayType)
                     }
                     .placeholder { imageSource in
-                        if let blurHash = imageSource.blurHash {
+                        if GratisDraws.blurHash.isOn, let blurHash = imageSource.blurHash {
                             Image(
                                 blurHash: blurHash,
                                 size: .init(width: 8, height: 8)

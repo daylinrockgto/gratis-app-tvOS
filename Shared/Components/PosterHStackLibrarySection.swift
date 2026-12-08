@@ -81,7 +81,7 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                     .padding(.vertical, 8)
                     .backport
                     .glassEffect(
-                        isHeaderFocused ? .regular : .identity,
+                        isHeaderFocused && GratisDraws.headingGlass.isOn ? .regular : .identity,
                         in: .capsule
                     )
                     .animation(.easeInOut(duration: 0.15), value: isHeaderFocused)

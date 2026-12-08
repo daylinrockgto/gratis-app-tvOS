@@ -381,19 +381,24 @@ struct GratisBannerCard: View {
                 endPoint: .trailing
             )
             .frame(width: size.width * 0.7, height: size.height)
+            .opacity(GratisDraws.bannerFade.isOn ? 1 : 0)
 
-            text
+            if GratisDraws.bannerText.isOn {
+                text
+            }
         }
         .frame(width: size.width, height: size.height)
-        .clipShape(shape)
+        .if(GratisDraws.bannerClip.isOn) { $0.clipShape(shape) }
         .overlay {
             // Acid marks focus everywhere in Gratis.
-            shape
-                .strokeBorder(Color.gratisAcid, lineWidth: GratisBannerLayout.outlineWidth)
-                .opacity(isFocused ? 1 : 0)
+            if GratisDraws.bannerOutline.isOn {
+                shape
+                    .strokeBorder(Color.gratisAcid, lineWidth: GratisBannerLayout.outlineWidth)
+                    .opacity(isFocused ? 1 : 0)
+            }
         }
         .scaleEffect(isFocused ? GratisBannerLayout.focusScale : 1)
-        .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 30, y: 20)
+        .if(GratisDraws.bannerShadow.isOn) { $0.shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 30, y: 20) }
         .animation(.easeOut(duration: 0.2), value: isFocused)
         .animation(.easeInOut(duration: GratisBannerTrailer.fade), value: isTrailerShowing)
     }
