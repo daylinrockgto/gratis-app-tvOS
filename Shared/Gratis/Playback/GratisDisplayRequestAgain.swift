@@ -38,16 +38,28 @@ enum GratisDisplayRequestAgain {
     private static var checked: ObjectIdentifier?
     private static var task: Task<Void, Never>?
 
+    #if DEBUG
+    /// What this did for the title in the player, with the clock time of each step, for the debug report.
+    private(set) static var notes: [String] = []
+    #endif
+
+    private static func note(_ text: @autoclosure () -> String) {
+        #if DEBUG
+        notes.append(String(format: "%.2f ", Date().timeIntervalSince1970) + text())
+        #endif
+    }
+
     /// Call when a title is playing and its picture moves. Only the first call for a
     /// title does anything.
     ///
     /// - Parameters:
     ///   - title: The loaded title. Only its identity is kept.
-    ///   - frameRate: The title's frames a second, from its video stream.
+    ///   - frameRate: The title's frames a second as the player reads them from the file. The player's own
+    ///     request is built from the same number. The server's number can differ.
     ///   - isStillLoaded: Whether that title is still the one in the player.
     static func pictureMoves(
         title: AnyObject,
-        frameRate: Float?,
+        frameRate: Float,
         isStillLoaded: @escaping @MainActor () -> Bool
     ) {
         #if os(tvOS)
@@ -57,7 +69,12 @@ enum GratisDisplayRequestAgain {
 
         checked = id
 
-        guard let frameRate, frameRate > 1 else { return }
+        #if DEBUG
+        notes = []
+        #endif
+        note("playing at \(frameRate) frames a second, screen \(UIScreen.main.maximumFramesPerSecond)")
+
+        guard frameRate > 1 else { return }
 
         task?.cancel()
         task = Task { @MainActor in
@@ -70,9 +87,13 @@ enum GratisDisplayRequestAgain {
                   !manager.isDisplayModeSwitchInProgress,
                   let request = manager.preferredDisplayCriteria,
                   !fits(screen: UIScreen.main.maximumFramesPerSecond, frameRate: frameRate)
-            else { return }
+            else {
+                note("left alone, screen \(UIScreen.main.maximumFramesPerSecond)")
+                return
+            }
 
             manager.preferredDisplayCriteria = nil
+            note("cleared, screen \(UIScreen.main.maximumFramesPerSecond)")
 
             try? await Task.sleep(for: gap)
 
@@ -81,6 +102,7 @@ enum GratisDisplayRequestAgain {
             guard !Task.isCancelled, isStillLoaded(), manager.preferredDisplayCriteria == nil else { return }
 
             manager.preferredDisplayCriteria = request
+            note("asked again")
         }
         #endif
     }
