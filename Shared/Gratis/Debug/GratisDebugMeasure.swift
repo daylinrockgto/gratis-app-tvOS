@@ -244,6 +244,9 @@ enum GratisDebugMeasure {
         "requestedRange",
         "presentation",
         "isBuffering",
+        "requestedRate",
+        "screenFrames",
+        "playerFrames",
     ]
 
     private static func traceOn() {
@@ -312,6 +315,17 @@ enum GratisDebugMeasure {
 
         row.append(container.map { "\($0.viewState.presentation)" } ?? "none")
         row.append(Container.shared.mediaPlayerManager().currentSession?.playbackState.isBuffering ?? false)
+
+        if let criteria = manager?.preferredDisplayCriteria, criteria.responds(to: Selector(("refreshRate"))) {
+            row.append((criteria.value(forKey: "refreshRate") as? NSNumber)?.doubleValue ?? -1)
+        } else {
+            row.append(0.0)
+        }
+
+        row.append(UIScreen.main.maximumFramesPerSecond)
+
+        let mpv = (Container.shared.mediaPlayerManager().currentSession?.player as? MPVMediaPlayer)?.player
+        row.append(mpv?.mediaInformation.framesPerSecond ?? -1.0)
 
         samples.append(row)
 

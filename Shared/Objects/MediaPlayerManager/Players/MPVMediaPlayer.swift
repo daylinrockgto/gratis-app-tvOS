@@ -402,15 +402,6 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         // Gratis: MPV holds on one frame while the TV changes mode. Say so, as the native player does.
         state.isWaitingForDisplay = GratisDisplaySwitch.isInProgress
 
-        // Gratis: tvOS can miss a display request made as the player opens. Ask once more if it did.
-        if state.isPlaying, !state.isWaitingForDisplay, let item = loadedItem, let rate = information.framesPerSecond {
-            GratisDisplayRequestAgain.pictureMoves(
-                title: item,
-                frameRate: Float(rate),
-                isStillLoaded: { [weak self, weak item] in item != nil && self?.loadedItem === item }
-            )
-        }
-
         mediaSession?.playerDidUpdate(state, from: self)
 
         let observed: MediaSession.PlaybackRequestStatus = observedPaused ? .paused : .playing
@@ -424,6 +415,13 @@ extension MPVMediaPlayer: VideoMediaPlayer {
     private func updateMediaInformation(_ value: MPVMediaInformation, for item: MediaPlayerItem) {
         let tracksChanged = information.tracks != value.tracks
         information = value
+
+        // Gratis: the player's display request follows the frame rate it measures. tvOS can miss the right one.
+        GratisDisplayRequestAgain.watch(
+            title: item,
+            frameRate: { [weak self] in self?.player.mediaInformation.framesPerSecond },
+            isStillLoaded: { [weak self, weak item] in item != nil && self?.loadedItem === item }
+        )
 
         let size = value.presentationDimensions.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
 
