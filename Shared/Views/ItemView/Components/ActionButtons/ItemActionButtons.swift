@@ -93,7 +93,10 @@ struct ItemActionButtons: View {
         for provider: ItemContentGroupProvider,
         enabledTrailers: TrailerSelection
     ) -> Bool {
-        switch button {
+        // Gratis: the Apple TV app offers no item management, to any account.
+        guard GratisItemManagement.offers(button) else { return false }
+
+        return switch button {
         case .played:
             provider.item.canBePlayed
         case .favorited:
