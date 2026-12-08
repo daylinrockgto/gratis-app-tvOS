@@ -137,7 +137,7 @@ private struct GratisHomePage: View {
 
                 drawTheRest()
             }
-            .onPreferenceChange(GratisRowCountKey.self) { count in
+            .onChange(of: staging.rows, initial: true) { _, count in
                 rowsOnPage = count
             }
             .onChange(of: rowsOnPage) {

@@ -44,3 +44,25 @@ struct GratisRowPosition: ViewModifier {
         }
     }
 }
+
+#if os(tvOS)
+@MainActor
+extension CollectionHStack {
+
+    /// Focus that comes back into a home row lands on the card it left, not on the card nearest the one it came from.
+    ///
+    /// tvOS picks the nearest card each time focus enters a row. In a row that has been scrolled that is often
+    /// the card before the one focus left. The row keeps the card it last had focus on and takes focus there.
+    /// A row that `GratisRowWindow` built again has lost that, but `GratisRowPosition` has scrolled it so the
+    /// card is its leading card, so such a row takes focus on its leading card.
+    /// Rows anywhere but the home page are left as they are.
+    func gratisFocusReturn(window: GratisRowWindow?, row: String?) -> Self {
+        guard let window, let row else { return self }
+
+        return focusBehavior(
+            initial: window.card(in: row) == nil ? .automatic : .leading,
+            returning: .lastFocused
+        )
+    }
+}
+#endif

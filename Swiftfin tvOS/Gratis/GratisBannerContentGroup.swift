@@ -112,14 +112,16 @@ struct GratisBannerRow: View {
             }
             .scrollTargetLayout()
             .padding(.vertical, GratisBannerLayout.verticalPadding)
+            .padding(.trailing, GratisBannerLayout.roomAfterLastCard)
         }
         // The card with focus always comes to rest with its left edge on the page margin, whichever way
-        // focus came from. The room after the last card lets it reach the margin too.
-        .contentMargins(.leading, GratisBannerLayout.pageMargin, for: .scrollContent)
-        .contentMargins(.trailing, GratisBannerLayout.roomAfterLastCard, for: .scrollContent)
+        // focus came from. The row itself starts on the margin and is not clipped, and the room after the
+        // last card lets it reach the margin too. Content margins are not used for this: inside the home
+        // page's focus scope they were handed to the page's own scroll view, which slid the page sideways.
         .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
         .scrollIndicators(.hidden)
+        .padding(.leading, GratisBannerLayout.pageMargin)
         .focusSection()
         .onChange(of: focusedID) { oldValue, newValue in
             focusChanged(to: newValue)

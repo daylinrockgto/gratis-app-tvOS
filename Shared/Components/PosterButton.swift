@@ -65,7 +65,8 @@ struct PosterButton<Item: Poster>: View {
         }
         .contentShape(.contextMenuPreview, Rectangle())
         .matchedTransitionSource(id: "item", in: namespace)
-        .if(GratisDraws.cardShadow.isOn) { $0.subtleShadow() }
+        // Gratis: the same shadow from a picture drawn once. See `GratisCardShadow`.
+        .if(GratisDraws.cardShadow.isOn) { $0.gratisCardShadow() }
         .if(GratisDraws.cardHover.isOn) { $0.hoverEffect(.highlight) }
     }
 
