@@ -25,6 +25,8 @@ import UIKit
 /// - `gratis.debug.displayTryAgain` clears the request that is there and makes it again two
 ///   seconds later, to tell a request tvOS will not act on from one made too early.
 /// - `gratis.debug.displayTryClear` clears the request.
+/// - `gratis.debug.displayTryNudge` asks for a rate no display mode has and puts the request that was
+///   there straight back, with no clear between. `displayTryNudgeSlow` waits half a second between the two.
 @MainActor
 enum GratisDebugDisplayTry {
 
@@ -52,7 +54,8 @@ enum GratisDebugDisplayTry {
         .init(name: "hevc 2160p 10 bit BT.709 60", codec: kCMVideoCodecType_HEVC, width: 3840, height: 2160, rate: 60, depth: 10),
     ]
 
-    static let commands = variants.indices.map { "displayTry\($0)" } + ["displayTryAgain", "displayTryClear"]
+    static let commands = variants.indices.map { "displayTry\($0)" }
+        + ["displayTryAgain", "displayTryClear", "displayTryNudge", "displayTryNudgeSlow"]
 
     private static var last: [String: Any] = [:]
 
@@ -81,6 +84,27 @@ enum GratisDebugDisplayTry {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                 manager.preferredDisplayCriteria = criteria
                 note("again: asked again")
+            }
+
+        case "displayTryNudge", "displayTryNudgeSlow":
+            // A request for a rate no display mode has, then the request that was there. With no clear between.
+            guard let criteria = manager.preferredDisplayCriteria, let format = format(for: variants[0]) else {
+                note("nudge: there was no request to make again")
+                return
+            }
+
+            manager.preferredDisplayCriteria = AVDisplayCriteria(refreshRate: 21, formatDescription: format)
+
+            if command == "displayTryNudge" {
+                manager.preferredDisplayCriteria = criteria
+                note("nudge: another rate and back at once")
+            } else {
+                note("nudge: another rate")
+
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                    manager.preferredDisplayCriteria = criteria
+                    note("nudge: back after half a second")
+                }
             }
 
         default:

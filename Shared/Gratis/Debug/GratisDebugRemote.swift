@@ -330,6 +330,7 @@ enum GratisDebugRemote {
         }
 
         value["tried"] = GratisDebugDisplayTry.describe()
+        value["again"] = GratisDisplayRequestAgain.notes
 
         return value
     }
