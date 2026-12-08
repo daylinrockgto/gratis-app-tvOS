@@ -246,6 +246,7 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         loadedItem = nil
         loadGeneration = nil
+        GratisDisplayRequestAgain.stopped()
 
         cancelSeek()
 
@@ -414,6 +415,13 @@ extension MPVMediaPlayer: VideoMediaPlayer {
     private func updateMediaInformation(_ value: MPVMediaInformation, for item: MediaPlayerItem) {
         let tracksChanged = information.tracks != value.tracks
         information = value
+
+        // Gratis: the player's display request follows the frame rate it measures. tvOS can miss the right one.
+        GratisDisplayRequestAgain.watch(
+            title: item,
+            frameRate: { [weak self] in self?.player.mediaInformation.framesPerSecond },
+            isStillLoaded: { [weak self, weak item] in item != nil && self?.loadedItem === item }
+        )
 
         let size = value.presentationDimensions.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
 
