@@ -76,6 +76,9 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/SubtitleActionButton.swift` | A subtitle track picked in the player's menu turns subtitles on |
 | `Shared/Views/VideoPlayer/Components/MPVVideoPlayerView.swift` | The subtitle lines are told how much room the controls need, through `GratisSubtitleLift` |
 | `Shared/Views/VideoPlayer/Components/TextSubtitleOverlay.swift` | The subtitle lines take their margins from Gratis while the controls are up |
+| `Shared/Views/ItemView/Components/ActionButtons/ItemActionButtons.swift` | One guard at the top of `isAvailable` asks `GratisItemManagement.swift` whether the app offers the action at all. On Apple TV that removes Refresh metadata, Subtitles (the search that downloads a subtitle file to the server) and Delete from a title's menu and bar, for every account |
+| `Shared/Coordinators/Navigation/NavigationRoute/NavigationRoute+Settings.swift` | The two action button pickers in Settings list `GratisItemManagement.offered`, so an action the Apple TV app does not offer cannot be picked |
+| `Shared/Views/SettingsView/CustomizeSettings/Components/ItemSection.swift` | The two pickers read and write the stored choice through `GratisItemManagement.offered(_:)`. A choice stored by an earlier build still holds the removed actions, and they are not shown or kept |
 
 ## Gratis features
 
@@ -102,6 +105,7 @@ List each finished feature with the milestone it belongs to.
 | The MPV player reports the wait while tvOS switches display mode at the start of an item | M4 | Works on a real Apple TV on 2026-12-03, read from the player's report. It changes what the app knows, not how long the wait is. See Playback notes |
 
 | The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. The banner card focus rests on plays its trailer with no sound. If the server's rows cannot be had, the stock home is drawn | M5 | Done. Closed on 2026-12-05. Every M5 check that a tool can run passed on the real Apple TV with real remote presses, the last of them on 2026-12-05 on the build that was merged. Nobody held a remote, watched the screen or listened. See Home page |
+| The Apple TV app offers no item management. A title's menu and bar never show Refresh metadata, Subtitles (the search that downloads a subtitle file to the server) or Delete, to any account, admins included, and Settings cannot add them back. Playing, the playback menu, marking as played, favourites, trailers and shuffle stay. The iPhone and iPad app keeps upstream's behaviour | M6 | Builds for the Apple TV and for both Simulators on 2026-12-08. Not yet checked on a device |
 
 ## Server preset
 

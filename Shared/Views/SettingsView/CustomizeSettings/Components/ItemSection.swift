@@ -58,13 +58,13 @@ extension CustomizeSettingsView {
                 Section(L10n.buttons) {
                     ChevronButton(L10n.barButtons) {
                         router.route(to: .itemActionBarButtonSelector(
-                            selectedButtonsBinding: $barActionButtons
+                            selectedButtonsBinding: GratisItemManagement.offered($barActionButtons)
                         ))
                     }
 
                     ChevronButton(L10n.menuButtons) {
                         router.route(to: .itemActionMenuButtonSelector(
-                            selectedButtonsBinding: $menuActionButtons
+                            selectedButtonsBinding: GratisItemManagement.offered($menuActionButtons)
                         ))
                     }
                 }

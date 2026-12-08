@@ -40,14 +40,14 @@ extension NavigationRoute {
 
     static func itemActionBarButtonSelector(selectedButtonsBinding: Binding<[ItemActionButton]>) -> NavigationRoute {
         NavigationRoute(id: "itemActionBarButtonSelector") {
-            OrderedSectionSelectorView(selection: selectedButtonsBinding, sources: ItemActionButton.allCases)
+            OrderedSectionSelectorView(selection: selectedButtonsBinding, sources: GratisItemManagement.offered)
                 .navigationTitle(L10n.barButtons.localizedCapitalized)
         }
     }
 
     static func itemActionMenuButtonSelector(selectedButtonsBinding: Binding<[ItemActionButton]>) -> NavigationRoute {
         NavigationRoute(id: "itemActionMenuButtonSelector") {
-            OrderedSectionSelectorView(selection: selectedButtonsBinding, sources: ItemActionButton.allCases)
+            OrderedSectionSelectorView(selection: selectedButtonsBinding, sources: GratisItemManagement.offered)
                 .navigationTitle(L10n.menuButtons.localizedCapitalized)
         }
     }
