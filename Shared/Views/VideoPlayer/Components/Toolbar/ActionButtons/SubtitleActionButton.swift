@@ -90,7 +90,10 @@ extension VideoPlayer.PlaybackControls.Toolbar.ActionButtons {
         private func trackIndex(secondary: Bool) -> Binding<Int> {
             Binding(
                 get: { playbackItem.subtitleTrackIndex(secondary: secondary) },
-                set: { playbackItem.setSubtitleTrack(index: $0, secondary: secondary) }
+                set: {
+                    playbackItem.setSubtitleTrack(index: $0, secondary: secondary)
+                    playbackItem.gratisPickedSubtitleTrack(index: $0)
+                }
             )
         }
 

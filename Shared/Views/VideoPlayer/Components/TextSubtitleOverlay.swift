@@ -43,6 +43,9 @@ private struct TextSubtitleOverlayContent: View {
     @AdaptiveLayout
     private var viewLayout
 
+    @Environment(\.gratisSubtitleInsets)
+    private var gratisInsets
+
     @State
     private var captionStyle = Self.currentSystemStyle
 
@@ -74,6 +77,7 @@ private struct TextSubtitleOverlayContent: View {
             videoFrame: videoLayout.videoFrame(in:),
             placementPolicy: .primaryAuthored,
             automaticPlacement: .container,
+            insets: gratisInsets,
             spacing: pointSize * 0.25
         ) { region in
             CaptionText(

@@ -11,8 +11,10 @@ import JellyfinAPI
 
 enum PlaybackBitrate: Int, CaseIterable, Displayable, Storable {
 
-    case auto = 0
+    // Gratis: Maximum is listed first. A list opens with focus on its first entry,
+    // so a stray Select picks Maximum and not Auto.
     case max = 360_000_000
+    case auto = 0
     case mbps120 = 120_000_000
     case mbps80 = 80_000_000
     case mbps60 = 60_000_000
@@ -63,8 +65,8 @@ enum PlaybackBitrate: Int, CaseIterable, Displayable, Storable {
 
     /// Bitrates for video files
     static let videoBitrates: [PlaybackBitrate] = [
-        .auto,
         .max,
+        .auto,
         .mbps120,
         .mbps80,
         .mbps60,
