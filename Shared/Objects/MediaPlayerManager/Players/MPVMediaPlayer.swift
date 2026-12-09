@@ -122,6 +122,13 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         // Gratis: every title starts with its subtitles shown. The player library keeps a hidden track hidden across files.
         GratisSubtitleHide.reset(player)
 
+        // Gratis: on Apple TV, ask tvOS for the title's display mode from the server's frame rate before the file opens.
+        GratisDisplayRequestFirst.request(
+            for: item,
+            outputUsesHDR: player.videoOutput == .sampleBuffer && player.configuration.hdrPolicy != .disabled,
+            showsDolbyVision: player.videoOutput == .sampleBuffer
+        )
+
         player.load(
             item.url,
             playAutomatically: mediaSession?.playbackRequestStatus == .playing,
@@ -168,6 +175,8 @@ extension MPVMediaPlayer: VideoMediaPlayer {
     func stop() {
         clearItem()
         player.stop()
+        // Gratis: takes back the early display request if the player never made its own.
+        GratisDisplayRequestFirst.stopped()
     }
 
     func seek(_ request: PlaybackTimeline.Seek) {
