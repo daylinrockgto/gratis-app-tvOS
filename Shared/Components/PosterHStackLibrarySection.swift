@@ -81,7 +81,7 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                     .padding(.vertical, 8)
                     .backport
                     .glassEffect(
-                        isHeaderFocused ? .regular : .identity,
+                        isHeaderFocused && GratisDraws.headingGlass.isOn ? .regular : .identity,
                         in: .capsule
                     )
                     .animation(.easeInOut(duration: 0.15), value: isHeaderFocused)
@@ -123,13 +123,17 @@ where Library.Element: LibraryElement, Library.Element: Poster {
     var body: some View {
         if viewModel.elements.isNotEmpty {
             ContentGroupSection {
-                PosterHStack(
-                    elements: viewModel.elements.elements,
-                    displayType: group.posterDisplayType,
-                    size: group.posterSize
-                ) { element, namespace in
-                    element.libraryDidSelectElement(router: router, in: namespace)
+                // Gratis: the cards are not built again when only this row's focus state changed.
+                GratisSteadyRow(key: GratisRowKey(viewModel.elements.elements, group.posterDisplayType, group.posterSize)) {
+                    PosterHStack(
+                        elements: viewModel.elements.elements,
+                        displayType: group.posterDisplayType,
+                        size: group.posterSize
+                    ) { element, namespace in
+                        element.libraryDidSelectElement(router: router, in: namespace)
+                    }
                 }
+                .equatable()
                 .withViewContext(.isThumb)
                 // Gratis: a card knows its row, so focus can return to the card a film was started from.
                 .environment(\.gratisHomeRowID, group.id)

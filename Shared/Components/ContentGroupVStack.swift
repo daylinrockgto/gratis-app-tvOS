@@ -32,14 +32,26 @@ struct ContentGroupVStack: View {
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) {
             // Gratis: only the rows up to the limit, while there is one.
-            ForEach((rowStaging?.limit).map { Array(groups.prefix($0)) } ?? groups, id: \.id) { group in
-                makeGroupBody(group)
-                    .eraseToAnyView()
-                    .coordinatedFocus(group.id)
+            let shown = (rowStaging?.limit).map { Array(groups.prefix($0)) } ?? groups
+
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, group in
+                // Gratis: a row far from the screen is an empty space of its height. See `GratisRowWindow`.
+                GratisWindowedRow(
+                    id: group.id,
+                    index: index,
+                    content: makeGroupBody(group)
+                        .eraseToAnyView()
+                        .coordinatedFocus(group.id)
+                )
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        // Gratis: tells the home page on Apple TV that its rows are here and how many there are.
+        // Gratis: tells the home page on Apple TV that its rows are here and how many there are. The home
+        // page reads the count from `rowStaging`, because its rows sit in a focus scope and a preference
+        // stops there. The preference is kept for a page whose rows are not in a scope.
         .preference(key: GratisRowCountKey.self, value: groups.count)
+        .onChange(of: groups.count, initial: true) {
+            rowStaging?.rows = groups.count
+        }
     }
 }

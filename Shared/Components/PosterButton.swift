@@ -58,11 +58,16 @@ struct PosterButton<Item: Poster>: View {
             size: size
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay { overlay.posterStyle(displayType) }
+        .overlay {
+            if GratisDraws.cardOverlay.isOn {
+                overlay.posterStyle(displayType)
+            }
+        }
         .contentShape(.contextMenuPreview, Rectangle())
         .matchedTransitionSource(id: "item", in: namespace)
-        .subtleShadow()
-        .hoverEffect(.highlight)
+        // Gratis: the same shadow from a picture drawn once. See `GratisCardShadow`.
+        .if(GratisDraws.cardShadow.isOn) { $0.gratisCardShadow() }
+        .if(GratisDraws.cardHover.isOn) { $0.hoverEffect(.highlight) }
     }
 
     @ContentBuilder

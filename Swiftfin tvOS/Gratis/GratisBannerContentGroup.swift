@@ -112,14 +112,16 @@ struct GratisBannerRow: View {
             }
             .scrollTargetLayout()
             .padding(.vertical, GratisBannerLayout.verticalPadding)
+            .padding(.trailing, GratisBannerLayout.roomAfterLastCard)
         }
         // The card with focus always comes to rest with its left edge on the page margin, whichever way
-        // focus came from. The room after the last card lets it reach the margin too.
-        .contentMargins(.leading, GratisBannerLayout.pageMargin, for: .scrollContent)
-        .contentMargins(.trailing, GratisBannerLayout.roomAfterLastCard, for: .scrollContent)
+        // focus came from. The row itself starts on the margin and is not clipped, and the room after the
+        // last card lets it reach the margin too. Content margins are not used for this: inside the home
+        // page's focus scope they were handed to the page's own scroll view, which slid the page sideways.
         .scrollTargetBehavior(.viewAligned)
         .scrollClipDisabled()
         .scrollIndicators(.hidden)
+        .padding(.leading, GratisBannerLayout.pageMargin)
         .focusSection()
         .onChange(of: focusedID) { oldValue, newValue in
             focusChanged(to: newValue)
@@ -381,19 +383,24 @@ struct GratisBannerCard: View {
                 endPoint: .trailing
             )
             .frame(width: size.width * 0.7, height: size.height)
+            .opacity(GratisDraws.bannerFade.isOn ? 1 : 0)
 
-            text
+            if GratisDraws.bannerText.isOn {
+                text
+            }
         }
         .frame(width: size.width, height: size.height)
-        .clipShape(shape)
+        .if(GratisDraws.bannerClip.isOn) { $0.clipShape(shape) }
         .overlay {
             // Acid marks focus everywhere in Gratis.
-            shape
-                .strokeBorder(Color.gratisAcid, lineWidth: GratisBannerLayout.outlineWidth)
-                .opacity(isFocused ? 1 : 0)
+            if GratisDraws.bannerOutline.isOn {
+                shape
+                    .strokeBorder(Color.gratisAcid, lineWidth: GratisBannerLayout.outlineWidth)
+                    .opacity(isFocused ? 1 : 0)
+            }
         }
         .scaleEffect(isFocused ? GratisBannerLayout.focusScale : 1)
-        .shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 30, y: 20)
+        .if(GratisDraws.bannerShadow.isOn) { $0.shadow(color: .black.opacity(isFocused ? 0.5 : 0), radius: 30, y: 20) }
         .animation(.easeOut(duration: 0.2), value: isFocused)
         .animation(.easeInOut(duration: GratisBannerTrailer.fade), value: isTrailerShowing)
     }

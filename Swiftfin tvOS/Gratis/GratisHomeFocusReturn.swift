@@ -202,14 +202,24 @@ private struct GratisHomeCard: ViewModifier {
     @Environment(\.gratisHomeRowID)
     private var rowID
 
+    @Environment(\.gratisRowWindow)
+    private var window
+
     let id: AnyPoster.ID
+    /// The id the row itself knows the card by.
+    let rowElementID: AnyHashable
     let title: String
 
     @ContentBuilder
     func body(content: Content) -> some View {
         if let focusReturn {
             content
-                .modifier(Asked(focusReturn: focusReturn, card: .poster(id, row: rowID), title: title))
+                .modifier(Asked(focusReturn: focusReturn, card: .poster(id, row: rowID), title: title) {
+                    // The row remembers the card, so it can come back at it when it is built again.
+                    if let rowID {
+                        window?.note(card: rowElementID, in: rowID)
+                    }
+                })
         } else {
             content
         }
@@ -222,6 +232,7 @@ private struct GratisHomeCard: ViewModifier {
 
         let card: GratisHomeFocusReturn.Card
         let title: String
+        let tookFocus: () -> Void
 
         @FocusState
         private var isFocused: Bool
@@ -233,6 +244,7 @@ private struct GratisHomeCard: ViewModifier {
                 .onChange(of: isFocused) { _, isFocused in
                     if isFocused {
                         focusReturn.took(card, title: title)
+                        tookFocus()
                     } else {
                         focusReturn.lost(card)
                     }
@@ -251,6 +263,6 @@ extension View {
     /// See `GratisHomeFocusReturn`. Does nothing off the Gratis home page.
     @ContentBuilder
     func gratisHomeCard(_ item: some Poster) -> some View {
-        modifier(GratisHomeCard(id: AnyPoster(item).id, title: item.displayTitle))
+        modifier(GratisHomeCard(id: AnyPoster(item).id, rowElementID: AnyHashable(item.id), title: item.displayTitle))
     }
 }

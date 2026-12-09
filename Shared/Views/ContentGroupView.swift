@@ -6,6 +6,7 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import CollectionHStack
 import Defaults
 import FactoryKit
 import Foundation
@@ -21,6 +22,10 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
 
     @Environment(\.frameForParentView)
     private var frameForParentView
+
+    // Gratis: set on the Apple TV home page only.
+    @Environment(\.gratisRowWindow)
+    private var gratisRowWindow
 
     @AdaptiveLayout
     private var viewLayout
@@ -43,8 +48,36 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
         _viewModel = StateObject(wrappedValue: ContentGroupViewModel(provider: provider))
     }
 
+    // Gratis: on the Apple TV home page the rows sit in the row package's focus scope, as a title's page
+    // already does, so focus that comes back into a row lands on the card it left. See `gratisFocusReturn`.
     @ContentBuilder
     private var contentView: some View {
+        #if os(tvOS)
+        if gratisRowWindow != nil {
+            // The scope has no safe area of its own. It fills the screen, and the page inside is given back
+            // the bottom safe area it had, so rows rest where they did and still show to the screen's edge.
+            GeometryReader { page in
+                CollectionHStackFocusScope {
+                    scrollContent
+                        .safeAreaPadding(.bottom, page.safeAreaInsets.bottom)
+                }
+            }
+            .ignoresSafeArea(
+                .container,
+                edges: viewLayout
+                    .scrollContentEdges(extendsTop: viewLayout.isLarge || contentGroupOptions.contains(.ignoreSafeAreaTop))
+                    .union(.bottom)
+            )
+        } else {
+            scrollContent
+        }
+        #else
+        scrollContent
+        #endif
+    }
+
+    @ContentBuilder
+    private var scrollContent: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {

@@ -18,14 +18,18 @@ struct FocusedPosterCinematicBackgroundView: View {
     @FocusedValue(\.focusedPoster)
     private var focusedPoster
 
+    // Gratis: no picture behind a page that covers it, and a small one elsewhere. See `GratisPageBackground`.
+    @FocusedValue(\.gratisPlainBackground)
+    private var gratisPlainBackground
+
     @ContentBuilder
     var body: some View {
         if isCinematicBackgroundEnabled {
             FadeContentTransitionView(
-                item: focusedPoster,
+                item: GratisPageBackground.poster(focusedPoster, plain: gratisPlainBackground),
                 debounce: 0.5
             ) { item in
-                ImageView(item?.imageSources(for: .landscape, environment: .init(viewContext: .isBackdrop)) ?? [])
+                ImageView(item?.imageSources(for: .landscape, environment: GratisPageBackground.environment) ?? [])
                     .failure {
                         EmptyView()
                     }

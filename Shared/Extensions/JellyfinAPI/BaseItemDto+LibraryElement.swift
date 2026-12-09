@@ -100,7 +100,8 @@ private struct BaseItemDtoLibraryGridElement: View {
     var body: some View {
         PosterButton(
             item: item,
-            displayType: resolvedLibraryStyle.posterDisplayType
+            displayType: resolvedLibraryStyle.posterDisplayType,
+            size: GratisPosterSizes.libraryGrid(resolvedLibraryStyle.posterDisplayType)
         ) { namespace in
             if let action {
                 action()

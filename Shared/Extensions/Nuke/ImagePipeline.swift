@@ -70,10 +70,12 @@ extension ImagePipeline.Swiftfin {
         let dataLoader = DataLoader(
             configuration: .swiftfin
         )
-        dataLoader.delegate = URLSessionProxyDelegate(
-            logger: NetworkLogger.swiftfin(),
-            delegate: nil
-        )
+        if GratisLogging.recordsPictures {
+            dataLoader.delegate = URLSessionProxyDelegate(
+                logger: NetworkLogger.swiftfin(),
+                delegate: nil
+            )
+        }
         config.dataLoader = dataLoader
     }
 
@@ -85,10 +87,12 @@ extension ImagePipeline.Swiftfin {
         let dataLoader = DataLoader(
             configuration: .swiftfin
         )
-        dataLoader.delegate = URLSessionProxyDelegate(
-            logger: NetworkLogger.swiftfin(),
-            delegate: nil
-        )
+        if GratisLogging.recordsPictures {
+            dataLoader.delegate = URLSessionProxyDelegate(
+                logger: NetworkLogger.swiftfin(),
+                delegate: nil
+            )
+        }
         config.dataLoader = dataLoader
     }
 

@@ -37,9 +37,15 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Extensions/JellyfinAPI/JellyfinClient.swift` | The name the app gives the server is Gratis and the platform, `Gratis tvOS` on Apple TV, where upstream sends Swiftfin. |
 | `Shared/SwiftfinStore/SwiftinStore+UserState.swift` | Deleting a user from the app also asks the server to end that session. Upstream removes the user and leaves the token valid on the server. |
 | `Shared/Resources/PrivacyInfo.xcprivacy` | States no tracking and no collected data, and adds the reason for reading system uptime, which two packages do. |
-| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows |
-| `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing |
-| `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads |
+| `Shared/Components/PosterHStackLibrarySection.swift` | A row's heading button reads `gratisRowHeadingsTakeFocus` from the environment and cannot take focus while it is false. It is true everywhere but the Apple TV home page. The row also hands its id to its cards as `gratisHomeRowID`, so the home page can tell apart two cards of one title in two rows. The row's cards sit inside `GratisSteadyRow`, so they are not built again when only the row's focus state changed. A debug build can leave out the glass behind a heading with `-GratisDebugDrawsOff headingGlass` |
+| `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing. The card's soft shadow is `gratisCardShadow()`: on Apple TV a picture of the shadow drawn once and stretched under the card, in place of upstream's live shadow, which cost the render server one offscreen pass for every card on every frame. iPhone and iPad keep upstream's shadow. A debug build can leave out the shadow, the focus effect or what is drawn over the picture with the launch argument `-GratisDebugDrawsOff`, to measure each. A Release build compiles that out |
+| `Shared/Components/PosterHStack.swift` | A row of cards holds a `CollectionHStackProxy` and hands it to `GratisRowPosition`, which scrolls a home row on Apple TV back to the card focus left it on when the row is built again. Everywhere else it does nothing. On the Apple TV home page it also tells the row where focus goes when it comes back into the row, with `gratisFocusReturn`: the card focus left |
+| `Shared/Components/PosterImage.swift` | One condition: a debug build can leave out the blurred placeholder under a picture with `-GratisDebugDrawsOff blurHash`, to measure it. A Release build compiles that out |
+| `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads. Each row is wrapped in `GratisWindowedRow`, which does nothing unless `gratisRowWindow` is in the environment, and only the Apple TV home page puts it there. The row count is also written into `gratisRowStaging`, because a preference does not cross the focus scope the home page's rows now sit in |
+| `Shared/Views/ContentGroupView.swift` | On the Apple TV home page only, the page's scroll view sits inside the row package's `CollectionHStackFocusScope`, as a title's page already does upstream. Without it the rows' own rule for where focus lands is never asked, and focus coming back up into a scrolled row lands on the card nearest the heading. The scope has no safe area, so it fills the screen and the page inside is given the bottom safe area back. Every other page that uses this view is unchanged |
+| `Shared/Components/FocusedPosterCinematicBackgroundView.swift` | The blurred picture behind a library page on Apple TV. It asks `GratisPageBackground` which card to show and at what size: a 320 point picture in place of the stored backdrop, and none while focus is in a page that draws its own background |
+| `Shared/Extensions/JellyfinAPI/BaseItemDto+LibraryElement.swift` | One line: a card in a library grid asks for its picture at the size `GratisPosterSizes` gives. On Apple TV that is 290 points for a portrait or square card. Everywhere else it is upstream's size |
+| `Shared/Extensions/Nuke/ImagePipeline.swift` | The two picture loaders only record their downloads in the log store when `GratisLogging.recordsPictures` is true, and it is false |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
@@ -48,7 +54,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
-| `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art |
+| `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art. The tile's shadow is `gratisCardShadow()`, as on a card |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
 | `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis |
 | `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version is 1.0 and its build 2. Upstream's 1.4.1 and 70 meant nothing for Gratis. Build 1 went to TestFlight on 2026-12-05. The build number goes up by one for each upload |
@@ -1267,6 +1273,175 @@ So the screensaver starts over the home page, between 14 and 15 minutes after th
 - The Recently Added and Recently Played switches in the fallback. The stock provider is called as it is, so they should apply. They were not toggled.
 - The iPhone and iPad home. Its code path is not changed. It was not looked at.
 - A real plugin that is off and a real slow server. Only the debug switches were used, because the server is never changed for a test.
+
+## Browsing speed
+
+Work of 2026-12-06 on the branch `gratis/smooth-browsing`, after a night with build 1.0 (1) in which the home page, Movies and Shows felt slow to move around. Everything here was measured in the tvOS Simulator on the Mac with real remote presses. None of it has been measured on the Apple TV yet, and the Simulator cannot record animation hitches, so the numbers are main thread time from the Time Profiler and counts the debug build keeps. The Apple TV numbers on a Release build are still owed, before and after.
+
+### What was suspected and what the counts showed
+
+| Suspect | Result | Proof |
+| --- | --- | --- |
+| Every press rebuilds the home page, because the page reads the card with focus at its root | Mostly not true | A Left or Right press runs the page body once and the content view body once, and no row, card or picture. Counted by `GratisDebugBodyCount` |
+| An Up or Down press rebuilds cards | True | One press ran 1 or 2 row bodies and built 8 to 16 cards again. The row holds a focus state, and its body hands the collection a new copy of the same cards |
+| Library posters are decoded far larger than they are drawn | True for the library grids only | Movies and Shows decoded posters at 1000 by 1500 pixels for cards 254 points wide, 508 pixels. Home rows were already 520 by 780 for cards 222 points wide |
+| Every picture is written to the log store | True | The Simulator's store held 20,203 requests, 1,693 of them pictures, in 210 MB |
+| The page background | Found while counting | Each time focus rested half a second on a card, the title's backdrop was downloaded as stored and decoded, up to 3840 by 2160 pixels, about 33 MB, to sit under a blur. Six Down presses decoded four of them. The home page did this too, behind its ink background, where the picture is never seen |
+| The cost of a move grows with the whole page | True, and the largest | See below |
+
+### Why a vertical move on the home page was slow
+
+Six single Down presses on the home page kept the main thread busy for 4.9 s in the Simulator, about 0.7 s in every second. Six Right presses cost 1.1 s, most of it the press tool. Symbols for the system frames, read from the running process, show where the time goes: `_UIHostingView.layoutSubviews`, then `ViewGraph.updateOutputs`, with `_UIHostingView.updateTransform` beside it. None of the app's own code is in 98 percent of the samples.
+
+Every card on a page lives in its own hosted view. When the page scrolls, every hosted view is told its place on screen changed and runs a layout pass, on every frame, whether the card is on screen or not. The home page built all of its rows at once, about 18 rows and 128 cards. With the page cut to four rows for a test, the same presses cost a quarter. With plain grey cards the cost halved. None of the card's own modifiers made a difference when removed one at a time.
+
+The library grids do not have this problem. A grid is one collection that only keeps the cards on screen, about 24, and a held Down there costs 0.1 to 0.15 s of main thread in every second.
+
+### The fixes
+
+| Fix | Where | Measured in the Simulator |
+| --- | --- | --- |
+| Library grid posters at the drawn size | `GratisPosterSizes.swift` | Decoded size 580 by 870 pixels, was 1000 by 1500. About a third of the memory for each poster |
+| Pictures not written to the log store | `GratisLogging.swift` | After a browse that downloaded every grid poster again, the store had 61 more requests and no more pictures |
+| Small page background, none behind home | `GratisPageBackground.swift` | Six Down presses on home decode no picture, were four of 3840 by 2160. On Movies they decode 640 by 360 |
+| A row's cards stay as they are when only its focus state changed | `GratisSteadyRow.swift` | Cards built again by one Up or Down press: none, were 8 to 16 |
+| Rows far from the screen are not built | `GratisRowWindow.swift` | Cards alive at rest 22 to 52, were 128. Six single Down presses 2.8 s of main thread, were 4.9 s. About 1 s of each figure is the press tool |
+
+### How the row window behaves
+
+- A row is built while it is within two rows of the row with focus or of a row on screen. Any other row is an empty space of the height the row last had, so the page keeps its length.
+- Rows are built the moment they come near. They are swapped out only after the page has been still for one second. Swapping a row out while a press was held made tvOS drop the held press, and focus stopped part way down the page. That was seen three times before the rule was added and not since.
+- An empty space can take focus, so focus sent far down the page in one step has somewhere to land. That path was not reached in any run.
+- A row that comes back is scrolled to the card focus left it on, as Netflix does. Each card tells the window when it takes focus and the window keeps that card's id for the row, one id a row and no views. `GratisRowPosition.swift` scrolls the row with no animation when it is built again. A card that has left the row since is not found and the row starts at its first card. A row within two rows of focus is never swapped out and keeps its place as before.
+- Seen in the Simulator with real presses on 2026-12-07: twelve Rights in Recently Added Movies, twelve Downs, a rest, then Up until back in the row. The app's notes show the row was built again, and the capture shows the card focus left as the row's leading card. Focus itself landed on the card before it and the row moved one card back. That is where tvOS puts focus on the way up into any scrolled row, and a row that was never swapped out does the same on `main`. Fixed on 2026-12-08, see "Focus coming back up into a scrolled row" below.
+- A held Down still costs the same main thread time as before, because rows are built as it goes and none are swapped out until it ends.
+- The banner is never swapped out.
+
+### Checked in the Simulator with real presses, on the final build
+
+- Launch: focus on the first banner card, 22 cards alive.
+- Five Downs, then Up: Up reaches the row's heading, Up again reaches a card in the row above.
+- Select on a card three to the right opens its page with focus on Play. Back returns focus to the same card.
+- Held Up for 6 s from the fifth row: focus on the first banner card.
+- Held Down for 6 s: focus on the last row, on its heading. Without the row window a held Down also ends on that heading.
+- Back from the bottom: the page is at the top with the banner and the first row drawn, focus on the Home tab. Down: the first banner card.
+- Captures were read for blank rows after each step. None.
+
+### Not checked
+
+- Anything on the Apple TV. Hitch time, memory and how the page feels there are not known.
+- A Release build. Every count needs a debug build.
+- The M5 checks that need playback: focus after a film ends, the trailer, the hold.
+- Focus landing on an empty space.
+- A row whose cards change while it is an empty space.
+- The iPhone and iPad app. It builds. The row window is not switched on there and the grid size is upstream's.
+- Whether the Logs screen in settings is missed without pictures in it.
+
+### The render side, measured on the Apple TV on 2026-12-08
+
+The numbers of 2026-12-07 on the Apple TV showed the app's own work for a frame halved by the fixes above while the render server's did not: 25 to 28 ms a frame with 57 to 68 offscreen passes, on a 16.7 ms budget. This is what was found and done about it. Every number here is from an xctrace recording on the Apple TV that launched a Release build with the debug report compiled in, signed in on Daylin's account for browsing only, with real remote presses and no Select.
+
+A debug build can now leave out one thing it draws at a time with the launch argument `-GratisDebugDrawsOff`, from the list in `GratisDebugDraws.swift`. Five single Downs from the banner, 0.8 s apart:
+
+| What was left out | Offscreen passes a frame (mean, median, most) | Render ms a frame (mean, most) | App update ms a frame (mean, most) |
+| --- | --- | --- | --- |
+| Nothing | 58.6, 68, 106 | 20.7, 50.6 | 30.6, 276.7 |
+| The card shadow | 5.5, 5, 13 | 7.0, 45.1 | 21.0, 163.8 |
+| The focus effect on a card | 69.3, 68, 109 | 25.0, 99.1 | 29.9, 182.2 |
+| Nothing, with the shadow drawn once | 5.4, 5, 13 | 6.5, 35.2 | 19.2, 145.2 |
+
+- The card shadow was about 53 of the 59 passes. Upstream gives every card `shadow(radius: 4, y: 2)`, and a live shadow makes the render server draw the card into a buffer of its own and blur it, once for every card in every frame in which the page moves.
+- The focus effect costs nothing.
+- The other suspects were then measured one at a time on the build with the shadow drawn once, the same five Downs, in lighter recordings (the Hitches and Display instruments only):
+
+| What was left out | Offscreen passes a frame (mean, median, most) | Render ms a frame (mean, most) |
+| --- | --- | --- |
+| Nothing, two recordings | 4.8 and 5.6, 5, 13 | 6.4 and 6.8, 33.9 |
+| The tab bar | 5.4, 5, 12 | 5.9, 23.8 |
+| The glass behind a row heading | 5.5, 5, 13 | 5.9, 28.3 |
+| What is drawn over a card's picture | 4.9, 5, 13 | 6.2, 19.2 |
+| The blurred placeholder | 5.5, 5, 13 | 5.9, 18.0 |
+| The banner's shadow, corners, fade, text and outline, all five together | 4.0, 5, 9 | 6.9, 21.0 |
+
+- None of them matters. Two recordings of the same build differ by 0.8 of a pass, and no suspect moves the mean by more than about 1.5 or the median at all. The 5 passes a frame that are left belong to none of the things on the list, and with them the render takes 6 to 7 ms of its 16.7 ms. The banner's five were left out together and not one by one, because together they change nothing that can be measured. So the 57 to 68 passes of 2026-12-07 were the card shadow, about 53 of them, and about 5 that are still there.
+
+`GratisCardShadow.swift` draws the same shadow once, as a small picture whose middle stretches, and puts it behind the card. Captures of the home page with the live shadow and with the drawn one were compared pixel by pixel around the cards' edges: the columns of pixels at a card's edge are the same, and in the capture of the second row 0.008 percent of pixels differ by more than 12 levels. On the ink background neither shadow can be seen.
+
+With the shadow drawn once the render fits its budget on the home page. What is left is the app's own work on the main thread when a row comes into view, which the recording labels "expensive app update".
+
+A recording of the same five Downs with the Time Profiler added shows where that work is. The main thread was busy for 3.75 s of the 6.1 s. 55 percent of that is inside `_UIHostingView.layoutSubviews`, the layout of the hosted cards, and 94 percent has no app function below `main` in its stack: it is SwiftUI's own graph update, not code in this repo. The app's own functions (`PosterButton.body`, the row package's cell setup and sizing, the image request) are under 6 percent together. This matches the Simulator profile of 2026-12-06.
+
+### Focus coming back up into a scrolled row
+
+On `main`, and upstream, focus that comes back up into a row comes from the heading of the row below, and tvOS gives it to the card nearest that heading: the first card on screen, not the card focus left. The row package has a rule for this, `focusBehavior(returning: .lastFocused)`, but the rule is only asked when the rows and whatever focus comes from sit inside the package's `CollectionHStackFocusScope`. Upstream has the scope on a title's page and not on the home page.
+
+- `ContentGroupView.swift` puts the Apple TV home page's scroll view inside the scope. `gratisFocusReturn` in `GratisRowPosition.swift` sets the rule on each home row. A row the row window built again has no last card of its own, but `GratisRowPosition` has scrolled it so the card focus left is its leading card, and the rule for such a row is its leading card.
+- The scope has no safe area. It fills the screen, and the page inside is given the bottom safe area back, so rows rest where they did.
+- A preference does not come out of the scope. The row count now reaches the home page through `GratisRowStaging`.
+- Inside the scope the banner's `contentMargins` were handed to the page's own scroll view. When focus entered a row the page slid 60 points sideways, and at launch the banner card sat 60 points to the left. The banner row now starts on the page margin with plain padding and is not clipped. The card with focus rests at the same place as before.
+
+Checked on the Apple TV on 2026-12-08 with real remote presses, read from the accessibility tree between presses:
+
+| Case | Card left | Came back on |
+| --- | --- | --- |
+| Row 1, three Rights, one Down, Up until back | 4th card, x 1164 | The same card, x 1164 |
+| Row 2, five Rights, one Down, Up until back | 6th card, x 1374 | The same card, x 1374 |
+| Row 3, two Rights, two Downs, Up until back | 3rd card, x 585 | The same card, x 585 |
+| Row 2, four Rights, seven Downs, 3 s rest so the row is swapped out, Up until back | 5th card, x 1111 | The same card, now the row's leading card at x 60 |
+| Row 1, six Rights, eight Downs, 3 s rest, Up until back | 7th card, x 1532 | The same card, now the row's leading card at x 60 |
+| Row 4, two Rights, Select opens the title's page, Back | 3rd card, x 585 | The same card, x 585 |
+| Row 3, five Rights, Select opens the title's page, Back | 6th card, x 1374 | The same card, x 1374 |
+
+The same seven cases gave the same result in the Simulator. On a build with the rule and without the scope, the first five cases came back on the row's first card on screen.
+
+Not checked with the scope: focus after a film ends or is closed (it needs playback on the test account, and the Simulator has only Daylin's account), the trailer and the hold.
+
+### S1 to S6 on the Apple TV, 2026-12-08
+
+The bar is under 5 ms of hitch a second on each scenario and no press keeping the main thread busy for more than 100 ms. Three runs each of `main` (build 2) and of this branch ("candidate" in the table), taken in turn the same afternoon against the same server. Release builds with the debug report compiled in, signed in on Daylin's account for browsing only, real remote presses, no Select. Each recording launched the app itself. Hitch time is the app's own hitches from the recording, over the pressed part.
+
+S1 is a 12 s held Down on home. S2 is an 8 s held Right in the second row. S3 is twenty single Rights then ten single Downs from the fourth row. S4 and S5 are a 15 s held Down in the Movies and the Shows grid. S6 is Rights and Lefts along the tiles of the Media tab.
+
+| Scenario | Build | Runs (clock) | Hitch ms/s each run | Median ms/s | Longest hitch ms (median, worst) | Longest app update ms (median, worst) | Offscreen passes a frame | Render ms a frame |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1 | main | 12:13, 13:11, 13:50 | 305.6, 327.2, 268.6 | 305.6 | 384, 400 | 352, 366 | 26.9 | 12.2 |
+| S1 | candidate | 12:54, 13:35, 14:15 | 261.3, 363.3, 318.0 | 318.0 | 300, 300 | 297, 299 | 4.5 | 5.2 |
+| S2 | main | 12:19, 13:13, 13:52 | 216.0, 85.8, 186.9 | 186.9 | 100, 234 | 278, 312 | 28.8 | 12.6 |
+| S2 | candidate | 12:56, 13:37, 14:16 | 84.0, 94.3, 77.2 | 84.0 | 150, 150 | 137, 138 | 7.6 | 5.3 |
+| S3 | main | 12:22, 13:20, 13:59 | 456.9, 499.5, 340.5 | 456.9 | 400, 450 | 459, 515 | 71.7 | 27.1 |
+| S3 | candidate | 12:58, 13:39, 14:18 | 279.1, 267.6, 281.1 | 279.1 | 200, 217 | 207, 219 | 6.9 | 7.6 |
+| S4 | main | 12:29, 13:26, 14:05 | 468.9, 427.4, 391.5 | 427.4 | 267, 534 | 699, 722 | 73.7 | 25.7 |
+| S4 | candidate | 13:00, 13:41, 14:20 | 291.3, 275.2, 252.1 | 275.2 | 284, 300 | 254, 258 | 40.2 | 13.0 |
+| S5 | main | 12:30, 13:28, 14:07 | 231.1, 223.1, 207.8 | 223.1 | 284, 284 | 560, 647 | 71.8 | 23.7 |
+| S5 | candidate | 13:06, 13:47, 14:27 | 146.6, 130.5, 110.4 | 130.5 | 167, 217 | 261, 270 | 20.1 | 7.8 |
+| S6 | main | 12:36, 13:34, 14:13 | 14.4, 20.0, 21.8 | 20.0 | 17, 17 | 41, 42 | 5.6 | 7.7 |
+| S6 | candidate | 13:08, 13:49, 14:28 | 10.9, 16.2, 20.0 | 16.2 | 17, 33 | 39, 43 | 5.5 | 6.8 |
+
+- S2 to S5 are clearly better than `main`: the hitch time is about a third to a half lower and the render is back inside its budget on the home page. S1 is not better. S6 was small and is a little smaller.
+- Nothing meets the bar. On S1 to S5 the longest app update is 137 to 299 ms on the branch, against the 100 ms bar, and 278 to 722 ms on `main`.
+- What is left is not in the render. The recording labels the hitches that remain "expensive app update": the main thread building a row and laying out its hosted cards as the row comes into view. A held Down on home is all of that and nothing else, which is why S1 did not move.
+- The library grids still draw 20 to 40 offscreen passes a frame on the branch in a held Down (72 to 74 on `main`), and about 52 in five single Downs in the Movies grid. Leaving things out there one at a time:
+
+| Movies grid, five single Downs, left out | Offscreen passes a frame (mean, median, most) | Render ms a frame (mean, most) |
+| --- | --- | --- |
+| Nothing | 52.4, 52, 64 | 16.2, 55.9 |
+| What is drawn over a card's picture | 39.4, 39, 44 | 11.6, 44.8 |
+| The blurred placeholder | 50.8, 51, 61 | 15.4, 55.2 |
+| The focus effect on a card | 52.0, 51.5, 61 | 14.1, 42.3 |
+
+- What is drawn over a card's picture costs about 13 passes a frame in the grid. The other 39 belong to nothing on the list and were not found today. Nothing was changed in the grid for it yet.
+- The end of each scenario could not be read from the accessibility tree, because the app ends with the recording. That the presses went where they were meant to was not read directly. It is inferred from the frame counts and the pass counts, which differ by scenario as expected.
+
+So this branch is not merged. Whether the shadow and the focus fix ship as they are, ahead of the main thread work, is Daylin's call.
+
+### Not checked on 2026-12-08
+
+- Focus after a film ends or is closed, the trailer and the hold, with the home page inside the focus scope.
+- What draws the 39 offscreen passes a frame that are left in the library grids, and a cheaper way to draw what sits over a card's picture.
+- The banner's shadow, corners, fade, text and outline one by one. They were left out together.
+- Peak memory.
+- A Release build without the debug report. The numbers are from Release builds with the debug report compiled in.
+- The iPhone and iPad app beyond that it builds. It keeps upstream's shadow and does not use the focus scope.
 
 ## M4 checks
 

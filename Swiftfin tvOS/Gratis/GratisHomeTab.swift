@@ -68,6 +68,10 @@ private struct GratisHomePage: View {
     @State
     private var staging = GratisRowStaging(limit: GratisHomePage.firstRows)
 
+    /// Rows far from the screen are not built. See `GratisRowWindow`.
+    @State
+    private var rowWindow = GratisRowWindow()
+
     @State
     private var isDrawingTheRest = false
 
@@ -114,11 +118,14 @@ private struct GratisHomePage: View {
             .environment(\.gratisRowHeadingsTakeFocus, headingsTakeFocus)
             .environment(\.gratisHomeFocusReturn, GratisHomeFocusReturn.shared)
             .environment(\.gratisRowStaging, staging)
+            .environment(\.gratisRowWindow, rowWindow)
             .focused($isFocusInside)
+            .focusedValue(\.gratisPlainBackground, true)
             .background {
                 Color.gratisInk
                     .ignoresSafeArea()
             }
+            .toolbar(GratisDraws.tabBar.isOn ? .automatic : .hidden, for: .tabBar)
             .onChange(of: isFocusOnCard, initial: true) { _, onCard in
                 guard onCard, !headingsTakeFocus else { return }
 
@@ -130,7 +137,7 @@ private struct GratisHomePage: View {
 
                 drawTheRest()
             }
-            .onPreferenceChange(GratisRowCountKey.self) { count in
+            .onChange(of: staging.rows, initial: true) { _, count in
                 rowsOnPage = count
             }
             .onChange(of: rowsOnPage) {
