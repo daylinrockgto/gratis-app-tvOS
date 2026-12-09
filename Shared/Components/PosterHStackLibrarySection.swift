@@ -130,6 +130,8 @@ where Library.Element: LibraryElement, Library.Element: Poster {
                 ) { element, namespace in
                     element.libraryDidSelectElement(router: router, in: namespace)
                 }
+                // Gratis: the row's cards are built again only when its items change, not on focus.
+                .equatable()
                 .withViewContext(.isThumb)
                 // Gratis: a card knows its row, so focus can return to the card a film was started from.
                 .environment(\.gratisHomeRowID, group.id)
