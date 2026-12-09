@@ -207,6 +207,7 @@ enum GratisDebugRemote {
                 "position": player.position.seconds,
                 "hasVideoFrame": player.hasVideoFrame,
                 "subtitle": player.selectedSubtitle().map { "\($0)" } ?? "none",
+                "subtitleHidden": GratisSubtitleHide.hidden.map(\.rawValue).sorted(),
                 "dolbyVision": "\(player.dolbyVisionStatus)",
                 "renderColor": "\(player.renderColorStatus)",
                 "hdr": "\(player.mediaInformation.hdr)",
