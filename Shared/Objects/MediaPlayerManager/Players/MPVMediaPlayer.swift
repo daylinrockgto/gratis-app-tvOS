@@ -119,6 +119,9 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         clearItem()
         loadedItem = item
 
+        // Gratis: every title starts with its subtitles shown. The player library keeps a hidden track hidden across files.
+        GratisSubtitleHide.reset(player)
+
         player.load(
             item.url,
             playAutomatically: mediaSession?.playbackRequestStatus == .playing,
@@ -276,8 +279,18 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         let track = player.subtitleTracks.first { $0.mpvID == index }
 
+        // Gratis: Off hides the selected track instead of dropping it, so On shows the line due at once.
+        if track == nil, GratisSubtitleHide.hide(role, of: player) {
+            return
+        }
+
         if player.selectedSubtitle(for: role)?.id != track?.id {
             player.selectSubtitle(track?.id, for: role)
+        }
+
+        // Gratis: shows a track that Off hid, once it is selected.
+        if track != nil {
+            GratisSubtitleHide.show(role, of: player)
         }
     }
 
