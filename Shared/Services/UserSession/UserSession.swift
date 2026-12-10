@@ -47,7 +47,13 @@ final class UserSession {
 
     @MainActor
     var client: JellyfinClient {
-        let url = server.effectiveServerURL
+        var url = server.effectiveServerURL
+
+        #if DEBUG
+        // Gratis: launch switches that end the sign-in or hide the server. See `GratisDebugSignIn`.
+        url = GratisDebugSignIn.unreachableURL ?? url
+        GratisDebugSignIn.expireTokenIfAsked(for: user)
+        #endif
 
         if let cachedClient, cachedClient.configuration.url == url {
             return cachedClient
@@ -57,6 +63,8 @@ final class UserSession {
         // or the item store retained by views and playback.
         let client = JellyfinClient(
             configuration: .swiftfinConfiguration(url: url, accessToken: user.accessToken),
+            // Gratis: a 401 ends this user's sign-in and stops further calls. See `GratisSessionWatch`.
+            delegate: GratisSessionWatch(userID: user.id),
             sessionConfiguration: .swiftfin,
             sessionDelegate: URLSessionProxyDelegate(logger: NetworkLogger.swiftfin())
         )

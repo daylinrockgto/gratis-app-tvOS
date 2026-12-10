@@ -121,6 +121,13 @@ struct UserSignInView: View {
 
     @ContentBuilder
     private var signInSection: some View {
+        // Gratis: the screen opens for a known user only when that user's sign-in has expired. See `GratisSessionWatch`.
+        if user != nil {
+            Section {
+                Text(L10n.gratisSignInExpired)
+            }
+        }
+
         Section {
             TextField(L10n.username, text: $username)
                 .disabled(user != nil)
@@ -208,7 +215,9 @@ struct UserSignInView: View {
             .disabled(username.isEmpty)
         }
 
-        if user == nil, viewModel.isQuickConnectEnabled {
+        // Gratis: Quick Connect is offered again when a user's sign-in has expired. That is the only time the
+        // screen opens for a known user, and Gratis signs in with Quick Connect.
+        if viewModel.isQuickConnectEnabled {
             Section {
                 Button {
                     router.route(
