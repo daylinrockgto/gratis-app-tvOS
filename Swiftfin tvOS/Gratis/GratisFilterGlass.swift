@@ -1,0 +1,122 @@
+//
+// Swiftfin is subject to the terms of the Mozilla Public
+// License, v2.0. If a copy of the MPL was not distributed with this
+// file, you can obtain one at https://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2026 Jellyfin & Jellyfin Contributors
+//
+
+import SwiftUI
+
+/// The round filter buttons beside a library grid on Apple TV, with their Liquid Glass drawn together.
+///
+/// Upstream's `CapsuleButtonStyle` puts each button's glass on an empty view behind the label. Each of the
+/// eight buttons then has a glass of its own, and the render server draws every one into a buffer of its
+/// own on every frame: 39 offscreen passes a frame on the Movies grid, about 13 ms of a 16.7 ms frame
+/// (measured 2026-12-09). Seven of the 39 are the rest of the page.
+///
+/// Here the glass is put on the label itself, so the label is the glass's own content, and the column of
+/// buttons sits in one `GlassEffectContainer`, which draws the glass of all its buttons in one pass. With
+/// the glass on an empty view, the container drew its glass over the labels and the icons were hidden.
+/// Every size, colour, scale, shadow and animation is upstream's, so the buttons look the same.
+struct GratisFilterButtonStyle: ButtonStyle {
+
+    @AdaptiveLayout
+    private var viewLayout
+
+    @Environment(\.controlSize)
+    private var controlSize
+    @Environment(\.isEnabled)
+    private var isEnabled
+    @Environment(\.isSelected)
+    private var isSelected
+    @Environment(\.isFocused)
+    private var isFocused
+    @Environment(\.font)
+    private var font
+
+    var selectionTint: Color = .white
+    var focusTint: Color?
+    var isSelectionActive: Bool = true
+    var anchor: HorizontalEdge?
+
+    private var metrics: CapsuleButtonStyle.CapsuleControlMetrics {
+        CapsuleButtonStyle.CapsuleControlMetrics(controlSize, layout: viewLayout)
+    }
+
+    private var isHighlighted: Bool {
+        isSelected || (isEnabled && isFocused)
+    }
+
+    private var highlightTint: Color {
+        isEnabled && isFocused ? focusTint ?? selectionTint : selectionTint
+    }
+
+    private var foregroundStyle: AnyShapeStyle {
+        isHighlighted ? AnyShapeStyle(highlightTint.overlayColor) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+    }
+
+    private var highlightOpacity: Double {
+        guard isHighlighted else { return 0 }
+
+        return isFocused || isSelectionActive ? 1 : 0.8
+    }
+
+    private func opacity(isPressed: Bool) -> Double {
+        if !isEnabled {
+            return 0.5
+        }
+
+        if isPressed {
+            return 0.6
+        }
+
+        return 1
+    }
+
+    @ContentBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(font ?? metrics.font)
+            .fontWeight(.semibold)
+            .foregroundStyle(foregroundStyle)
+            .symbolRenderingMode(.monochrome)
+            .padding(.horizontal, metrics.horizontalPadding)
+            .padding(.vertical, metrics.verticalPadding)
+            .frame(minHeight: metrics.minimumHeight)
+            .clipShape(.capsule)
+            .background {
+                Capsule()
+                    .fill(highlightTint)
+                    .opacity(highlightOpacity)
+            }
+            // Keep the glass configuration stable as focus and selection change.
+            .backport
+            .glassEffect(.regular.interactive(isEnabled), in: .capsule)
+            .contentShape(.capsule)
+            .scaleEffect(isEnabled && isFocused ? 1.05 : 1)
+            .opacity(opacity(isPressed: configuration.isPressed))
+            .shadow(color: isEnabled && isFocused ? .black.opacity(0.5) : .clear, radius: 10)
+            .animation(.linear(duration: 0.1), value: isFocused)
+            .animation(.linear(duration: 0.1), value: isSelected)
+            .animation(.linear(duration: 0.1), value: isSelectionActive)
+            .animation(.linear(duration: 0.1), value: configuration.isPressed)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .frame(width: anchor == nil ? nil : metrics.minimumHeight, alignment: anchor == .leading ? .leading : .trailing)
+    }
+}
+
+/// The column of filter buttons beside a library grid, in one `GlassEffectContainer`. See `GratisFilterButtonStyle`.
+/// A spacing of zero keeps each button's glass its own shape, as before: the buttons never melt into each other.
+struct GratisFilterGlassColumn<Content: View>: View {
+
+    @ContentBuilder
+    let content: () -> Content
+
+    @ContentBuilder
+    var body: some View {
+        GlassEffectContainer(spacing: 0) {
+            content()
+        }
+    }
+}
