@@ -40,6 +40,10 @@ final class GratisRowStaging {
 
     var limit: Int?
 
+    /// How many rows the page's stack of rows has. The stack of rows writes it. A preference cannot carry it,
+    /// because the rows sit in a focus scope of their own and a preference stops there.
+    var rows = 0
+
     init(limit: Int?) {
         self.limit = limit
     }

@@ -39,7 +39,12 @@ struct ContentGroupVStack: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        // Gratis: tells the home page on Apple TV that its rows are here and how many there are.
+        // Gratis: tells the home page on Apple TV that its rows are here and how many there are. The home
+        // page reads the count from `rowStaging`, because its rows sit in a focus scope and a preference
+        // stops there. The preference is kept for a page whose rows are not in a scope.
         .preference(key: GratisRowCountKey.self, value: groups.count)
+        .onChange(of: groups.count, initial: true) {
+            rowStaging?.rows = groups.count
+        }
     }
 }
