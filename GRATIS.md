@@ -51,7 +51,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
 | `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis |
-| `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version is 1.0 and its build 2. Upstream's 1.4.1 and 70 meant nothing for Gratis. Build 1 went to TestFlight on 2026-12-05. The build number goes up by one for each upload |
+| `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version is 1.0 and its build 3. Upstream's 1.4.1 and 70 meant nothing for Gratis. Build 1 went to TestFlight on 2026-12-05, build 2 on 2026-12-08 and build 3 on 2026-12-10. The build number goes up by one for each upload |
 | `README.md` | Replaced. A short page that says what Gratis is, that it is a fork of Swiftfin, and where the licence is. Upstream's page offered Swiftfin's App Store and TestFlight links |
 | `Swiftfin tvOS/Components/ColorPicker/ColorPickerDefaults.swift` | The default accent option is titled Gratis |
 | `Swiftfin tvOS/Resources/Assets.xcassets/AppIcons` | Removed. Upstream alternate icons, not used on tvOS |
