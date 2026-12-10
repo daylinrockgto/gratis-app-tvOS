@@ -320,7 +320,8 @@ private struct UserViewLibraryListElement: View {
                 .id(pick.sources.hashValue)
         }
         .posterStyle(.landscape)
-        .subtleShadow()
+        // Gratis: the same shadow from a picture drawn once. See `GratisCardShadow`.
+        .gratisCardShadow()
         .frame(width: userViewLibraryListImageWidth)
     }
 

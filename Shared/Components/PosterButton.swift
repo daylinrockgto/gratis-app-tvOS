@@ -61,7 +61,8 @@ struct PosterButton<Item: Poster>: View {
         .overlay { overlay.posterStyle(displayType) }
         .contentShape(.contextMenuPreview, Rectangle())
         .matchedTransitionSource(id: "item", in: namespace)
-        .subtleShadow()
+        // Gratis: the same shadow from a picture drawn once. See `GratisCardShadow`.
+        .gratisCardShadow()
         .hoverEffect(.highlight)
     }
 

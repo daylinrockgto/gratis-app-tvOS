@@ -21,6 +21,12 @@ struct PosterHStack<
     let size: PosterDisplayType.Size
     let action: (Data.Element, Namespace.ID) -> Void
 
+    // Gratis: focus that comes back into a home row lands on the card it left.
+    @Environment(\.gratisHomeRows)
+    private var gratisHomeRows
+    @Environment(\.gratisHomeRowID)
+    private var gratisRowID
+
     private var layout: CollectionHStackLayout {
         #if os(tvOS)
         .grid(
@@ -51,6 +57,9 @@ struct PosterHStack<
                 action(item, namespace)
             }
         }
+        #if os(tvOS)
+        .gratisFocusReturn(isHome: gratisHomeRows, row: gratisRowID)
+        #endif
         .clipsToBounds(false)
         .insets(horizontal: viewLayout.edgePadding)
         .itemSpacing(viewLayout.itemSpacing)
