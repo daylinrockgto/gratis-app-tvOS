@@ -42,7 +42,7 @@ final class GratisSpotlightStore {
 
     /// A read that has not finished in this long is given up.
     static let budget: TimeInterval = 12
-    /// A failed read is not tried again sooner than this.
+    /// A failed read is not tried again sooner than this, for the same signed-in session.
     static let retryInterval: TimeInterval = 60
     static let maxTitles = 15
 
@@ -58,6 +58,10 @@ final class GratisSpotlightStore {
     private(set) var lastFailure: String?
 
     private var reading: Task<Void, Never>?
+
+    /// The session the last read was for. A new sign-in is a new session: its banner is read at once, so a
+    /// read that failed because the old sign-in had ended does not leave the new home without a banner.
+    private weak var lastAttemptSession: UserSession?
 
     private init() {}
 
@@ -75,18 +79,30 @@ final class GratisSpotlightStore {
     /// Starts reading the list in the background, unless it is held already or is
     /// being read. It does not wait for the answer.
     func prepare(for userSession: UserSession) {
-        guard arrived(for: userSession) == nil, reading == nil else { return }
+        guard arrived(for: userSession) == nil else { return }
 
-        if let lastAttempt, Date.now.timeIntervalSince(lastAttempt) < Self.retryInterval {
-            return
+        if lastAttemptSession === userSession {
+            guard reading == nil else { return }
+
+            if let lastAttempt, Date.now.timeIntervalSince(lastAttempt) < Self.retryInterval {
+                return
+            }
+        } else {
+            // A read still going for another session is no use to this one.
+            reading?.cancel()
         }
 
         spotlight = nil
         lastAttempt = .now
+        lastAttemptSession = userSession
 
         reading = Task { [weak self] in
             await self?.read(userSession: userSession)
-            self?.reading = nil
+
+            // A read for an earlier session must not clear the handle of the current one.
+            if self?.lastAttemptSession === userSession {
+                self?.reading = nil
+            }
         }
     }
 
@@ -129,6 +145,9 @@ final class GratisSpotlightStore {
             await group.next()
             group.cancelAll()
         }
+
+        // Only the read for the current session keeps its answer.
+        guard lastAttemptSession === userSession else { return }
 
         lastAttemptSeconds = Date.now.timeIntervalSince(start)
 

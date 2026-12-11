@@ -199,7 +199,13 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
             viewModel.refreshIfNeeded(sinceLastDisappear: interval)
         }
         .onSceneWillEnterForeground {
-            viewModel.refreshIfPendingChanges()
+            // Gratis: an error page, such as the retry line when the server could not be reached, tries again
+            // when the app comes back to the front.
+            if viewModel.state == .error {
+                viewModel.refresh()
+            } else {
+                viewModel.refreshIfPendingChanges()
+            }
         }
         .topBarTrailing {
             if #unavailable(iOS 26.0) {
