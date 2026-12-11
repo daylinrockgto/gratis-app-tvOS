@@ -812,6 +812,12 @@ internal enum L10n {
   internal static let goToSeries = L10n.tr("Localizable", "goToSeries", fallback: "Go to series")
   /// Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.
   internal static let gratisCredits = L10n.tr("Localizable", "gratisCredits", fallback: "Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.")
+  /// The server had a problem. Please try again in a moment.
+  internal static let gratisServerError = L10n.tr("Localizable", "gratisServerError", fallback: "The server had a problem. Please try again in a moment.")
+  /// Gratis can't reach the server right now. Check the connection, then try again.
+  internal static let gratisServerUnreachable = L10n.tr("Localizable", "gratisServerUnreachable", fallback: "Gratis can\'t reach the server right now. Check the connection, then try again.")
+  /// Your sign-in has expired. Please sign in again.
+  internal static let gratisSignInExpired = L10n.tr("Localizable", "gratisSignInExpired", fallback: "Your sign-in has expired. Please sign in again.")
   /// Green
   internal static let green = L10n.tr("Localizable", "green", fallback: "Green")
   /// Grid

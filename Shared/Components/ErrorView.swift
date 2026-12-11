@@ -50,7 +50,8 @@ struct ErrorView<ErrorType: Error>: View {
                 .foregroundStyle(Color.red)
                 .symbolRenderingMode(.monochrome)
 
-            Text(error.localizedDescription)
+            // Gratis: plain words for an ended sign-in, a server that cannot be reached and a server error.
+            Text(GratisErrorText.line(for: error))
                 .font(.headline)
                 .fontWeight(.semibold)
                 .foregroundStyle(.primary)

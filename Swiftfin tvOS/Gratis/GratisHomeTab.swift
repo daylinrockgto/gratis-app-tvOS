@@ -114,6 +114,7 @@ private struct GratisHomePage: View {
             .environment(\.gratisRowHeadingsTakeFocus, headingsTakeFocus)
             .environment(\.gratisHomeFocusReturn, GratisHomeFocusReturn.shared)
             .environment(\.gratisRowStaging, staging)
+            .environment(\.gratisHomeRows, true)
             .focused($isFocusInside)
             .background {
                 Color.gratisInk
@@ -130,7 +131,8 @@ private struct GratisHomePage: View {
 
                 drawTheRest()
             }
-            .onPreferenceChange(GratisRowCountKey.self) { count in
+            // The rows sit in a focus scope, which a preference does not cross. See `gratisFocusReturn`.
+            .onChange(of: staging.rows, initial: true) { _, count in
                 rowsOnPage = count
             }
             .onChange(of: rowsOnPage) {
