@@ -52,8 +52,9 @@ private struct GratisHomePage: View {
     @EnvironmentObject
     private var coordinator: NavigationCoordinator
 
-    @FocusedValue(\.focusedPoster)
-    private var focusedPoster
+    /// Whether a row card has focus, from `GratisPosterFocusReader`. Changes only when that answer changes.
+    @State
+    private var isPosterFocused = false
 
     @FocusState
     private var isFocusInside: Bool
@@ -95,7 +96,7 @@ private struct GratisHomePage: View {
 
     /// A row card or a banner card has focus.
     private var isFocusOnCard: Bool {
-        focusedPoster != nil || trailer.selectedID != nil
+        isPosterFocused || trailer.selectedID != nil
     }
 
     /// A card, a heading or the loading spinner has focus.
@@ -119,6 +120,9 @@ private struct GratisHomePage: View {
             .background {
                 Color.gratisInk
                     .ignoresSafeArea()
+            }
+            .background {
+                GratisPosterFocusReader(isPosterFocused: $isPosterFocused)
             }
             .onChange(of: isFocusOnCard, initial: true) { _, onCard in
                 guard onCard, !headingsTakeFocus else { return }
@@ -213,5 +217,30 @@ private struct GratisHomePage: View {
             staging.limit = nil
             GratisHomeStore.shared.noteFocus("every row is drawn")
         }
+    }
+}
+
+/// Tells the home page whether a row card has focus, and only when that answer changes.
+///
+/// The focused card is a focused value that changes on every step of a held Down. Read on the page itself, each
+/// step made SwiftUI evaluate the whole page again, the rows' container included, although the page only needs to
+/// know whether some card has focus. Here the value is read by an empty view behind the page, and the page's state
+/// changes only when focus moves onto the cards or off them.
+private struct GratisPosterFocusReader: View {
+
+    @FocusedValue(\.focusedPoster)
+    private var focusedPoster
+
+    @Binding
+    var isPosterFocused: Bool
+
+    @ContentBuilder
+    var body: some View {
+        Color.clear
+            .onChange(of: focusedPoster != nil, initial: true) { _, isFocused in
+                guard isPosterFocused != isFocused else { return }
+
+                isPosterFocused = isFocused
+            }
     }
 }
