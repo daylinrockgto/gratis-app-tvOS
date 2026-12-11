@@ -27,6 +27,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
+| `Shared/App/SwiftfinApp+configure.swift` | One line calls `GratisLogLimits.apply()` before logging starts, so the log store keeps at most 7 days and about 20 MB (upstream's store kept 256 MB and two weeks) |
 | `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts. When a user's session appears, a stored Auto quality is moved to Maximum, once for each user |
 | `Shared/Extensions/Color.swift` | `jellyfinPurple` now resolves to acid, so every upstream default accent is acid |
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
