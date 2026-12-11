@@ -219,8 +219,9 @@ struct FilterTrack: View {
                 }
                 .menuStyle(.button)
                 #if os(tvOS)
+                // Gratis: upstream's capsule look, with glass the column draws in one pass. See `GratisFilterButtonStyle`.
                 .buttonStyle(
-                    .capsule(
+                    GratisFilterButtonStyle(
                         selectionTint: theme.accentColor,
                         focusTint: .white,
                         anchor: style == .compact ? iconEdge : nil
@@ -257,7 +258,12 @@ struct FilterTrack: View {
         }
         .font(metrics.font)
         .controlSize(Self.controlSize(for: viewLayout))
+        #if os(tvOS)
+        // Gratis: upstream's capsule look, with glass the column draws in one pass. See `GratisFilterButtonStyle`.
+        .buttonStyle(GratisFilterButtonStyle(selectionTint: theme.accentColor, focusTint: viewLayout.value(standard: nil, large: .white)))
+        #else
         .buttonStyle(.capsule(selectionTint: theme.accentColor, focusTint: viewLayout.value(standard: nil, large: .white)))
+        #endif
         #if os(tvOS)
         .animation(.snappy(duration: 0.2), value: focus.wrappedValue)
         #endif

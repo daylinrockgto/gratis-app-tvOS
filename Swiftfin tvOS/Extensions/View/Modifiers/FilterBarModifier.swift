@@ -37,19 +37,22 @@ struct FilterBarModifier: ViewModifier {
     private var filters: some View {
         let availableTypes = viewModel.availableFilterTypes(from: types)
 
-        VStack(spacing: 20) {
-            ForEach(subviews: FilterTrack(
-                viewModel: viewModel,
-                types: availableTypes,
-                focus: $focusedFilter,
-                style: .compact,
-                iconEdge: edge
-            )) { button in
-                Color.clear
-                    .frame(width: filterDiameter, height: filterDiameter)
-                    .overlay(alignment: edge == .leading ? .leading : .trailing) {
-                        button
-                    }
+        // Gratis: the buttons' glass is drawn together, in one pass. See `GratisFilterButtonStyle`.
+        GratisFilterGlassColumn {
+            VStack(spacing: 20) {
+                ForEach(subviews: FilterTrack(
+                    viewModel: viewModel,
+                    types: availableTypes,
+                    focus: $focusedFilter,
+                    style: .compact,
+                    iconEdge: edge
+                )) { button in
+                    Color.clear
+                        .frame(width: filterDiameter, height: filterDiameter)
+                        .overlay(alignment: edge == .leading ? .leading : .trailing) {
+                            button
+                        }
+                }
             }
         }
         .scrollIfLargerThanContainer()
