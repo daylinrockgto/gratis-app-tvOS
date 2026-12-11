@@ -122,6 +122,10 @@ struct PagingLibraryView<Library: PagingLibrary>: View where Library.Element: Li
                                 .coordinatedFocus(Focus.firstElement.rawValue)
                                 .environmentObject(focusCoordinator)
                         }
+                        // Gratis: any other card with focus also ends the wait. See `GratisGridFocusRelease`.
+                        .if(element.id != viewModel.displayedElements.first?.id) { view in
+                            view.gratisReleasesInitialFocus(focusCoordinator)
+                        }
                     #endif
             }
             #if os(tvOS)
