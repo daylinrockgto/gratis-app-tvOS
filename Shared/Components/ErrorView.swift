@@ -51,11 +51,12 @@ struct ErrorView<ErrorType: Error>: View {
                 .symbolRenderingMode(.monochrome)
 
             // Gratis: plain words for an ended sign-in, a server that cannot be reached and a server error.
+            // Three lines, because the line for a server that cannot be reached needs three at 600 points on Apple TV.
             Text(GratisErrorText.line(for: error))
                 .font(.headline)
                 .fontWeight(.semibold)
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                .lineLimit(3)
                 .multilineTextAlignment(.center)
 
             if canSignIn || refresh != nil {
