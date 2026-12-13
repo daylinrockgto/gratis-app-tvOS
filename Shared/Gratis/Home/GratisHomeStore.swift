@@ -470,7 +470,12 @@ final class GratisHomeStore {
 /// - `-GratisDebugHomeNoTrailers YES` behaves as if no title had a trailer file
 /// - `-GratisDebugHomeShortTrailer YES` ends a banner trailer after ten seconds
 /// - `-GratisDebugHomeFirstRows 2` draws that many rows with the page on Apple TV, not three
+/// - `-GratisDebugHomeUIKit YES` draws the Apple TV home page with the UIKit spike, `GratisUIKitHomeSpikePage`
 enum GratisHomeDebugSwitches {
+
+    static var uikit: Bool {
+        UserDefaults.standard.bool(forKey: "GratisDebugHomeUIKit")
+    }
 
     static var pluginOff: Bool {
         UserDefaults.standard.bool(forKey: "GratisDebugHomePluginOff")
