@@ -95,11 +95,15 @@ struct GratisFilterButtonStyle: ButtonStyle {
                     .fill(highlightTint)
                     .opacity(highlightOpacity)
             }
+            // Upstream scales the whole button, glass included, when it has focus. Inside the glass container a
+            // scale after the glass grows the glass but only moves the label and the white fill, so a rim of glass
+            // showed at the focused button's right end and bottom. Scaled here, the label and the fill grow about
+            // their centre as upstream's do and cover the glass.
+            .scaleEffect(isEnabled && isFocused ? 1.05 : 1)
             // Keep the glass configuration stable as focus and selection change.
             .backport
             .glassEffect(.regular.interactive(isEnabled), in: .capsule)
             .contentShape(.capsule)
-            .scaleEffect(isEnabled && isFocused ? 1.05 : 1)
             .opacity(opacity(isPressed: configuration.isPressed))
             .shadow(color: isEnabled && isFocused ? .black.opacity(0.5) : .clear, radius: 10)
             .animation(.linear(duration: 0.1), value: isFocused)
