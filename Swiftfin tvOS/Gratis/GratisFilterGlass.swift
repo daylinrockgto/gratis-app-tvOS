@@ -34,6 +34,8 @@ struct GratisFilterButtonStyle: ButtonStyle {
     private var isFocused
     @Environment(\.font)
     private var font
+    @Environment(\.isInGratisFilterGlassColumn)
+    private var isInGlassColumn
 
     var selectionTint: Color = .white
     var focusTint: Color?
@@ -62,8 +64,11 @@ struct GratisFilterButtonStyle: ButtonStyle {
         return isFocused || isSelectionActive ? 1 : 0.8
     }
 
+    /// Upstream draws a disabled button at half opacity. Inside the glass container an opacity here reaches
+    /// neither the glass nor the label, so in the column `GratisFilterGlassColumn` draws it instead. The column's
+    /// buttons are only ever disabled all together (upstream's `.secondary` focus role).
     private func opacity(isPressed: Bool) -> Double {
-        if !isEnabled {
+        if !isEnabled, !isInGlassColumn {
             return 0.5
         }
 
@@ -108,7 +113,14 @@ struct GratisFilterButtonStyle: ButtonStyle {
 
 /// The column of filter buttons beside a library grid, in one `GlassEffectContainer`. See `GratisFilterButtonStyle`.
 /// A spacing of zero keeps each button's glass its own shape, as before: the buttons never melt into each other.
+///
+/// Upstream keeps the column disabled until a card has had focus, and draws each disabled button at half opacity,
+/// glass and icon. The container draws its buttons' glass and labels itself, so the half opacity is put on the
+/// container, where it reaches both.
 struct GratisFilterGlassColumn<Content: View>: View {
+
+    @Environment(\.isEnabled)
+    private var isEnabled
 
     @ContentBuilder
     let content: () -> Content
@@ -117,6 +129,15 @@ struct GratisFilterGlassColumn<Content: View>: View {
     var body: some View {
         GlassEffectContainer(spacing: 0) {
             content()
+                .environment(\.isInGratisFilterGlassColumn, true)
         }
+        .opacity(isEnabled ? 1 : 0.5)
     }
+}
+
+extension EnvironmentValues {
+
+    /// Set inside `GratisFilterGlassColumn`, which draws its disabled buttons' half opacity itself.
+    @Entry
+    var isInGratisFilterGlassColumn = false
 }
