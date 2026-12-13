@@ -41,6 +41,9 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
     func makeGroups(environment: Empty) async throws -> [any ContentGroup] {
         guard let userSession else { return [] }
 
+        // A server that cannot be reached shows the retry line after 8 s, before any other call is made.
+        try await GratisServerCheck.ensureReachable(userSession)
+
         #if os(tvOS)
         // The banner's titles are asked for alongside the rows. The rows do not
         // wait for them.
