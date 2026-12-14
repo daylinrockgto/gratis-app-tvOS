@@ -1,0 +1,1 @@
+GNU FriBidi 1.0.16. Licensed under the GNU Lesser General Public License, version 2.1 or later. The full text follows.

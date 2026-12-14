@@ -1,0 +1,1 @@
+libbluray 1.4.0. Licensed under the GNU Lesser General Public License, version 2.1 or later. The full text follows.
