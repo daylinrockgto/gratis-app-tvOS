@@ -1,0 +1,1 @@
+uchardet 0.0.8. Available under the Mozilla Public License 1.1, the GNU General Public License, version 2 or later, or the GNU Lesser General Public License, version 2.1 or later. Used here under the Mozilla Public License 1.1, whose text follows.

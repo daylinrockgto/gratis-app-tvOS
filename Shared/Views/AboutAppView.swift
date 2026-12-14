@@ -71,6 +71,16 @@ struct AboutAppView: View {
                 }
             }
 
+            // Gratis: the player library's licenses and notices, on every platform. See GratisLicences.swift.
+            Section {
+                ChevronButton(
+                    L10n.gratisLicenses,
+                    systemName: "text.document"
+                ) {
+                    router.route(to: .gratisLicences)
+                }
+            }
+
             Section {
                 // tvOS cannot open generic web links
                 #if !os(tvOS)
