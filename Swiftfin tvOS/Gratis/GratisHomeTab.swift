@@ -172,6 +172,10 @@ private struct GratisHomePage: View {
                     GratisHomeFocusReturn.shared.pageWasUncovered()
                 }
             }
+            .onAppear {
+                // Focus coming back to a card that left its row goes to the card now in its place.
+                GratisHomeFocusReturn.shared.attach(staging)
+            }
             .onDisappear {
                 GratisHomeFocusReturn.shared.pageWentAway()
             }
