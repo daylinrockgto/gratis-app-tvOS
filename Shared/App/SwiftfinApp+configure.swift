@@ -17,6 +17,9 @@ extension SwiftfinApp {
 
     static func configure() {
         // Logging
+        // Gratis: at most 7 days and about 20 MB of logs, no network bodies in Release builds. See `GratisLogLimits`.
+        GratisLogLimits.apply()
+
         LoggingSystem.bootstrap { label in
             // TODO: have setting for log level
             //       - default info, boolean to go down to trace
