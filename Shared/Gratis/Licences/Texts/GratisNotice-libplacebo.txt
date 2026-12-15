@@ -1,0 +1,1 @@
+libplacebo 7.360.1. Licensed under the GNU Lesser General Public License, version 2.1 or later. The full text follows.

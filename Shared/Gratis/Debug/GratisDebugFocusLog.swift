@@ -133,8 +133,15 @@ enum GratisDebugFocusLog {
 
         if let space = item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace, let window = watchedWindow {
             let frame = space.convert(item.frame, to: window)
+            let values = [frame.minX, frame.minY, frame.width, frame.height]
 
-            text += " \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))"
+            // Int() of a value that is not finite, or past Int's range, stops the app. A focus item can report
+            // such a frame while its view leaves the screen (a debug build crashed here on 2026-12-09).
+            if values.allSatisfy({ $0.isFinite && abs($0) < 1_000_000 }) {
+                text += " \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))"
+            } else {
+                text += " frame not finite"
+            }
         }
 
         return text

@@ -44,8 +44,59 @@ final class GratisRowStaging {
     /// because the rows sit in a focus scope of their own and a preference stops there.
     var rows = 0
 
+    /// The rows the page's stack of rows draws, in order, banner included. The Gratis home page on Apple TV
+    /// reads it when focus comes back and the card it left is gone. Not observed: nothing redraws when it changes.
+    @ObservationIgnored
+    private(set) var groups: [any ContentGroup] = []
+
     init(limit: Int?) {
         self.limit = limit
+    }
+
+    /// The stack of rows calls this when its rows change.
+    @MainActor
+    func didDraw(_ groups: [any ContentGroup]) {
+        self.groups = groups
+
+        if rows != groups.count {
+            rows = groups.count
+        }
+    }
+}
+
+@MainActor
+extension View {
+
+    /// The Gratis hook in `ContentGroupVStack`. Tells the home page on Apple TV that its rows are here, how many
+    /// there are, and which. A rebuild can keep every row's id and still bring new rows, so the rows' models are
+    /// compared too. Does nothing where there is no `gratisRowStaging`, which is everywhere but that page.
+    @ContentBuilder
+    func gratisRowsDrawn(_ groups: [any ContentGroup], staging: GratisRowStaging?) -> some View {
+        onChange(of: groups.map { ObjectIdentifier($0.viewModel as AnyObject) }, initial: true) {
+            staging?.didDraw(groups)
+        }
+    }
+}
+
+/// A row of cards on the home page, as its own model holds it now. The banner is not one.
+@MainActor
+protocol GratisHomeCardRow {
+
+    var id: String { get }
+    var gratisCardCount: Int { get }
+
+    /// The id each card is known by on the home page, in the row's order.
+    var gratisCardIDs: [AnyPoster.ID] { get }
+}
+
+extension PosterGroup: GratisHomeCardRow {
+
+    var gratisCardCount: Int {
+        viewModel.elements.count
+    }
+
+    var gratisCardIDs: [AnyPoster.ID] {
+        viewModel.elements.map { AnyPoster($0).id }
     }
 }
 
