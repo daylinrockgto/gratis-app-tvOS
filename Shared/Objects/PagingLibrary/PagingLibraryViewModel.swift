@@ -315,6 +315,10 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
     private func _refresh() async throws {
         guard !isInvalidated else { return }
 
+        // Gratis: a refresh in the background asks for every row already loaded as one page, so a library change
+        // from a server scan keeps the grid as long as it was and the focused card in it. See GRATIS.md.
+        let firstPageSize = StateTask.isBackground ? max(pageSize, nextOffset) : pageSize
+
         generation += 1
         hasNextPage = true
         nextOffset = 0
@@ -323,7 +327,7 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
             elements.removeAll()
         }
 
-        try await loadPage(replacing: true)
+        try await loadPage(replacing: true, firstPageSize: firstPageSize)
     }
 
     @Function(\Action.Cases.getNextPage)
@@ -340,13 +344,13 @@ class PagingLibraryViewModel<Library: PagingLibrary>: ViewModel, Identifiable {
         try await loadPage(replacing: false)
     }
 
-    private func loadPage(replacing: Bool) async throws {
+    private func loadPage(replacing: Bool, firstPageSize: Int? = nil) async throws {
         let requestGeneration = generation
         var replacing = replacing
 
         while !Task.isCancelled, !isInvalidated {
             let offset = replacing ? 0 : nextOffset
-            let page = try pageState(offset: offset, pageSize: pageSize)
+            let page = try pageState(offset: offset, pageSize: replacing ? firstPageSize ?? pageSize : pageSize)
             let response = try await library.retrievePage(environment: environment, pageState: page)
 
             // Reject stale pages before their patches can change shared records
