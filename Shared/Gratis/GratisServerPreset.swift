@@ -8,11 +8,17 @@
 
 import Foundation
 
-/// The server a fresh install connects to by itself.
+/// The server a fresh debug install connects to by itself.
 ///
 /// The address is not in git. It comes from `GRATIS_SERVER_URL` in the
 /// ignored `XcodeConfig/DevelopmentTeam.xcconfig` and reaches the app
 /// through the `GratisServerURL` key in `Info.plist`.
+///
+/// Release builds have no preset. `Shared.xcconfig` empties the setting for
+/// the Release configuration, so the address is not in a Release Info.plist,
+/// and a Release build does not read the key at all. A fresh store install
+/// asks for a server. An install that already has a server keeps it, because
+/// the preset is only read when no server is stored.
 enum GratisServerPreset {
 
     private static let key = "GratisServerURL"
@@ -25,9 +31,11 @@ enum GratisServerPreset {
         if let override = clean(UserDefaults.standard.string(forKey: key)) {
             return override
         }
-        #endif
 
         return clean(Bundle.main.object(forInfoDictionaryKey: key) as? String)
+        #else
+        return nil
+        #endif
     }
 
     private static func clean(_ value: String?) -> String? {

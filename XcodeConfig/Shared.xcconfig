@@ -15,3 +15,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.daylinrockwood.gratis
 GRATIS_SERVER_URL =
 
 #include? "DevelopmentTeam.xcconfig"
+
+// Gratis: Release builds, the ones that go to TestFlight and the App Store, carry no
+// server preset whatever DevelopmentTeam.xcconfig says. A store install asks for a server.
+GRATIS_SERVER_URL[config=Release] =
