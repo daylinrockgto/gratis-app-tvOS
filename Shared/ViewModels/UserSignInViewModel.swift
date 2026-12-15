@@ -132,7 +132,10 @@ final class UserSignInViewModel: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: .objectReplacement)
 
-        let response = try await server.client.signIn(username: username, password: password)
+        // Gratis: a wrong password reads as words, not as the HTTP status.
+        let response = try await GratisSignInError.clearing {
+            try await server.client.signIn(username: username, password: password)
+        }
 
         guard let accessToken = response.accessToken,
               let userData = response.user,

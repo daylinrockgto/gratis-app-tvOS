@@ -21,11 +21,12 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | File | Why |
 | --- | --- |
 | `.gitignore` | Ignores `CLAUDE.local.md` |
-| `XcodeConfig/Shared.xcconfig` | Gratis bundle identifier and the empty `GRATIS_SERVER_URL` default |
+| `XcodeConfig/Shared.xcconfig` | Gratis bundle identifier and the empty `GRATIS_SERVER_URL` default. Release builds carry no server preset, whatever the ignored xcconfig says, so a store install asks for a server |
 | `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme in place of `swiftfin` and `jellyfin`. `ITSAppUsesNonExemptEncryption` is false, as in upstream's iPhone plist, decided for the first upload on 2026-12-05 |
 | `Swiftfin/Resources/Info.plist` | The `GratisServerURL` key, the `gratis` URL scheme and the Gratis lockup on the launch screen |
 | `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
+| `Shared/ViewModels/UserSignInViewModel.swift` | A user name and password sign in goes through `GratisSignInError.clearing`, so a wrong password reads as plain words, not as "Response status code was unacceptable: 401." |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
 | `Shared/App/SwiftfinApp+configure.swift` | One line calls `GratisLogLimits.apply()` before logging starts, so the log store keeps at most 7 days and about 20 MB (upstream's store kept 256 MB and two weeks). A store already over 20 MB is removed before it opens. Release builds, the TestFlight builds, keep no network request or response bodies |
 | `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts. When a user's session appears, a stored Auto quality is moved to Maximum, once for each user |
@@ -51,7 +52,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo. An About row under Logs, so the credit and the version can be opened while signed in. Upstream only reaches About from the user picker |
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
-| `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`, and `gratisSignInExpired`, `gratisServerUnreachable` and `gratisServerError` for an ended sign-in and a server that cannot be reached or fails. English strings name Gratis where they named Swiftfin or the Jellyfin server |
+| `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`, and `gratisSignInExpired`, `gratisServerUnreachable` and `gratisServerError` for an ended sign-in and a server that cannot be reached or fails. `gratisServerAddress` and `gratisServerAddressHint` for the server screen at first launch, and `gratisWrongUsernameOrPassword`. English strings name Gratis where they named Swiftfin or the Jellyfin server |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
 | `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art The tile's shadow is `gratisCardShadow()`, as on a card |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
@@ -121,7 +122,7 @@ The server address is not in git. Add this line to `XcodeConfig/DevelopmentTeam.
 GRATIS_SERVER_URL = https:/$()/<host>
 ```
 
-Write `https:/$()/` because xcconfig reads two slashes as a comment. The value reaches the app through the `GratisServerURL` key in `Info.plist` and is read by `Shared/Gratis/GratisServerPreset.swift`. With no value the app shows a Connect button, as upstream did. A debug build also accepts `-GratisServerURL <address>` as a launch argument, which is how the unreachable server path was tested.
+Write `https:/$()/` because xcconfig reads two slashes as a comment. The value reaches the app through the `GratisServerURL` key in `Info.plist` and is read by `Shared/Gratis/GratisServerPreset.swift`, in Debug builds only. Release builds, the ones that go to TestFlight and the App Store, carry no preset: `Shared.xcconfig` empties it for Release after the include, and the code returns nil outside DEBUG. With no preset the first screen is the server screen in Gratis's look: an address, then Connect, then sign in with Quick Connect or a user name and password. An install that already has a server keeps it, and its users, through an update. A debug build also accepts `-GratisServerURL <address>` as a launch argument, which is how the unreachable server path was tested.
 
 To sign in to a Simulator that has no remote, launch a debug build on a fresh install with `-GratisAutoQuickConnect YES`. The Quick Connect code appears by itself. Read it from a screenshot and approve it on the server.
 

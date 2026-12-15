@@ -816,12 +816,18 @@ internal enum L10n {
   internal static let gratisLicenses = L10n.tr("Localizable", "gratisLicenses", fallback: "Licenses")
   /// The player library and every library built into it, each with its license or required notice.
   internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice.")
+  /// Server address
+  internal static let gratisServerAddress = L10n.tr("Localizable", "gratisServerAddress", fallback: "Server address")
+  /// For example https://media.example.com
+  internal static let gratisServerAddressHint = L10n.tr("Localizable", "gratisServerAddressHint", fallback: "For example https://media.example.com")
   /// The server had a problem. Please try again in a moment.
   internal static let gratisServerError = L10n.tr("Localizable", "gratisServerError", fallback: "The server had a problem. Please try again in a moment.")
   /// Gratis can't reach the server right now. Check the connection, then try again.
   internal static let gratisServerUnreachable = L10n.tr("Localizable", "gratisServerUnreachable", fallback: "Gratis can\'t reach the server right now. Check the connection, then try again.")
   /// Your sign-in has expired. Please sign in again.
   internal static let gratisSignInExpired = L10n.tr("Localizable", "gratisSignInExpired", fallback: "Your sign-in has expired. Please sign in again.")
+  /// The username or password is incorrect. Check them and try again.
+  internal static let gratisWrongUsernameOrPassword = L10n.tr("Localizable", "gratisWrongUsernameOrPassword", fallback: "The username or password is incorrect. Check them and try again.")
   /// Green
   internal static let green = L10n.tr("Localizable", "green", fallback: "Green")
   /// Grid
