@@ -58,6 +58,22 @@ struct GratisFilterButtonStyle: ButtonStyle {
         isHighlighted ? AnyShapeStyle(highlightTint.overlayColor) : AnyShapeStyle(HierarchicalShapeStyle.primary)
     }
 
+    private var focusShadow: Color {
+        isEnabled && isFocused ? .black.opacity(0.5) : .clear
+    }
+
+    /// Upstream puts its focus shadow on the whole button. It falls from the label onto the white fill, which gives
+    /// the focused button its soft grey shading, and twice onto the page below, once from the glass and once from
+    /// the fill. In the column the container draws no shadow for a modifier after the glass, so the same three
+    /// shadows are put on the label and the fill. Measured on 2026-12-15 against main, in the Simulator.
+    private var hasColumnShadow: Bool {
+        isInGlassColumn && isEnabled && isFocused
+    }
+
+    private var columnShadow: Color {
+        hasColumnShadow ? .black.opacity(0.5) : .clear
+    }
+
     private var highlightOpacity: Double {
         guard isHighlighted else { return 0 }
 
@@ -89,11 +105,20 @@ struct GratisFilterButtonStyle: ButtonStyle {
             .padding(.horizontal, metrics.horizontalPadding)
             .padding(.vertical, metrics.verticalPadding)
             .frame(minHeight: metrics.minimumHeight)
+            .shadow(color: columnShadow, radius: 10)
             .clipShape(.capsule)
             .background {
                 Capsule()
                     .fill(highlightTint)
                     .opacity(highlightOpacity)
+                    .shadow(color: columnShadow, radius: 10)
+                    .background {
+                        // The second shadow, the one upstream's glass casts. Hidden under the fill above.
+                        Capsule()
+                            .fill(highlightTint)
+                            .opacity(hasColumnShadow ? 1 : 0)
+                            .shadow(color: columnShadow, radius: 10)
+                    }
             }
             // Upstream scales the whole button, glass included, when it has focus. Inside the glass container a
             // scale after the glass grows the glass but only moves the label and the white fill, so a rim of glass
@@ -105,7 +130,7 @@ struct GratisFilterButtonStyle: ButtonStyle {
             .glassEffect(.regular.interactive(isEnabled), in: .capsule)
             .contentShape(.capsule)
             .opacity(opacity(isPressed: configuration.isPressed))
-            .shadow(color: isEnabled && isFocused ? .black.opacity(0.5) : .clear, radius: 10)
+            .shadow(color: isInGlassColumn ? .clear : focusShadow, radius: 10)
             .animation(.linear(duration: 0.1), value: isFocused)
             .animation(.linear(duration: 0.1), value: isSelected)
             .animation(.linear(duration: 0.1), value: isSelectionActive)
