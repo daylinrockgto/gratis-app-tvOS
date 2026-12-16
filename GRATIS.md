@@ -28,7 +28,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/ViewModels/UserSignInViewModel.swift` | A user name and password sign in goes through `GratisSignInError.clearing`, so a wrong password reads as plain words, not as "Response status code was unacceptable: 401." |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
-| `Shared/App/SwiftfinApp+configure.swift` | One line calls `GratisLogLimits.apply()` before logging starts, so the log store keeps at most 7 days and about 20 MB (upstream's store kept 256 MB and two weeks). A store already over 20 MB is removed before it opens. Release builds, the TestFlight builds, keep no network request or response bodies |
+| `Shared/App/SwiftfinApp+configure.swift` | One line calls `GratisLogLimits.apply()` before logging starts, so the log store keeps at most 7 days and about 20 MB (upstream's store kept 256 MB and two weeks). A store already over 20 MB is removed before it opens. Release builds, the TestFlight builds, keep no network request or response bodies. The store's handler is wrapped in `GratisRedactingLogHandler`, which replaces a token in a log line before it is kept |
 | `Shared/Coordinators/Root/UserSessionRootView.swift` | Gratis splash while the session starts. When a user's session appears, a stored Auto quality is moved to Maximum, once for each user |
 | `Shared/Extensions/Color.swift` | `jellyfinPurple` now resolves to acid, so every upstream default accent is acid |
 | `Shared/Extensions/UIColor.swift` | Content drawn on a bright colour uses ink instead of black |
