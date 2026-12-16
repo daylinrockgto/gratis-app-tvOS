@@ -37,6 +37,8 @@ enum GratisLogLimits {
         // request bodies. Each request is still logged: its address, status, headers and timings.
         store.configuration.responseBodySizeLimit = 0
         #endif
+
+        GratisLogPrivacy.apply()
     }
 
     /// The store's folder, as Pulse makes it: `Library/Caches/Logs/com.github.kean.logger` on Apple TV and
