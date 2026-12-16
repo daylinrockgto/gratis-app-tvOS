@@ -1,4 +1,4 @@
-MPVUI 0.10.0, the player library Gratis uses. It carries every library listed after it, built into one framework (Libmpv).
+MPVUI 0.10.0, the player library Gratis uses, built from Gratis's fork of it (gratis-mpvui). It carries every library listed after it, built into one framework (Libmpv), which the app links dynamically.
 
 MIT License
 

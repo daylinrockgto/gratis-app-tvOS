@@ -1,1 +1,0 @@
-libsmbclient, from Samba 4.15.13. Licensed under the GNU General Public License, version 3. The full text follows.

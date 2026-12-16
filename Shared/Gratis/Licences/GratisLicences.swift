@@ -24,23 +24,19 @@ struct GratisLicenceEntry: Hashable, Identifiable {
 }
 
 /// The player library (MPVUI 0.10.0, one `Libmpv` framework) and every library built into it, as listed by the licence
-/// audit of 2026-12-13. Names, versions and licence names are proper nouns, the same in every language.
+/// audit of 2026-12-13. Since 2026-12-16 Libmpv is Gratis's LGPL build (mpv `-Dgpl=false`, FFmpeg without `--enable-gpl`,
+/// on Apple's TLS), so Samba, GnuTLS, Nettle, GNU MP and OpenSSL are no longer in it. Names, versions and licence names
+/// are proper nouns, the same in every language.
 enum GratisLicences {
 
-    private static let gpl2 = "GratisLicence-GPL-2.0"
-    private static let gpl3 = "GratisLicence-GPL-3.0"
     private static let lgpl21 = "GratisLicence-LGPL-2.1"
     private static let lgpl3 = "GratisLicence-LGPL-3.0"
     private static let apache2 = "GratisLicence-Apache-2.0"
 
     static let entries: [GratisLicenceEntry] = [
         .init(name: "MPVUI", summary: "0.10.0 · MIT", files: ["GratisNotice-MPVUI"]),
-        .init(name: "mpv", summary: "0.41.0 · GPL 2.0 or later", files: ["GratisNotice-mpv", gpl2]),
-        .init(name: "FFmpeg", summary: "9.0.2 · GPL 3.0 or later", files: ["GratisNotice-FFmpeg", gpl3]),
-        .init(name: "libsmbclient (Samba)", summary: "4.15.13 · GPL 3.0", files: ["GratisNotice-libsmbclient", gpl3]),
-        .init(name: "GnuTLS", summary: "3.8.11 · LGPL 2.1 or later", files: ["GratisNotice-GnuTLS", lgpl21]),
-        .init(name: "Nettle", summary: "LGPL 3.0 or later, or GPL 2.0 or later", files: ["GratisNotice-Nettle", lgpl3, gpl3, gpl2]),
-        .init(name: "GNU MP", summary: "LGPL 3.0 or GPL 2.0", files: ["GratisNotice-GMP", lgpl3, gpl3, gpl2]),
+        .init(name: "mpv", summary: "0.41.0 · LGPL 2.1 or later", files: ["GratisNotice-mpv", lgpl21]),
+        .init(name: "FFmpeg", summary: "9.0.2 · LGPL 3.0 or later", files: ["GratisNotice-FFmpeg", lgpl3]),
         .init(name: "libass", summary: "0.17.5 · ISC", files: ["GratisNotice-libass"]),
         .init(name: "FreeType", summary: "FreeType License", files: ["GratisNotice-FreeType", "GratisLicence-FTL"]),
         .init(name: "HarfBuzz", summary: "MIT", files: ["GratisNotice-HarfBuzz"]),
@@ -55,7 +51,6 @@ enum GratisLicences {
         .init(name: "uchardet", summary: "0.0.8 · MPL 1.1", files: ["GratisNotice-uchardet", "GratisLicence-MPL-1.1"]),
         .init(name: "MoltenVK", summary: "1.4.2 · Apache 2.0", files: ["GratisNotice-MoltenVK", apache2]),
         .init(name: "shaderc", summary: "2026.1.0 · Apache 2.0", files: ["GratisNotice-shaderc", apache2]),
-        .init(name: "OpenSSL", summary: "3.3.5 · Apache 2.0", files: ["GratisNotice-OpenSSL", apache2]),
     ]
 
     /// The entry's notice and licence texts, in order, split into paragraphs at blank lines.
