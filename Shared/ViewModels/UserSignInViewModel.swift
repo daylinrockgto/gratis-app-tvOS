@@ -268,9 +268,11 @@ final class UserSignInViewModel: ObservableObject {
             }
         }
 
-        if replaceForAccessToken {
-            user.state.state.accessToken = user.state.accessToken
-        }
+        // Gratis: a sign-in from this device ends the device's earlier session for the user on the server, so the
+        // stored token has stopped working by the time the alert opens. "Sign in" keeps the new token as "Replace"
+        // does, or it lands on "Your sign-in has expired."
+        _ = replaceForAccessToken
+        user.state.state.accessToken = user.state.accessToken
 
         events.send(.saved(user.state.state))
     }
