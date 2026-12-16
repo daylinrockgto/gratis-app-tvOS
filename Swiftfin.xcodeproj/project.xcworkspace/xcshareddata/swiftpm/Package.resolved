@@ -173,15 +173,6 @@
       }
     },
     {
-      "identity" : "mpvui",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/MPVUI",
-      "state" : {
-        "revision" : "9f15a49dfa04170729047587df81aa0f5ae39ce3",
-        "version" : "0.10.0"
-      }
-    },
-    {
       "identity" : "nuke",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/kean/Nuke",
