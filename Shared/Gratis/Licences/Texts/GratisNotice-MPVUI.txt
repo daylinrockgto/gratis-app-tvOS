@@ -1,4 +1,4 @@
-MPVUI 0.10.0, the player library Gratis uses, built from Gratis's fork of it (gratis-mpvui). It carries every library listed after it, built into one framework (Libmpv), which the app links dynamically.
+MPVUI 0.10.0, the player library Gratis uses, built from Gratis's fork of it, gratis-mpvui, at tag 0.10.0-gratis-lgpl.1: https://github.com/daylinrockgto/gratis-mpvui. It carries every library listed after it, built into one framework (Libmpv), which the app links dynamically, so it can be replaced with a modified build. The release 0.10.0-gratis-lgpl.1 of https://github.com/daylinrockgto/gratis-mpvui holds that framework (Libmpv.xcframework.zip), the source of every LGPL library in it and the recipes of the prebuilt ones. The build recipe is the Build folder of that repository at tag 0.10.0-gratis-lgpl.1 (Build/BUILD.md).
 
 MIT License
 

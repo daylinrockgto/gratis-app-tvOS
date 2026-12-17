@@ -1,4 +1,4 @@
-FFmpeg 9.0.2 (libavcodec, libavformat, libavfilter, libavutil, libavdevice, libswresample, libswscale). Configured with --enable-version3 and without --enable-gpl, so this build is under the GNU Lesser General Public License, version 3 or later. Gratis builds it from FFmpeg's source with the patches MPVUI carries, in Gratis's fork of MPVUI (gratis-mpvui). The full text follows the notice below.
+FFmpeg 9.0.2 (libavcodec, libavformat, libavfilter, libavutil, libavdevice, libswresample, libswscale). Configured with --enable-version3 and without --enable-gpl, so this build is under the GNU Lesser General Public License, version 3 or later. Source: ffmpeg-9.0.2-946fcce07b6d.tar.xz, the exact FFmpeg commit built (946fcce07b6dcd0331c8cc609192aeff5e1924f8), in the release 0.10.0-gratis-lgpl.1 of https://github.com/daylinrockgto/gratis-mpvui. The patches MPVUI carries are in Build/Patches/ffmpeg of that repository at tag 0.10.0-gratis-lgpl.1. The build recipe is the Build folder of that repository at tag 0.10.0-gratis-lgpl.1 (Build/BUILD.md). The full text follows the notice below.
 
 # License
 

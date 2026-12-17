@@ -1,1 +1,1 @@
-libplacebo 7.360.1. Licensed under the GNU Lesser General Public License, version 2.1 or later. The full text follows.
+libplacebo 7.360.1. Licensed under the GNU Lesser General Public License, version 2.1 or later. It comes into the player library as mpvkit's prebuilt libplacebo-build 7.360.1, whose recipe builds libplacebo's tag v7.360.1. Source: libplacebo-7.360.1-with-submodules.tar.xz, and that recipe: mpvkit-libplacebo-build-7.360.1.tar.gz, both in the release 0.10.0-gratis-lgpl.1 of https://github.com/daylinrockgto/gratis-mpvui. The full text follows.
