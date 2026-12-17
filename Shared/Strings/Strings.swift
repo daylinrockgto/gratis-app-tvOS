@@ -814,8 +814,8 @@ internal enum L10n {
   internal static let gratisCredits = L10n.tr("Localizable", "gratisCredits", fallback: "Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.")
   /// Licenses
   internal static let gratisLicenses = L10n.tr("Localizable", "gratisLicenses", fallback: "Licenses")
-  /// The player library and every library built into it, each with its license or required notice.
-  internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice.")
+  /// The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.
+  internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.")
   /// Server address
   internal static let gratisServerAddress = L10n.tr("Localizable", "gratisServerAddress", fallback: "Server address")
   /// For example https://media.example.com

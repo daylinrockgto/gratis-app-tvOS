@@ -1,4 +1,4 @@
-mpv 0.41.0 (libmpv). Built with -Dgpl=false, without any GPL only file, so this build is under the GNU Lesser General Public License, version 2.1 or later. Gratis builds it from mpv's source with the patches MPVUI carries, in Gratis's fork of MPVUI (gratis-mpvui). The full text of version 2.1 follows the notice below.
+mpv 0.41.0 (libmpv). Built with -Dgpl=false, without any GPL only file, so this build is under the GNU Lesser General Public License, version 2.1 or later. Source: mpv-0.41.0-41f6a6450684.tar.xz, the exact mpv commit built (41f6a645068483470267271e1d09966ca3b9f413), in the release 0.10.0-gratis-lgpl.1 of https://github.com/daylinrockgto/gratis-mpvui. The patches MPVUI carries are in Build/Patches/mpv of that repository at tag 0.10.0-gratis-lgpl.1. The build recipe is the Build folder of that repository at tag 0.10.0-gratis-lgpl.1 (Build/BUILD.md). The full text of version 2.1 follows the notice below.
 
 mpv is a fork of mplayer2, which is a fork of MPlayer.
 
