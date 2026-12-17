@@ -828,7 +828,7 @@
 				E14EA1632BF70A8E00DE757A /* XCRemoteSwiftPackageReference "Mantis" */,
 				E176EBDC2D050067009F4CF1 /* XCRemoteSwiftPackageReference "swift-identified-collections" */,
 				BD88CB402D77E6A0006BB5E3 /* XCRemoteSwiftPackageReference "TVOSPicker" */,
-				E19005010000000000000005 /* XCRemoteSwiftPackageReference "MPVUI" */,
+				E19005010000000000000005 /* XCRemoteSwiftPackageReference "gratis-mpvui" */,
 				E164308A2E3AA9710028D4E8 /* XCRemoteSwiftPackageReference "Transmission" */,
 				E13CCE482E6C077D0070965F /* XCRemoteSwiftPackageReference "LNPopupUI" */,
 				E1BD95B02FBE8E44001CDA57 /* XCRemoteSwiftPackageReference "jellyfin-sdk-swift" */,
@@ -1625,12 +1625,12 @@
 				version = 0.4.0;
 			};
 		};
-		E19005010000000000000005 /* XCRemoteSwiftPackageReference "MPVUI" */ = {
+		E19005010000000000000005 /* XCRemoteSwiftPackageReference "gratis-mpvui" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/LePips/MPVUI";
+			repositoryURL = "https://github.com/daylinrockgto/gratis-mpvui";
 			requirement = {
 				kind = exactVersion;
-				version = 0.10.0;
+				version = "0.10.0-gratis-lgpl.1";
 			};
 		};
 		E19010180000000000000003 /* XCRemoteSwiftPackageReference "google-cast-ios-sdk" */ = {
@@ -1959,12 +1959,12 @@
 		};
 		E19005010000000000000003 /* MPVUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E19005010000000000000005 /* XCRemoteSwiftPackageReference "MPVUI" */;
+			package = E19005010000000000000005 /* XCRemoteSwiftPackageReference "gratis-mpvui" */;
 			productName = MPVUI;
 		};
 		E19005010000000000000004 /* MPVUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = E19005010000000000000005 /* XCRemoteSwiftPackageReference "MPVUI" */;
+			package = E19005010000000000000005 /* XCRemoteSwiftPackageReference "gratis-mpvui" */;
 			productName = MPVUI;
 		};
 		E19009260000000000000003 /* SwiftfinMacros */ = {

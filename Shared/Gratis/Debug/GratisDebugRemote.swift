@@ -42,7 +42,7 @@ enum GratisDebugRemote {
         "subtitleOff",
         "status",
     ] + GratisDebugMeasure.commands + GratisDebugHome.commands + GratisDebugFocusLog.commands + GratisDebugSubtitleLog.commands
-        + GratisDebugDisplayTry.commands + GratisDebugLibrary.commands
+        + GratisDebugDisplayTry.commands + GratisDebugLibrary.commands + GratisDebugPlayerBuild.commands
     private static var isListening = false
 
     static func listen() {
@@ -107,6 +107,8 @@ enum GratisDebugRemote {
             GratisDebugDisplayTry.handle(command)
         case _ where GratisDebugLibrary.commands.contains(command):
             GratisDebugLibrary.handle(command)
+        case _ where GratisDebugPlayerBuild.commands.contains(command):
+            GratisDebugPlayerBuild.handle(command)
         default:
             GratisDebugMeasure.handle(command)
         }

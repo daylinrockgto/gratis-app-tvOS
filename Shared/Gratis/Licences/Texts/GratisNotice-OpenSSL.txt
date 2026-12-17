@@ -1,1 +1,0 @@
-OpenSSL 3.3.5, listed among the player library's build inputs. Licensed under the Apache License, Version 2.0. The full text follows.
