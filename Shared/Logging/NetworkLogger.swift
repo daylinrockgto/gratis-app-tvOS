@@ -17,6 +17,8 @@ extension NetworkLogger {
 
     static func swiftfin() -> NetworkLogger {
         var configuration = NetworkLogger.Configuration()
+        // Gratis: tokens in headers, addresses and sign-in answers are replaced before anything is stored.
+        GratisLogPrivacy.redact(&configuration)
 
         configuration.willHandleEvent = { event -> LoggerStore.Event? in
             if case var LoggerStore.Event.networkTaskCompleted(task) = event {
