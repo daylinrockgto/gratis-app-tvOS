@@ -76,6 +76,10 @@ struct VideoPlayer: View {
 
             viewState.toastProxy.present(message, systemName: "exclamationmark.triangle")
         }
+        // Gratis: Smart Maximum says when it lowers the quality. See GratisSmartMaximum.swift.
+        .onChange(of: mediaSession.gratisSmartMaximum.stepDowns) { _, _ in
+            viewState.toastProxy.present(L10n.gratisAdjustingQuality, systemName: "dial.low")
+        }
         .preference(
             key: PresentationControllerShouldDismissPreferenceKey.self,
             value: viewState.presentationControllerShouldDismiss

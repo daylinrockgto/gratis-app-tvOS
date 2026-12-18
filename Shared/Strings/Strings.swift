@@ -810,6 +810,8 @@ internal enum L10n {
   internal static let goToItem = L10n.tr("Localizable", "goToItem", fallback: "Go to item")
   /// Go to series
   internal static let goToSeries = L10n.tr("Localizable", "goToSeries", fallback: "Go to series")
+  /// Adjusting picture quality to keep playback smooth
+  internal static let gratisAdjustingQuality = L10n.tr("Localizable", "gratisAdjustingQuality", fallback: "Adjusting picture quality to keep playback smooth")
   /// Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.
   internal static let gratisCredits = L10n.tr("Localizable", "gratisCredits", fallback: "Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.")
   /// Licenses

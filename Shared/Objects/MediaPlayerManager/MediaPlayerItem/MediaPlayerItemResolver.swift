@@ -145,6 +145,10 @@ enum MediaPlayerItemResolver {
                 playbackURL = authenticatedURL
             }
 
+            // Gratis: logs the kind of stream, and in debug builds a transcode's CODECS and the test relay.
+            // See GratisStreamCheck.swift.
+            playbackURL = GratisStreamCheck.route(playbackURL, mediaSource: mediaSource, client: client)
+
             configuration.finish(source: mediaSource, initialSource: initialMediaSource)
 
             let chapters = item.fullChapterInfo(using: client)
@@ -181,20 +185,9 @@ enum MediaPlayerItemResolver {
         configuration: MediaPlaybackConfiguration,
         userSession: UserSession
     ) async throws -> Int {
-        guard configuration.requestedBitrate == .auto else { return configuration.requestedBitrate.rawValue }
-
-        let testSize = configuration.bitrateTestSize
-        let start = ContinuousClock.now
-        _ = try await userSession.send(Paths.getBitrateTestBytes(size: testSize.rawValue))
-
-        let seconds = max(start.duration(to: .now).seconds, 0.001)
-        let measuredBitrate = Double(testSize.rawValue * 8) / seconds
-
-        return Int(clamp(
-            measuredBitrate,
-            min: Double(PlaybackBitrate.kbps420.rawValue),
-            max: Double(Int32.max)
-        ))
+        // Gratis: Smart Maximum. The setting, or Auto's kept speed test, lowered to a live ceiling learned from
+        // rebuffering. See GratisQualityCap.swift.
+        try await GratisQualityCap.maxBitrate(requested: configuration.requestedBitrate, userSession: userSession)
     }
 
     /// An abandoned resolution can have opened a live stream before a player ever loads its URL.
