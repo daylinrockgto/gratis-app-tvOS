@@ -22,8 +22,6 @@ struct PlaybackQualitySettingsView: View {
     private var appMaximumResolution
     @Default(.VideoPlayer.Playback.appMaximumBitrate)
     private var appMaximumBitrate
-    @Default(.VideoPlayer.Playback.appMaximumBitrateTest)
-    private var appMaximumBitrateTest
     @Default(.VideoPlayer.Playback.compatibilityMode)
     private var compatibilityMode
 
@@ -63,18 +61,8 @@ struct PlaybackQualitySettingsView: View {
             }
             .animation(.none, value: appMaximumBitrate)
 
-            if appMaximumBitrate == .auto {
-                Section {
-                    PlatformPicker(
-                        L10n.testSize,
-                        selection: $appMaximumBitrateTest
-                    )
-                } header: {
-                    Text(L10n.bitrateTest)
-                } footer: {
-                    Text(L10n.bitrateTestDisclaimer)
-                }
-            }
+            // Gratis: Auto's test has a fixed size (500 KB to open the connection, then 8 MB timed), so the
+            // test size picker is not shown. See GratisQualityCap.swift.
 
             Section(L10n.deviceProfile) {
                 PlatformPicker(

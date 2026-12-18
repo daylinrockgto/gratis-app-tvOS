@@ -115,6 +115,8 @@ final class AVMediaPlayer: NSObject, MediaPlayer, MediaPlayerMetadataProviding {
         playerItem.externalMetadata = item.baseItem.avMetadata
         player.replaceCurrentItem(with: playerItem)
         observePlayback(of: playerItem, item: item, generation: generation)
+        // Gratis: Smart Maximum watches this item for stalls. See GratisSmartMaximum.swift.
+        mediaSession?.gratisSmartMaximum.observeAV(playerItem)
 
         setupPiP()
 
