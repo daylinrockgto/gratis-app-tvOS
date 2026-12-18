@@ -30,7 +30,7 @@ enum GratisQualityCap {
     private static var backgroundGeneration = 0
 
     #if DEBUG
-    private static var debugCeilingCleared = false
+    private static var debugCeilingHandled = false
     #endif
 
     /// Replaces upstream's `getMaxBitrate`. Called once for each resolve: a title starting, a step down, a quality
@@ -40,16 +40,7 @@ enum GratisQualityCap {
         cancelBackgroundTest()
 
         let logger = Logger.swiftfin()
-
-        #if DEBUG
-        // `-GratisDebugClearCeiling YES` removes a stored ceiling once, at the first resolve of this run, so a test
-        // starts clean. A step down later in the same run is kept.
-        if !debugCeilingCleared, UserDefaults.standard.bool(forKey: "GratisDebugClearCeiling") {
-            debugCeilingCleared = true
-            GratisBitrateCeiling.clear()
-            logger.notice("Smart Maximum (debug): stored ceiling cleared at launch")
-        }
-        #endif
+        handleDebugCeilingArguments()
 
         let base = requested == .auto
             ? try await autoBitrate(userSession: userSession, logger: logger)
@@ -112,6 +103,8 @@ enum GratisQualityCap {
     /// Home and a title's page call this when they appear. With Auto chosen and no test under 15 minutes old, the
     /// test runs in the background, so Play can start without one. Nothing runs while a title is playing.
     static func refreshInBackground() {
+        handleDebugCeilingArguments()
+
         guard Defaults[.VideoPlayer.Playback.appMaximumBitrate] == .auto,
               backgroundTest == nil,
               Container.shared.mediaPlayerManager().currentSession == nil,
@@ -140,6 +133,32 @@ enum GratisQualityCap {
                 // Cancelled by a title starting, or the server did not answer: Play tests instead.
             }
         }
+    }
+
+    /// Debug builds only, once per run, the first time home, a title's page or a resolve asks:
+    /// - `-GratisDebugClearCeiling YES` removes a stored ceiling, so a test starts clean and leaves nothing behind.
+    /// - `-GratisDebugSetCeiling <bits per second>` stores a ceiling now, so a test can get a transcode at a known cap
+    ///   without forcing a stall first.
+    /// A step down later in the same run is kept.
+    private static func handleDebugCeilingArguments() {
+        #if DEBUG
+        guard !debugCeilingHandled else { return }
+
+        debugCeilingHandled = true
+
+        let logger = Logger.swiftfin()
+
+        if UserDefaults.standard.bool(forKey: "GratisDebugClearCeiling") {
+            GratisBitrateCeiling.clear()
+            logger.notice("Smart Maximum (debug): stored ceiling cleared at launch")
+        }
+
+        let set = UserDefaults.standard.integer(forKey: "GratisDebugSetCeiling")
+        if set > 0 {
+            GratisBitrateCeiling.set(set)
+            logger.notice("Smart Maximum (debug): ceiling set at launch to \(mbps(GratisBitrateCeiling.live()))")
+        }
+        #endif
     }
 
     private static func cancelBackgroundTest() {
