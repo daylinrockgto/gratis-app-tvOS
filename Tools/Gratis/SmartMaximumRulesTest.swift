@@ -152,6 +152,40 @@ enum SmartMaximumRulesTest {
             result.finished.map { abs($0.seconds - 1.5) < 0.001 && $0.counted } == true,
             "a finished rebuffer is reported with its length (1.5 s) and as counted"
         )
+
+        // A fresh transcode: 12 s to the first frame, then one more wait of 2.5 s just after it. That is the start,
+        // not a stall (seen in the Simulator on 2026-12-18 right after a step down).
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 12, buffering: true, playing: false)
+        d += drive(&c, from: 12, to: 12.5, buffering: false)
+        d += drive(&c, from: 12.5, to: 15, buffering: true)
+        let afterFirstFrame = c.update(playing: true, buffering: false, at: 15, position: 15)
+        d += drive(&c, from: 15.1, to: 30, buffering: false)
+        check(
+            d.isEmpty && afterFirstFrame.finished.map { !$0.counted } == true,
+            "a 2.5 s wait right after a new stream's first frame is not counted"
+        )
+
+        // A stall that starts inside the grace and goes on is counted from the end of the grace.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 1, buffering: false)
+        d += drive(&c, from: 1, to: 6.4, buffering: true)
+        check(d.isEmpty, "a stall from 1 s after the first frame: nothing by 6.4 s (2.4 s past the grace)")
+        d += drive(&c, from: 6.4, to: 7, buffering: true)
+        check(d.count == 1, "the same stall steps down at 6.5 s, 2.5 s past the grace")
+
+        // Only the part after the grace is counted, and the log gets both.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        _ = drive(&c, from: 0, to: 1, buffering: false)
+        _ = drive(&c, from: 1, to: 5.5, buffering: true)
+        let partial = c.update(playing: true, buffering: false, at: 5.5, position: 5.5)
+        check(
+            partial.finished.map { abs($0.seconds - 4.5) < 0.001 && abs($0.countedSeconds - 1.5) < 0.001 } == true,
+            "a 4.5 s wait from 1 s after the first frame: 1.5 s of it counted"
+        )
     }
 
     static func ceilings() {

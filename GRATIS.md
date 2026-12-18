@@ -88,7 +88,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Coordinators/Navigation/NavigationRoute/NavigationRoute+Settings.swift` | The two action button pickers in Settings list `GratisItemManagement.offered`, so an action the Apple TV app does not offer cannot be picked |
 | `Shared/Views/SettingsView/CustomizeSettings/Components/ItemSection.swift` | The two pickers read and write the stored choice through `GratisItemManagement.offered(_:)`. A choice stored by an earlier build still holds the removed actions, and they are not shown or kept |
 | `Shared/Objects/PagingLibrary/PagingLibraryViewModel.swift` | A refresh in the background, such as the one a server scan's library change starts, asks for every row already loaded as one page. Upstream reloaded only the first page, so a grid scrolled past it was cut back under the focused card, focus jumped and paging stopped. See Grid paging after a library change |
-| `Shared/Objects/MediaPlayerManager/MediaPlayerItem/MediaPlayerItemResolver.swift` | Smart Maximum (2026-12-18). The cap sent to the server comes from `GratisQualityCap.maxBitrate`: the setting, or Auto's kept speed test, lowered to a live ceiling learned from rebuffering. Upstream's Auto test (one request of the chosen size at Play) is replaced. One more line logs the kind of stream through `GratisStreamCheck`. |
+| `Shared/Objects/MediaPlayerManager/MediaPlayerItem/MediaPlayerItemResolver.swift` | Smart Maximum (2026-12-18). The cap sent to the server comes from `GratisQualityCap.maxBitrate`: the setting, or Auto's kept speed test, lowered to a live ceiling learned from rebuffering. Upstream's Auto test (one request of the chosen size at Play) is replaced. One more line passes the stream address through `GratisStreamCheck.route`, which logs the kind of stream and, in debug builds only, can send the stream through a test relay. |
 | `Shared/Objects/MediaPlayerManager/MediaSession.swift` | Smart Maximum (2026-12-18). The session owns a `GratisSmartMaximum`, tells it when a stream loads, when a seek starts and every playback state, and has `gratisStepDown()`: the same resolve at the current position as a quality pick in the player, without changing the setting. |
 | `Shared/Objects/MediaPlayerManager/Players/AVMediaPlayer.swift` | Smart Maximum (2026-12-18). One line hands each new `AVPlayerItem` to `GratisSmartMaximum`, which watches its stall notification, `isPlaybackLikelyToKeepUp` and access log. |
 | `Shared/Views/VideoPlayer/VideoPlayer.swift` | Smart Maximum (2026-12-18). When it lowers the quality the player shows the toast "Adjusting picture quality to keep playback smooth". |
@@ -670,18 +670,18 @@ The goal: playback never keeps stopping and starting on a connection that cannot
 
 The code is in `Shared/Gratis/Playback/SmartMaximum`.
 
-- `GratisSmartMaximumRules.swift` holds every rule and number, in Foundation only, so they are tested on the Mac by `Tools/Gratis/SmartMaximumRulesTest.swift` (37 checks).
+- `GratisSmartMaximumRules.swift` holds every rule and number, in Foundation only, so they are tested on the Mac by `Tools/Gratis/SmartMaximumRulesTest.swift` (41 checks).
 - `GratisSmartMaximum.swift` is one per playback session. It counts rebuffers on both players and steps down.
 - `GratisQualityCap.swift` gives the cap for each resolve, and runs Auto's speed test.
-- `GratisStreamCheck.swift` logs the kind of stream. Debug builds also log a transcode's master playlist CODECS.
+- `GratisStreamCheck.swift` logs the kind of stream. Debug builds also log a transcode's master playlist CODECS, and take `-GratisDebugStreamBase http://<host>:<port>`, which sends the stream, and nothing else, to a relay on the Mac with the same path and query. The relay forwards it to the server and can slow it down, so a test can make playback stall for real without changing the server, the network or any tvOS setting.
 
 #### Stall step down (Maximum and Auto)
 
 - A rebuffer is the player waiting for data while it wants to play. With MPV that is `paused-for-cache`, and `cache-buffering-state` is its resume progress. With AVPlayer it is waiting to minimise stalls, the item's `playbackStalledNotification`, or `isPlaybackLikelyToKeepUp` false while the player wants to play and is not playing.
-- A rebuffer counts only after playback has started. The first load is never counted, and neither is a rebuffer that starts within 4 s of a load, a seek or a quality change. A seek drops a rebuffer under way. Each one is timed until playback resumes.
+- A rebuffer counts only after playback has started. The first load is never counted. Waiting within 4 s of a load (a quality change included), of a seek, or of a new stream's first frame is not counted, and a wait that goes on past those 4 s is counted from their end. A seek drops a rebuffer under way. Each one is timed until playback resumes. The 4 s after a first frame were added after the Simulator run on 2026-12-18: a fresh transcode waited 2.4 s once more just after its first frame, and that was counted as a stall.
 - One rebuffer of 2.5 s steps down as soon as it reaches 2.5 s, without waiting for it to end. Two rebuffers of 0.7 s or more within 2 minutes also step down. There is at most one step down every 30 s.
 - The new ceiling is the lower of 60 percent of what was playing and 75 percent of the measured throughput, and never below 1.5 Mbps. What was playing is the cap sent, or the source's own bitrate if that is lower. The throughput is MPV's cache input rate (raw-input-rate, the average over the last 10 s) or AVPlayer's access log `observedBitrate`.
-- The ceiling is stored with its time in UserDefaults, for this device, and applies to every title for 12 hours, then expires. A title starts at the lower of the setting and a live ceiling. Debug builds can shorten the 12 hours with `-GratisCeilingLifetimeSeconds <n>`.
+- The ceiling is stored with its time in UserDefaults, for this device, and applies to every title for 12 hours, then expires. A title starts at the lower of the setting and a live ceiling. Debug builds can shorten the 12 hours with `-GratisCeilingLifetimeSeconds <n>`, and `-GratisDebugClearCeiling YES` removes a stored ceiling once, at the first resolve of the run, so a test starts clean.
 - The step down resolves the current item again at the current position, through `MediaSession.gratisStepDown()`, the same path as a quality pick in the player. The setting is not changed, so the player's menu still reads Maximum or Auto. The player shows "Adjusting picture quality to keep playback smooth".
 - A quality the user picked (anything other than Maximum or Auto) is respected: rebuffers are logged, nothing steps down.
 - Every counted rebuffer, every step down with its numbers, and the cap of every resolve go to the app's log as notices starting `Smart Maximum:`. They hold no address and no credential, and they can be read back from the device, from the log store or Settings, Logs.
@@ -693,10 +693,20 @@ The code is in `Shared/Gratis/Playback/SmartMaximum`.
 - Play does not test when a result under 15 minutes old exists. The test runs in the background when the Apple TV home page or a title's page appears, with Auto chosen and nothing playing. Starting a title cancels a background test, so it never competes with a stream that is starting.
 - On iPhone and iPad only a title's page runs the background test for now. Their home page is upstream's generic content view and has no hook yet.
 
+#### Checked in the Simulator on 2026-12-18 (not on the Apple TV)
+
+Debug build, tvOS Simulator, the test account, real presses from the XCUIRemote runner for closing the player. The stream went through the relay on the Mac; nothing on the server was changed.
+
+- Ocean Waves, an 8.3 Mbps H.264 file, at Maximum: the file as it is. With the relay held at 2.5 Mbps it stalled and stepped down once, 20 to 28 s after the throttle began, to a ceiling of 1.9 Mbps (75 percent of the 2.5 Mbps measured). It came back at the same point (1,542.8 s before, 1,543.8 s after, about 12 s later) as a 1.9 Mbps transcode and played on for a minute at 2.5 Mbps without another counted stall. The note showed.
+- The next title, Mission: Impossible (a 15.6 Mbps file), started at the 1.9 Mbps ceiling, as a transcode.
+- Launched with `-GratisCeilingLifetimeSeconds 300`, the 8 minute old ceiling had expired: Maximum, the file as it is.
+- Transcodes played by MPV arrive as H.264 (`avc1`), not HEVC. Upstream's MPV transcoding profile lists H.264 before HEVC, and the server encodes the first codec it can. Test 4 below fails on MPV as the code stands. Moving `VideoCodec.hevc` above `VideoCodec.h264` in that profile would ask for HEVC. Not changed: it changes every MPV transcode and the server's encoding work. The AVPlayer profile already lists HEVC first when the device supports it.
+- The note is up for 2 s, the player's toast time. The reload after a step down took about 12 s in the Simulator.
+
 #### Tests on the Apple TV (scripts written on 2026-12-18, not run yet)
 
 1. A film that direct plays at Maximum on the home network still direct plays, untouched, with no step down.
-2. A forced stall, made by a throttling proxy on the Mac between the app and the server, with nothing changed on the server: one step down, playback resumes at the same position, and the next title starts at the learned ceiling.
+2. A forced stall, made by the throttling relay on the Mac (`-GratisDebugStreamBase`), with nothing changed on the server: one step down, playback resumes at the same position, and the next title starts at the learned ceiling.
 3. The ceiling expires, in a debug build launched with a short lifetime.
 4. A transcode arrives as HEVC: the master playlist's CODECS starts with `hvc1` (the debug log line), and it plays.
 5. A transcode of a title whose English track is Dolby Digital Plus 7.1 (Transformers, Pirates of the Caribbean: Dead Men Tell No Tales) does not freeze on the fMP4 path. On Android TV that track copied into a TS transcode froze playback. If it freezes here, set the AVPlayer transcoding profile's `maxAudioChannels` to 6.

@@ -145,8 +145,9 @@ enum MediaPlayerItemResolver {
                 playbackURL = authenticatedURL
             }
 
-            // Gratis: logs the kind of stream, and in debug builds a transcode's CODECS. See GratisStreamCheck.swift.
-            GratisStreamCheck.note(url: playbackURL, mediaSource: mediaSource, client: client)
+            // Gratis: logs the kind of stream, and in debug builds a transcode's CODECS and the test relay.
+            // See GratisStreamCheck.swift.
+            playbackURL = GratisStreamCheck.route(playbackURL, mediaSource: mediaSource, client: client)
 
             configuration.finish(source: mediaSource, initialSource: initialMediaSource)
 

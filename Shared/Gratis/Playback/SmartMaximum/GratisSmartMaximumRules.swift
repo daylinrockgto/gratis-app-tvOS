@@ -24,7 +24,8 @@ enum GratisSmartMaximumRules {
     static let shortRebufferWindow: TimeInterval = 120
     /// At most one step down in this time.
     static let stepDownSpacing: TimeInterval = 30
-    /// A rebuffer that starts this soon after a load, a seek or a quality change is not counted.
+    /// Waiting within this long of a seek, of a load (a quality change included) or of a new stream's first frame is
+    /// not counted. A wait that goes on past it is counted from the end of it.
     static let grace: TimeInterval = 4
 
     /// The new ceiling is the lower of these shares of what was playing and of the measured throughput.
@@ -72,13 +73,17 @@ struct GratisRebufferCounter {
         let position: Double
     }
 
-    /// A rebuffer that has ended, with how long it lasted.
+    /// A rebuffer that has ended, with how long it lasted and how much of that came after the grace.
     struct Finished: Equatable {
 
         let start: TimeInterval
         let seconds: TimeInterval
+        let countedSeconds: TimeInterval
         let position: Double
-        let counted: Bool
+
+        var counted: Bool {
+            countedSeconds > 0
+        }
     }
 
     /// Playback has started since the last load: the first load's buffering is not a rebuffer.
@@ -87,7 +92,6 @@ struct GratisRebufferCounter {
     private(set) var lastStepDown: TimeInterval?
 
     private var graceUntil: TimeInterval = 0
-    private var currentCounts = false
     private var currentStepped = false
     /// End times of finished rebuffers of `shortRebuffer` or more that have not yet led to a step down.
     private var shortOnes: [TimeInterval] = []
@@ -97,7 +101,6 @@ struct GratisRebufferCounter {
         hasStarted = false
         graceUntil = now + GratisSmartMaximumRules.grace
         current = nil
-        currentCounts = false
         currentStepped = false
         shortOnes = []
     }
@@ -106,7 +109,6 @@ struct GratisRebufferCounter {
     mutating func seekBegan(at now: TimeInterval) {
         graceUntil = now + GratisSmartMaximumRules.grace
         current = nil
-        currentCounts = false
         currentStepped = false
     }
 
@@ -122,7 +124,10 @@ struct GratisRebufferCounter {
         position: Double
     ) -> (finished: Finished?, decision: Decision) {
         if playing, !hasStarted {
+            // A new stream's first frame. A fresh transcode often waits once more just after it, while the server is
+            // still ahead by only a segment or two: that is the start, not a stall.
             hasStarted = true
+            graceUntil = max(graceUntil, now + GratisSmartMaximumRules.grace)
         }
 
         var finished: Finished?
@@ -131,26 +136,25 @@ struct GratisRebufferCounter {
         if buffering {
             if current == nil, hasStarted {
                 current = Rebuffer(start: now, position: position)
-                currentCounts = now >= graceUntil
                 currentStepped = false
             }
 
             if let current,
-               currentCounts,
                !currentStepped,
-               now - current.start >= GratisSmartMaximumRules.longRebuffer,
+               counted(current, at: now) >= GratisSmartMaximumRules.longRebuffer,
                canStepDown(at: now) {
                 currentStepped = true
                 decision = stepDown(at: now, reason: "a rebuffer of 2.5 s or more")
             }
         } else if let current {
             let seconds = now - current.start
-            finished = Finished(start: current.start, seconds: seconds, position: current.position, counted: currentCounts)
+            let countedSeconds = counted(current, at: now)
+            finished = Finished(start: current.start, seconds: seconds, countedSeconds: countedSeconds, position: current.position)
 
-            if currentCounts, !currentStepped {
-                if seconds >= GratisSmartMaximumRules.longRebuffer, canStepDown(at: now) {
+            if countedSeconds > 0, !currentStepped {
+                if countedSeconds >= GratisSmartMaximumRules.longRebuffer, canStepDown(at: now) {
                     decision = stepDown(at: now, reason: "a rebuffer of 2.5 s or more")
-                } else if seconds >= GratisSmartMaximumRules.shortRebuffer {
+                } else if countedSeconds >= GratisSmartMaximumRules.shortRebuffer {
                     shortOnes.append(now)
                     shortOnes.removeAll { now - $0 > GratisSmartMaximumRules.shortRebufferWindow }
 
@@ -161,11 +165,15 @@ struct GratisRebufferCounter {
             }
 
             self.current = nil
-            currentCounts = false
             currentStepped = false
         }
 
         return (finished, decision)
+    }
+
+    /// The part of a rebuffer that came after the grace.
+    private func counted(_ rebuffer: Rebuffer, at now: TimeInterval) -> TimeInterval {
+        max(0, now - max(rebuffer.start, graceUntil))
     }
 
     private func canStepDown(at now: TimeInterval) -> Bool {

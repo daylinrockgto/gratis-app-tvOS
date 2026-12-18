@@ -29,6 +29,10 @@ enum GratisQualityCap {
     private static var backgroundTest: Task<Void, Never>?
     private static var backgroundGeneration = 0
 
+    #if DEBUG
+    private static var debugCeilingCleared = false
+    #endif
+
     /// Replaces upstream's `getMaxBitrate`. Called once for each resolve: a title starting, a step down, a quality
     /// or version pick, a retry.
     static func maxBitrate(requested: PlaybackBitrate, userSession: UserSession) async throws -> Int {
@@ -36,6 +40,17 @@ enum GratisQualityCap {
         cancelBackgroundTest()
 
         let logger = Logger.swiftfin()
+
+        #if DEBUG
+        // `-GratisDebugClearCeiling YES` removes a stored ceiling once, at the first resolve of this run, so a test
+        // starts clean. A step down later in the same run is kept.
+        if !debugCeilingCleared, UserDefaults.standard.bool(forKey: "GratisDebugClearCeiling") {
+            debugCeilingCleared = true
+            GratisBitrateCeiling.clear()
+            logger.notice("Smart Maximum (debug): stored ceiling cleared at launch")
+        }
+        #endif
+
         let base = requested == .auto
             ? try await autoBitrate(userSession: userSession, logger: logger)
             : requested.rawValue

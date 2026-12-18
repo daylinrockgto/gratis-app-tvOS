@@ -159,10 +159,15 @@ final class GratisSmartMaximum {
 
         if let finished = result.finished {
             let line = "Smart Maximum: rebuffer \(String(format: "%.1f", finished.seconds)) s at \(Int(finished.position)) s (\(engine))"
-            if finished.counted {
+            if finished.countedSeconds >= finished.seconds - 0.05 {
                 logger.notice("\(line)")
+            } else if finished.counted {
+                logger
+                    .notice(
+                        "\(line), \(String(format: "%.1f", finished.countedSeconds)) s of it counted (the rest within 4 s of a load, a seek or a first frame)"
+                    )
             } else {
-                logger.debug("\(line), not counted (within 4 s of a load or a seek)")
+                logger.debug("\(line), not counted (within 4 s of a load, a seek or a first frame)")
             }
         }
 
