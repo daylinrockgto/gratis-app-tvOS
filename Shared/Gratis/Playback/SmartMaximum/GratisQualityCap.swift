@@ -9,6 +9,7 @@
 import Defaults
 import FactoryKit
 import Foundation
+import Get
 import JellyfinAPI
 import Logging
 
@@ -20,6 +21,9 @@ import Logging
 /// Here a small request opens the connection first, 8 MB is timed, 70 percent of the result is used, and a test alone
 /// never caps below 8 Mbps. Results are kept: Play uses the better of the last two from the past 3 hours and does not
 /// test when one is under 15 minutes old. Home and a title's page run the test in the background instead.
+///
+/// The same background test lifts a Smart Maximum ceiling once the link has recovered, in Maximum too: when a ceiling
+/// is live and its last stall was an hour or more ago, and 70 percent of the test is above 1.25 times the ceiling.
 @MainActor
 enum GratisQualityCap {
 
@@ -71,41 +75,66 @@ enum GratisQualityCap {
             return best
         }
 
-        let result = try await runTest(userSession: userSession)
-        let updated = record(result)
-        let best = updated.best(at: .now) ?? result
+        let test = try await runTest(userSession: userSession)
+        let updated = record(test)
+        let best = updated.best(at: .now) ?? test.cap
 
-        logger.notice("Smart Maximum: Auto tested at Play: \(mbps(result)); uses \(mbps(best))")
+        logger.notice("Smart Maximum: Auto tested at Play: \(mbps(test.cap)) (measured \(mbps(test.measured))); uses \(mbps(best))")
 
         return best
     }
 
-    /// One test: 500 KB to open the connection (not timed), then 8 MB timed. 70 percent of the speed, at least 8 Mbps.
-    private static func runTest(userSession: UserSession) async throws -> Int {
-        _ = try await userSession.send(Paths.getBitrateTestBytes(size: GratisSpeedTestHistory.warmUpBytes))
+    /// One test: 500 KB to open the connection (not timed), then 8 MB timed. The cap is 70 percent of the speed, at
+    /// least 8 Mbps; `measured` is the speed itself.
+    private static func runTest(userSession: UserSession) async throws -> (cap: Int, measured: Int) {
+        try await fetchTestBytes(GratisSpeedTestHistory.warmUpBytes, userSession: userSession)
         try Task.checkCancellation()
 
         let start = ContinuousClock.now
-        _ = try await userSession.send(Paths.getBitrateTestBytes(size: GratisSpeedTestHistory.timedBytes))
+        try await fetchTestBytes(GratisSpeedTestHistory.timedBytes, userSession: userSession)
         let seconds = max(start.duration(to: .now).seconds, 0.001)
+        let measured = GratisSpeedTestHistory.measured(bytes: GratisSpeedTestHistory.timedBytes, seconds: seconds)
 
-        return GratisSpeedTestHistory.cap(bytes: GratisSpeedTestHistory.timedBytes, seconds: seconds)
+        return (GratisSpeedTestHistory.cap(measured: measured), measured)
+    }
+
+    /// The server's bitrate test. In a debug build with `-GratisDebugStreamBase` the test goes through the same relay
+    /// as the stream, so a test on the Apple TV measures the link the stream gets.
+    private static func fetchTestBytes(_ size: Int, userSession: UserSession) async throws {
+        #if DEBUG
+        let address = userSession.client
+            .configuration
+            .url
+            .appendingPathComponent("Playback/BitrateTest")
+            .appending(queryItems: [URLQueryItem(name: "size", value: String(size))])
+        if let relayed = GratisStreamCheck.relayed(address) {
+            _ = try await userSession.client.data(for: Request<Data>(url: relayed))
+            return
+        }
+        #endif
+        _ = try await userSession.send(Paths.getBitrateTestBytes(size: size))
     }
 
     @discardableResult
-    private static func record(_ result: Int) -> GratisSpeedTestHistory {
+    private static func record(_ test: (cap: Int, measured: Int)) -> GratisSpeedTestHistory {
         var history = GratisSpeedTestHistory.load()
-        history.add(result, at: .now)
+        history.add(test.cap, measured: test.measured, at: .now)
         history.save()
         return history
     }
 
-    /// Home and a title's page call this when they appear. With Auto chosen and no test under 15 minutes old, the
-    /// test runs in the background, so Play can start without one. Nothing runs while a title is playing.
+    /// Home and a title's page call this when they appear. Nothing runs while a title is playing, or when a test
+    /// under 15 minutes old exists. The test runs in the background:
+    /// - with Auto chosen, so Play can start without one;
+    /// - with any setting, when a Smart Maximum ceiling is live and its last stall was an hour or more ago, so the
+    ///   ceiling can be lifted once the link has recovered.
     static func refreshInBackground() {
         handleDebugCeilingArguments()
 
-        guard Defaults[.VideoPlayer.Playback.appMaximumBitrate] == .auto,
+        let isAuto = Defaults[.VideoPlayer.Playback.appMaximumBitrate] == .auto
+        let recovering = GratisBitrateCeiling.recoveryDue()
+
+        guard isAuto || recovering,
               backgroundTest == nil,
               Container.shared.mediaPlayerManager().currentSession == nil,
               !GratisSpeedTestHistory.load().isFresh(at: .now),
@@ -115,6 +144,12 @@ enum GratisQualityCap {
         backgroundGeneration += 1
         let generation = backgroundGeneration
 
+        if recovering {
+            Logger.swiftfin().notice(
+                "Smart Maximum: background test for the ceiling \(mbps(GratisBitrateCeiling.live())), last stall over \(Int(GratisBitrateCeiling.recoveryWait / 60)) min ago"
+            )
+        }
+
         backgroundTest = Task(priority: .utility) {
             defer {
                 if backgroundGeneration == generation {
@@ -123,15 +158,36 @@ enum GratisQualityCap {
             }
 
             do {
-                let result = try await runTest(userSession: userSession)
+                let test = try await runTest(userSession: userSession)
                 try Task.checkCancellation()
-                let history = record(result)
-                Logger.swiftfin().info(
-                    "Smart Maximum: Auto tested in the background: \(mbps(result)); best now \(mbps(history.best(at: .now) ?? result))"
+                let history = record(test)
+                let logger = Logger.swiftfin()
+                logger.notice(
+                    "Smart Maximum: background test measured \(mbps(test.measured)); Auto's best now \(mbps(history.best(at: .now) ?? test.cap))"
                 )
+                recover(measured: test.measured, logger: logger)
             } catch {
                 // Cancelled by a title starting, or the server did not answer: Play tests instead.
             }
+        }
+    }
+
+    /// Lifts a live ceiling when the test shows the link has recovered.
+    private static func recover(measured: Int, logger: Logger) {
+        switch GratisBitrateCeiling.recover(measured: measured) {
+        case .notDue:
+            break
+
+        case let .notEnough(usable, needed):
+            logger.notice(
+                "Smart Maximum: ceiling \(mbps(GratisBitrateCeiling.live())) kept: 70 percent of the test is \(mbps(usable)), the next step up needs over \(mbps(needed))"
+            )
+
+        case let .raised(from, to):
+            logger.notice("Smart Maximum: ceiling raised from \(mbps(from)) to \(mbps(to)) after the link recovered")
+
+        case let .cleared(from):
+            logger.notice("Smart Maximum: ceiling \(mbps(from)) cleared: the link carries what was playing before the step down")
         }
     }
 
@@ -155,6 +211,7 @@ enum GratisQualityCap {
 
         let set = UserDefaults.standard.integer(forKey: "GratisDebugSetCeiling")
         if set > 0 {
+            // With no `from`, a recovery raises this ceiling and never clears it; it still expires.
             GratisBitrateCeiling.set(set)
             logger.notice("Smart Maximum (debug): ceiling set at launch to \(mbps(GratisBitrateCeiling.live()))")
         }

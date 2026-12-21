@@ -36,7 +36,8 @@ struct MainTabView: View {
     private static var defaultTabCoordinator: TabCoordinator {
         #if os(iOS)
         TabCoordinator {
-            TabItem.contentGroup(provider: DefaultContentGroupProvider())
+            // Gratis: upstream's home, plus the background speed test when it appears. See GratisPhoneHomeTab.swift.
+            TabItem.gratisPhoneHome
             TabItem.search
             TabItem.media
         }

@@ -49,14 +49,15 @@ struct PlaybackQualitySettingsView: View {
             } footer: {
                 Text(L10n.playbackQualityDescription)
             } learnMore: {
+                // Gratis: Auto and Maximum described as Smart Maximum makes them behave. See GratisQualityCap.swift.
                 LabeledContent(
                     L10n.auto,
-                    value: L10n.birateAutoDescription
+                    value: L10n.gratisBitrateAutoDescription
                 )
 
                 LabeledContent(
                     L10n.maximum,
-                    value: L10n.bitrateMaxDescription(PlaybackBitrate.max.rawValue.formatted(.bitRate))
+                    value: L10n.gratisBitrateMaxDescription(PlaybackBitrate.max.rawValue.formatted(.bitRate))
                 )
             }
             .animation(.none, value: appMaximumBitrate)

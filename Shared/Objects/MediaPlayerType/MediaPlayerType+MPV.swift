@@ -101,8 +101,8 @@ extension MediaPlayerType {
                 VideoCodec.av1
             }
 
-            VideoCodec.h264
-            VideoCodec.hevc
+            // Gratis: HEVC first, H.264 as the fallback. See GratisTranscodeCodecs.swift.
+            GratisTranscodeCodecs.mpv
             VideoCodec.vp9
         } containers: {
             MediaContainer.mp4

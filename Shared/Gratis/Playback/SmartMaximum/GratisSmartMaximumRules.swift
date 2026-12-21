@@ -31,16 +31,32 @@ enum GratisSmartMaximumRules {
     /// The new ceiling is the lower of these shares of what was playing and of the measured throughput.
     static let playingShare = 0.6
     static let throughputShare = 0.75
+    /// One step down never sets the ceiling below this share of what was playing. A link that is still too slow
+    /// stalls again, and the next step down can come 30 s later.
+    static let halfFloorShare = 0.5
     /// A step down never goes below this.
     static let floor = 1_500_000
     /// A ceiling applies to every title on this device for this long.
     static let ceilingLifetime: TimeInterval = 12 * 3600
 
+    /// A live ceiling can be lifted by a background speed test once this long has passed since the last stall.
+    static let recoveryWait: TimeInterval = 3600
+    /// The share of a speed test's measured speed the link is taken to carry, the same share Auto uses.
+    static let recoveryShare = 0.7
+    /// A speed test lifts a ceiling only when that share of it is above the ceiling times this: the ceiling's next
+    /// step up.
+    static let recoveryMargin = 1.25
+
+    /// The note "Adjusting picture quality to keep playback smooth" stays up until the new stream plays, and no
+    /// longer than this.
+    static let noteLimit: TimeInterval = 20
+
     /// The ceiling after a step down: the lower of 60 percent of what was playing and 75 percent of the measured
-    /// throughput, never below 1.5 Mbps. What was playing is the cap sent to the server, or the source's own bitrate
-    /// when that is lower. Either input may be missing; with neither, the floor.
+    /// throughput, never below 1.5 Mbps, then raised to half of what was playing if it came out lower. What was
+    /// playing is the cap sent to the server, or the source's own bitrate when that is lower. Either input may be
+    /// missing; with neither, the floor.
     static func ceiling(capSent: Int?, sourceBitrate: Int?, throughput: Int?) -> Int {
-        let playing = [capSent, sourceBitrate].compactMap(\.self).filter { $0 > 0 }.min()
+        let playing = playing(capSent: capSent, sourceBitrate: sourceBitrate)
         var candidates: [Double] = []
 
         if let playing {
@@ -53,7 +69,16 @@ enum GratisSmartMaximumRules {
 
         guard let lowest = candidates.min(), lowest.isFinite else { return floor }
 
-        return max(floor, Int(lowest))
+        let ceiling = max(floor, Int(lowest))
+
+        guard let playing else { return ceiling }
+
+        return max(ceiling, Int(Double(playing) * halfFloorShare))
+    }
+
+    /// What was playing: the cap sent, or the source's own bitrate when that is lower.
+    static func playing(capSent: Int?, sourceBitrate: Int?) -> Int? {
+        [capSent, sourceBitrate].compactMap(\.self).filter { $0 > 0 }.min()
     }
 }
 
@@ -191,13 +216,31 @@ struct GratisRebufferCounter {
 }
 
 /// The ceiling learned from a step down, kept per device in UserDefaults with the time it was set. It applies to
-/// every title for 12 hours and then expires.
+/// every title for 12 hours and then expires. A background speed test an hour or more after the last stall can lift
+/// it sooner.
 enum GratisBitrateCeiling {
 
     struct Stored: Codable, Equatable {
 
         let bitsPerSecond: Int
         let setAt: Date
+        /// The last stall while this ceiling was in force: the step down that set it, or a counted rebuffer of 0.7 s
+        /// or more since. Missing in a ceiling stored before 2026-12-21, which then counts from `setAt`.
+        var lastStallAt: Date?
+        /// What was playing at the first step down of this ceiling. A speed test that shows the link carries this
+        /// clears the ceiling. Missing when not known.
+        var from: Int?
+    }
+
+    /// What a speed test did to the ceiling.
+    enum Recovery: Equatable {
+
+        /// No live ceiling, or under an hour since the last stall.
+        case notDue
+        /// The test did not show enough for the ceiling's next step up.
+        case notEnough(usable: Int, needed: Int)
+        case raised(from: Int, to: Int)
+        case cleared(from: Int)
     }
 
     static let storageName = "gratis.smartMaximum.ceiling"
@@ -231,9 +274,118 @@ enum GratisBitrateCeiling {
         return stored.bitsPerSecond
     }
 
-    static func set(_ bitsPerSecond: Int, at now: Date = .now, in defaults: UserDefaults = .standard) {
-        let value = Stored(bitsPerSecond: max(GratisSmartMaximumRules.floor, bitsPerSecond), setAt: now)
+    /// Stores a ceiling after a step down. `playing` is what was playing; a live ceiling keeps the `from` of its first
+    /// step down.
+    static func set(
+        _ bitsPerSecond: Int,
+        playing: Int? = nil,
+        at now: Date = .now,
+        lifetime: TimeInterval = lifetime,
+        in defaults: UserDefaults = .standard
+    ) {
+        let earlier = live(at: now, lifetime: lifetime, in: defaults) != nil ? stored(in: defaults) : nil
 
+        store(
+            Stored(
+                bitsPerSecond: max(GratisSmartMaximumRules.floor, bitsPerSecond),
+                setAt: now,
+                lastStallAt: now,
+                from: earlier?.from ?? playing
+            ),
+            in: defaults
+        )
+    }
+
+    /// A counted rebuffer of 0.7 s or more: a live ceiling waits another hour before a speed test can lift it.
+    static func noteStall(at now: Date = .now, lifetime: TimeInterval = lifetime, in defaults: UserDefaults = .standard) {
+        guard live(at: now, lifetime: lifetime, in: defaults) != nil, var stored = stored(in: defaults) else { return }
+
+        stored.lastStallAt = now
+        store(stored, in: defaults)
+    }
+
+    /// One hour. A debug build can shorten it with the launch argument `-GratisCeilingRecoveryWaitSeconds <n>`, so
+    /// the recovery can be checked on the Apple TV without waiting.
+    static var recoveryWait: TimeInterval {
+        #if DEBUG
+        let override = UserDefaults.standard.double(forKey: "GratisCeilingRecoveryWaitSeconds")
+        if override > 0 {
+            return override
+        }
+        #endif
+        return GratisSmartMaximumRules.recoveryWait
+    }
+
+    /// A live ceiling whose last stall was at least `wait` ago: a speed test now can lift it.
+    static func recoveryDue(
+        at now: Date = .now,
+        wait: TimeInterval = recoveryWait,
+        lifetime: TimeInterval = lifetime,
+        in defaults: UserDefaults = .standard
+    ) -> Bool {
+        guard live(at: now, lifetime: lifetime, in: defaults) != nil, let stored = stored(in: defaults) else { return false }
+
+        return now.timeIntervalSince(stored.lastStallAt ?? stored.setAt) >= wait
+    }
+
+    /// What a speed test that measured `measured` bits per second does to `stored`. 70 percent of the test must be
+    /// above 1.25 times the ceiling. Then the ceiling goes up to that 70 percent, or is cleared when that reaches what
+    /// was playing at the first step down.
+    static func recovery(
+        for stored: Stored,
+        measured: Int,
+        at now: Date,
+        wait: TimeInterval,
+        lifetime: TimeInterval
+    ) -> Recovery {
+        let age = now.timeIntervalSince(stored.setAt)
+
+        guard age >= 0, age < lifetime, now.timeIntervalSince(stored.lastStallAt ?? stored.setAt) >= wait else { return .notDue }
+
+        let usable = Int(min(Double(max(measured, 0)) * GratisSmartMaximumRules.recoveryShare, Double(Int32.max)))
+        let needed = Int(Double(stored.bitsPerSecond) * GratisSmartMaximumRules.recoveryMargin)
+
+        guard usable > needed else { return .notEnough(usable: usable, needed: needed) }
+
+        if let from = stored.from, usable >= from {
+            return .cleared(from: stored.bitsPerSecond)
+        }
+
+        return .raised(from: stored.bitsPerSecond, to: usable)
+    }
+
+    /// Applies a speed test to the stored ceiling. A raised ceiling keeps its time set, so the 12 hours are not
+    /// extended, and its last stall.
+    @discardableResult
+    static func recover(
+        measured: Int,
+        at now: Date = .now,
+        wait: TimeInterval = recoveryWait,
+        lifetime: TimeInterval = lifetime,
+        in defaults: UserDefaults = .standard
+    ) -> Recovery {
+        guard let stored = stored(in: defaults) else { return .notDue }
+
+        let result = recovery(for: stored, measured: measured, at: now, wait: wait, lifetime: lifetime)
+
+        switch result {
+        case .notDue, .notEnough:
+            break
+
+        case let .raised(_, to):
+            var raised = Stored(bitsPerSecond: to, setAt: stored.setAt)
+            raised.lastStallAt = stored.lastStallAt
+            raised.from = stored.from
+            store(raised, in: defaults)
+
+        case .cleared:
+            clear(in: defaults)
+        }
+
+        return result
+    }
+
+    private static func store(_ value: Stored, in defaults: UserDefaults) {
         if let data = try? JSONEncoder().encode(value) {
             defaults.set(data, forKey: storageName)
         }
@@ -257,8 +409,12 @@ struct GratisSpeedTestHistory: Codable, Equatable {
 
     struct Entry: Codable, Equatable {
 
+        /// The cap the test gives Auto.
         let bitsPerSecond: Int
         let at: Date
+        /// The speed measured, before the 70 percent and the 8 Mbps floor. Missing in a result stored before
+        /// 2026-12-21.
+        var measured: Int?
     }
 
     /// The bytes fetched first to open the connection; not timed.
@@ -276,17 +432,38 @@ struct GratisSpeedTestHistory: Codable, Equatable {
 
     private(set) var entries: [Entry] = []
 
-    /// The cap one test gives: 70 percent of the measured speed, never below 8 Mbps.
-    static func cap(bytes: Int, seconds: TimeInterval) -> Int {
-        let measured = Double(bytes * 8) / max(seconds, 0.001)
-
-        guard measured.isFinite else { return testFloor }
-
-        return max(testFloor, Int(min(measured * share, Double(Int32.max))))
+    /// 15 minutes. A debug build can shorten it with the launch argument `-GratisSpeedTestFreshSeconds <n>`, so a
+    /// test on the Apple TV can run the background test twice in a few minutes.
+    static var freshness: TimeInterval {
+        #if DEBUG
+        let override = UserDefaults.standard.double(forKey: "GratisSpeedTestFreshSeconds")
+        if override > 0 {
+            return override
+        }
+        #endif
+        return freshFor
     }
 
-    mutating func add(_ bitsPerSecond: Int, at now: Date) {
-        entries.append(Entry(bitsPerSecond: bitsPerSecond, at: now))
+    /// The speed one test measured, in bits per second.
+    static func measured(bytes: Int, seconds: TimeInterval) -> Int {
+        let measured = Double(bytes * 8) / max(seconds, 0.001)
+
+        guard measured.isFinite else { return 0 }
+
+        return Int(min(measured, Double(Int32.max)))
+    }
+
+    /// The cap one test gives: 70 percent of the measured speed, never below 8 Mbps.
+    static func cap(bytes: Int, seconds: TimeInterval) -> Int {
+        cap(measured: measured(bytes: bytes, seconds: seconds))
+    }
+
+    static func cap(measured: Int) -> Int {
+        max(testFloor, Int(Double(measured) * share))
+    }
+
+    mutating func add(_ bitsPerSecond: Int, measured: Int? = nil, at now: Date) {
+        entries.append(Entry(bitsPerSecond: bitsPerSecond, at: now, measured: measured))
         entries = Array(entries.suffix(2))
     }
 
@@ -299,12 +476,12 @@ struct GratisSpeedTestHistory: Codable, Equatable {
     }
 
     /// A result under 15 minutes old exists: no test at Play, and no background test.
-    func isFresh(at now: Date) -> Bool {
+    func isFresh(at now: Date, freshFor: TimeInterval = Self.freshness) -> Bool {
         guard let last = entries.last else { return false }
 
         let age = now.timeIntervalSince(last.at)
 
-        return age >= 0 && age < Self.freshFor
+        return age >= 0 && age < freshFor
     }
 
     static func load(from defaults: UserDefaults = .standard) -> GratisSpeedTestHistory {

@@ -53,6 +53,7 @@ enum SmartMaximumRulesTest {
         rebuffers()
         ceilings()
         storage()
+        recovery()
         speedTests()
 
         print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
@@ -191,8 +192,24 @@ enum SmartMaximumRulesTest {
     static func ceilings() {
         let mbps = 1_000_000
         check(
-            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 60 * mbps, throughput: 10 * mbps) == 7_500_000,
-            "Maximum, 60 Mbps file, 10 Mbps measured: 7.5 Mbps (75 percent of throughput)"
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 60 * mbps, throughput: 10 * mbps) == 30_000_000,
+            "Maximum, 60 Mbps file, 10 Mbps measured: 30 Mbps (75 percent of throughput is 7.5, raised to half of 60)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 8_300_000, throughput: 2_500_000) == 4_150_000,
+            "Maximum, 8.3 Mbps file, 2.5 Mbps measured: 4.15 Mbps (half of 8.3), was 1.9 before the half floor"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 4_150_000, sourceBitrate: 8_300_000, throughput: 2_500_000) == 2_075_000,
+            "a second stall 30 s later at 4.15 Mbps: 2.075 Mbps (half of 4.15)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 2_075_000, sourceBitrate: 8_300_000, throughput: 1_000_000) == 1_500_000,
+            "a third at 2.075 Mbps with 1 Mbps measured: the 1.5 Mbps floor (half would be 1.04)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 20 * mbps, throughput: 25 * mbps) == 12_000_000,
+            "throughput high enough: 60 percent of what was playing, above the half floor"
         )
         check(
             GratisSmartMaximumRules.ceiling(capSent: 20 * mbps, sourceBitrate: 60 * mbps, throughput: 40 * mbps) == 12_000_000,
@@ -240,9 +257,108 @@ enum SmartMaximumRulesTest {
         defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
     }
 
+    static func recovery() {
+        let defaults = UserDefaults(suiteName: "SmartMaximumRulesTest")!
+        defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let day: TimeInterval = 43200
+        let hour: TimeInterval = 3600
+
+        // A step down from an 8.3 Mbps file to 4.15 Mbps.
+        GratisBitrateCeiling.set(4_150_000, playing: 8_300_000, at: t0, lifetime: day, in: defaults)
+        let first = GratisBitrateCeiling.stored(in: defaults)
+        check(first?.from == 8_300_000 && first?.lastStallAt == t0, "a step down stores what was playing and the stall time")
+
+        check(
+            !GratisBitrateCeiling.recoveryDue(at: t0.addingTimeInterval(59 * 60), wait: hour, lifetime: day, in: defaults),
+            "59 minutes after the stall: no recovery yet"
+        )
+        check(
+            GratisBitrateCeiling.recover(measured: 900_000_000, at: t0.addingTimeInterval(59 * 60), wait: hour, lifetime: day, in: defaults)
+                == .notDue,
+            "a fast test 59 minutes after the stall changes nothing"
+        )
+        check(
+            GratisBitrateCeiling.recoveryDue(at: t0.addingTimeInterval(hour), wait: hour, lifetime: day, in: defaults),
+            "an hour after the stall: due"
+        )
+
+        // A second step down 30 s after the first keeps the first one's `from`.
+        GratisBitrateCeiling.set(2_075_000, playing: 4_150_000, at: t0.addingTimeInterval(30), lifetime: day, in: defaults)
+        check(GratisBitrateCeiling.stored(in: defaults)?.from == 8_300_000, "a second step down keeps what was playing at the first")
+
+        // A counted rebuffer 20 minutes later moves the wait.
+        GratisBitrateCeiling.noteStall(at: t0.addingTimeInterval(20 * 60), lifetime: day, in: defaults)
+        check(
+            !GratisBitrateCeiling.recoveryDue(at: t0.addingTimeInterval(70 * 60), wait: hour, lifetime: day, in: defaults),
+            "a rebuffer 20 minutes in: not due 70 minutes in"
+        )
+        let t1 = t0.addingTimeInterval(20 * 60 + hour)
+        check(GratisBitrateCeiling.recoveryDue(at: t1, wait: hour, lifetime: day, in: defaults), "due an hour after that rebuffer")
+
+        // 2.075 Mbps times 1.25 is 2.59 Mbps. 70 percent of 3.5 Mbps is 2.45: not enough.
+        check(
+            GratisBitrateCeiling.recover(measured: 3_500_000, at: t1, wait: hour, lifetime: day, in: defaults)
+                == .notEnough(usable: 2_450_000, needed: 2_593_750),
+            "a 3.5 Mbps test does not lift a 2.075 Mbps ceiling (2.45 is not above 2.59)"
+        )
+        check(GratisBitrateCeiling.live(at: t1, lifetime: day, in: defaults) == 2_075_000, "and the ceiling is unchanged")
+
+        // 70 percent of 6 Mbps is 4.2: above 2.59, under 8.3. Raised to 4.2.
+        check(
+            GratisBitrateCeiling.recover(measured: 6_000_000, at: t1, wait: hour, lifetime: day, in: defaults)
+                == .raised(from: 2_075_000, to: 4_200_000),
+            "a 6 Mbps test raises a 2.075 Mbps ceiling to 4.2 Mbps"
+        )
+        let raised = GratisBitrateCeiling.stored(in: defaults)
+        check(
+            raised?.bitsPerSecond == 4_200_000 && raised?.setAt == t0.addingTimeInterval(30) && raised?.from == 8_300_000,
+            "the raised ceiling keeps its time set (the 12 hours are not extended) and what was playing"
+        )
+
+        // 70 percent of 12 Mbps is 8.4: above 4.2 times 1.25 and at least 8.3. Cleared.
+        check(
+            GratisBitrateCeiling
+                .recover(measured: 12_000_000, at: t1, wait: hour, lifetime: day, in: defaults) == .cleared(from: 4_200_000),
+            "a 12 Mbps test clears it: 8.4 Mbps reaches the 8.3 Mbps that was playing"
+        )
+        check(GratisBitrateCeiling.stored(in: defaults) == nil, "and nothing is stored")
+
+        // An expired ceiling is not recovered, and a ceiling from before this change (no stall time, no `from`) counts
+        // from its time set and is raised, never cleared.
+        var old = GratisBitrateCeiling.Stored(bitsPerSecond: 4_000_000, setAt: t0)
+        check(
+            GratisBitrateCeiling.recovery(for: old, measured: 500_000_000, at: t0.addingTimeInterval(day), wait: hour, lifetime: day)
+                == .notDue,
+            "an expired ceiling: not due"
+        )
+        check(
+            GratisBitrateCeiling.recovery(for: old, measured: 500_000_000, at: t0.addingTimeInterval(hour), wait: hour, lifetime: day)
+                == .raised(from: 4_000_000, to: 350_000_000),
+            "an older ceiling with no `from`: raised to 70 percent of the test"
+        )
+        old.lastStallAt = t0.addingTimeInterval(1800)
+        check(
+            GratisBitrateCeiling.recovery(for: old, measured: 500_000_000, at: t0.addingTimeInterval(hour), wait: hour, lifetime: day)
+                == .notDue,
+            "the wait counts from the last stall, not the time set"
+        )
+
+        // A stored ceiling written before the new fields existed still decodes.
+        let legacy = #"{"bitsPerSecond":3000000,"setAt":0}"#.data(using: .utf8)!
+        let decoded = try? JSONDecoder().decode(GratisBitrateCeiling.Stored.self, from: legacy)
+        check(decoded?.bitsPerSecond == 3_000_000 && decoded?.lastStallAt == nil && decoded?.from == nil, "an older stored ceiling decodes")
+
+        // noteStall with no live ceiling stores nothing.
+        GratisBitrateCeiling.noteStall(at: t0, lifetime: day, in: defaults)
+        check(GratisBitrateCeiling.stored(in: defaults) == nil, "a rebuffer with no ceiling stores nothing")
+        defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
+    }
+
     static func speedTests() {
         check(GratisSpeedTestHistory.cap(bytes: 8_000_000, seconds: 1) == 44_800_000, "8 MB in 1 s = 64 Mbps, 70 percent = 44.8 Mbps")
         check(GratisSpeedTestHistory.cap(bytes: 8_000_000, seconds: 10) == 8_000_000, "8 MB in 10 s = 6.4 Mbps: held at 8 Mbps")
+        check(GratisSpeedTestHistory.measured(bytes: 8_000_000, seconds: 10) == 6_400_000, "and the speed measured is kept as 6.4 Mbps")
 
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)
         var h = GratisSpeedTestHistory()
@@ -256,5 +372,9 @@ enum SmartMaximumRulesTest {
         check(h.entries.count == 2 && h.best(at: t0.addingTimeInterval(3700)) == 20_000_000, "only the last two are kept")
         check(h.best(at: t0.addingTimeInterval(1800 + 3 * 3600 + 1)) == 10_000_000, "a result over 3 hours old is not used")
         check(h.best(at: t0.addingTimeInterval(3600 + 3 * 3600 + 1)) == nil, "all over 3 hours old: none")
+        h.add(8_000_000, measured: 6_400_000, at: t0.addingTimeInterval(4000))
+        check(h.entries.last?.measured == 6_400_000, "a result keeps the speed measured")
+        check(h.isFresh(at: t0.addingTimeInterval(4100), freshFor: 120), "a shortened freshness (120 s): 100 s old is fresh")
+        check(!h.isFresh(at: t0.addingTimeInterval(4130), freshFor: 120), "130 s old is not")
     }
 }
