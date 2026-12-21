@@ -151,6 +151,12 @@ enum MediaPlayerItemResolver {
 
             configuration.finish(source: mediaSource, initialSource: initialMediaSource)
 
+            // Gratis: an MPV transcode that starts past the beginning gets a list that starts there.
+            // See GratisTranscodeStart.swift.
+            if profile == .local(.mpv) {
+                await GratisTranscodeStart.prepare(playbackURL, start: configuration.startSeconds)
+            }
+
             let chapters = item.fullChapterInfo(using: client)
             let temporaryFiles = PlaybackTemporaryFiles(accessToken: client.accessToken)
 
