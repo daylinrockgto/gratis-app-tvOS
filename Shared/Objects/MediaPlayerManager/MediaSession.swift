@@ -328,8 +328,6 @@ final class MediaSession {
 
         resetPlayback()
         player.pause()
-        // Gratis: the old stream stops reading ahead while the next one is prepared. See GratisReadHold.swift.
-        (player as? MPVMediaPlayer)?.gratisHoldReads()
         if let destination {
             player.mediaSession = nil
             playbackTransitions.stopPictureInPicture()

@@ -133,8 +133,7 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         )
 
         // Gratis: a transcode started past the beginning plays from a list that starts there, so the server starts
-        // its transcode once. See GratisTranscodeStart.swift. A read hold on the old stream ends first.
-        GratisReadHold.release(player)
+        // its transcode once. See GratisTranscodeStart.swift.
         let source = GratisTranscodeStart.source(for: item, player: player)
         gratisListStart = source.listStart
 
@@ -179,13 +178,6 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         pendingPlaybackStatus = .paused
         player.pause()
-    }
-
-    /// Gratis: stops reading ahead on the loaded stream while the session prepares the next one. See GratisReadHold.swift.
-    func gratisHoldReads() {
-        guard loadedItem != nil else { return }
-
-        GratisReadHold.hold(player)
     }
 
     func stop() {
