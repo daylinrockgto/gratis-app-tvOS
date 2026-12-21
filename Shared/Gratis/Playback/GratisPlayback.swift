@@ -57,6 +57,10 @@ enum GratisPlayback {
     /// the segment holding the start. See `GratisTranscodeStart`.
     static let transcodeStartsOnce = true
 
+    /// While the next stream for a playing title is prepared, MPV stops reading ahead on the old one, so the old one
+    /// does not share the link with the new playlists and first segment. See `GratisReadHold`.
+    static let holdsReadsWhilePreparing = true
+
     /// On Apple TV, focus stays inside the player while it is up. The player is a full screen
     /// cover, and when a focused Skip button left with nothing else on screen the focus engine
     /// could pick a button on the page behind. Play/Pause then did nothing and Select opened
