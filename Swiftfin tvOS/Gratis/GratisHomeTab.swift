@@ -181,6 +181,12 @@ private struct GratisHomePage: View {
                     GratisHomeFocusReturn.shared.pageWasUncovered()
                 }
             }
+            .onAppear {
+                // Focus coming back to a card that left its row goes to the card now in its place.
+                GratisHomeFocusReturn.shared.attach(staging)
+                // With Auto chosen, its speed test runs here rather than at Play. See GratisQualityCap.swift.
+                GratisQualityCap.refreshInBackground()
+            }
             .onDisappear {
                 GratisHomeFocusReturn.shared.pageWentAway()
             }

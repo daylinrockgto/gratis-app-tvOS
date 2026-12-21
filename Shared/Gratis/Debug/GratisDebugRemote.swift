@@ -42,7 +42,7 @@ enum GratisDebugRemote {
         "subtitleOff",
         "status",
     ] + GratisDebugMeasure.commands + GratisDebugHome.commands + GratisDebugFocusLog.commands + GratisDebugSubtitleLog.commands
-        + GratisDebugDisplayTry.commands
+        + GratisDebugDisplayTry.commands + GratisDebugLibrary.commands + GratisDebugPlayerBuild.commands
     private static var isListening = false
 
     static func listen() {
@@ -105,6 +105,10 @@ enum GratisDebugRemote {
             GratisDebugSubtitleLog.handle(command)
         case _ where GratisDebugDisplayTry.commands.contains(command):
             GratisDebugDisplayTry.handle(command)
+        case _ where GratisDebugLibrary.commands.contains(command):
+            GratisDebugLibrary.handle(command)
+        case _ where GratisDebugPlayerBuild.commands.contains(command):
+            GratisDebugPlayerBuild.handle(command)
         default:
             GratisDebugMeasure.handle(command)
         }
@@ -184,6 +188,7 @@ enum GratisDebugRemote {
             "type": session.item.type?.rawValue ?? "",
             "player": session.player.map { "\(type(of: $0))" } ?? "",
             "hasNextItem": session.queue?.hasNextItem ?? false,
+            "gratisStepDowns": session.gratisSmartMaximum.stepDowns,
         ]
 
         if let duration = session.playbackState.duration {

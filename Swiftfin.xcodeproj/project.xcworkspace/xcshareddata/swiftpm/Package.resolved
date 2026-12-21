@@ -1,5 +1,5 @@
 {
-  "originHash" : "e930b4eee421af04e4e5bc5144afa95b3ab22fb8ffca8cf44f7fe39ad7562c92",
+  "originHash" : "1bc59deb8c86a78abb0ee7a7299a63c68606bb903626cce597bfe23beb14cd5c",
   "pins" : [
     {
       "identity" : "blurhashkit",
@@ -101,6 +101,15 @@
       }
     },
     {
+      "identity" : "gratis-mpvui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/daylinrockgto/gratis-mpvui",
+      "state" : {
+        "revision" : "c7892eb5c879cae68cf2f42c9fbe6763f506e602",
+        "version" : "0.10.0-gratis-lgpl.1"
+      }
+    },
+    {
       "identity" : "gtm-session-fetcher",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/google/gtm-session-fetcher.git",
@@ -170,15 +179,6 @@
       "state" : {
         "revision" : "afb0f472fa98b5abf5861bed243c5cda7909b927",
         "version" : "0.4.0"
-      }
-    },
-    {
-      "identity" : "mpvui",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/LePips/MPVUI",
-      "state" : {
-        "revision" : "9f15a49dfa04170729047587df81aa0f5ae39ce3",
-        "version" : "0.10.0"
       }
     },
     {

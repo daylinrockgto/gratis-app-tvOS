@@ -350,7 +350,16 @@ final class GratisHomeStore {
     }
 
     private func load(userSession: UserSession) async throws -> FetchResult {
-        let meta = try await object(at: "/HomeScreen/Meta", userSession: userSession)
+        let meta: [String: Any]
+
+        do {
+            meta = try await object(at: "/HomeScreen/Meta", userSession: userSession)
+        } catch let APIError.unacceptableStatusCode(code) where code == 404 {
+            // A server without the home screen plugin, such as a plain Jellyfin server.
+            // Its stock rows are drawn, as when the plugin is off. This is what the server
+            // offers, not which server it is.
+            return .pluginOff
+        }
 
         guard meta["Enabled"] as? Bool == true else { return .pluginOff }
 

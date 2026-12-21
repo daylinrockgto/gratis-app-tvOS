@@ -52,6 +52,11 @@ enum GratisPlayback {
     @MainActor
     private static var lastLeftJump: Date?
 
+    /// An MPV transcode that starts past the beginning, at a resume point or after Smart Maximum's step down, makes
+    /// the server start its transcode once instead of twice. MPV plays a copy of the media playlist that starts at
+    /// the segment holding the start. See `GratisTranscodeStart`.
+    static let transcodeStartsOnce = true
+
     /// On Apple TV, focus stays inside the player while it is up. The player is a full screen
     /// cover, and when a focused Skip button left with nothing else on screen the focus engine
     /// could pick a button on the page behind. Play/Pause then did nothing and Select opened

@@ -1,0 +1,1 @@
+MoltenVK 1.4.2, from the Khronos Group. Licensed under the Apache License, Version 2.0. The full text follows.

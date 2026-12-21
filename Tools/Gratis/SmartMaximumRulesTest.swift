@@ -1,0 +1,380 @@
+//
+// Swiftfin is subject to the terms of the Mozilla Public
+// License, v2.0. If a copy of the MPL was not distributed with this
+// file, you can obtain one at https://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2026 Jellyfin & Jellyfin Contributors
+//
+
+// Tests Smart Maximum's rules on the Mac, without the app:
+//
+//   swiftc -parse-as-library Shared/Gratis/Playback/SmartMaximum/GratisSmartMaximumRules.swift \
+//     Tools/Gratis/SmartMaximumRulesTest.swift -o /tmp/smart-maximum-rules && /tmp/smart-maximum-rules
+//
+// Prints one line for each check and exits 1 if any fails.
+
+import Foundation
+
+@main
+enum SmartMaximumRulesTest {
+
+    static var failures = 0
+
+    static func check(_ condition: Bool, _ name: String) {
+        print("\(condition ? "PASS" : "FAIL")  \(name)")
+        if !condition {
+            failures += 1
+        }
+    }
+
+    /// Feeds the counter one update a tenth of a second apart, buffering or playing as `timeline` says.
+    static func drive(
+        _ counter: inout GratisRebufferCounter,
+        from start: TimeInterval,
+        to end: TimeInterval,
+        buffering: Bool,
+        playing: Bool = true
+    ) -> [GratisRebufferCounter.Decision] {
+        var decisions: [GratisRebufferCounter.Decision] = []
+        var now = start
+
+        while now < end - 0.0001 {
+            let result = counter.update(playing: playing && !buffering, buffering: buffering, at: now, position: now)
+            if result.decision != .none {
+                decisions.append(result.decision)
+            }
+            now += 0.1
+        }
+
+        return decisions
+    }
+
+    static func main() {
+        rebuffers()
+        ceilings()
+        storage()
+        recovery()
+        speedTests()
+
+        print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
+        exit(failures == 0 ? 0 : 1)
+    }
+
+    static func rebuffers() {
+        // The first load's buffering is not a rebuffer.
+        var c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        var d = drive(&c, from: 0, to: 6, buffering: true, playing: false)
+        check(d.isEmpty, "first load: 6 s of buffering before playback starts is not counted")
+
+        // One rebuffer of 2.5 s or more steps down while it is still going.
+        d += drive(&c, from: 6, to: 20, buffering: false)
+        d += drive(&c, from: 20, to: 22.4, buffering: true)
+        check(d.isEmpty, "a rebuffer of 2.4 s alone does not step down")
+        d += drive(&c, from: 22.4, to: 23, buffering: true)
+        check(d.count == 1, "the same rebuffer reaching 2.5 s steps down at once")
+
+        // At most one step down every 30 s.
+        c.loadBegan(at: 30)
+        d = drive(&c, from: 30, to: 40, buffering: false)
+        d += drive(&c, from: 40, to: 44, buffering: true)
+        check(d.isEmpty, "a 4 s rebuffer 21 s after a step down does not step down again")
+        d += drive(&c, from: 44, to: 60, buffering: false)
+        d += drive(&c, from: 60, to: 63, buffering: true)
+        check(d.count == 1, "a 3 s rebuffer 40 s after the last step down steps down")
+
+        // Two shorter ones of 0.7 s or more within 2 minutes.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 10, buffering: false)
+        d += drive(&c, from: 10, to: 11, buffering: true)
+        d += drive(&c, from: 11, to: 60, buffering: false)
+        check(d.isEmpty, "one rebuffer of 1 s does not step down")
+        d += drive(&c, from: 60, to: 60.9, buffering: true)
+        d += drive(&c, from: 60.9, to: 62, buffering: false)
+        check(d.count == 1, "a second rebuffer of 0.9 s within 2 minutes steps down")
+
+        // Two of them more than 2 minutes apart do not.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 10, buffering: false)
+        d += drive(&c, from: 10, to: 11, buffering: true)
+        d += drive(&c, from: 11, to: 140, buffering: false)
+        d += drive(&c, from: 140, to: 141, buffering: true)
+        d += drive(&c, from: 141, to: 150, buffering: false)
+        check(d.isEmpty, "two rebuffers of 1 s 130 s apart do not step down")
+
+        // Under 0.7 s does not count.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 10, buffering: false)
+        for start in stride(from: 10.0, to: 70.0, by: 10.0) {
+            d += drive(&c, from: start, to: start + 0.6, buffering: true)
+            d += drive(&c, from: start + 0.6, to: start + 10, buffering: false)
+        }
+        check(d.isEmpty, "six rebuffers of 0.6 s do not step down")
+
+        // Not within 4 s of a seek.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 20, buffering: false)
+        c.seekBegan(at: 20)
+        d += drive(&c, from: 20, to: 23.5, buffering: true)
+        d += drive(&c, from: 23.5, to: 30, buffering: false)
+        check(d.isEmpty, "a 3.5 s wait right after a seek is not counted")
+        d += drive(&c, from: 30, to: 33, buffering: true)
+        check(d.count == 1, "a 3 s rebuffer 10 s after the seek steps down")
+
+        // Not within 4 s of a load (a quality change). The grace runs from the load, not from the first frame.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 1, buffering: false)
+        d += drive(&c, from: 1, to: 4, buffering: true)
+        d += drive(&c, from: 4, to: 10, buffering: false)
+        check(d.isEmpty, "a rebuffer that starts 1 s after a quality change is not counted")
+
+        // A seek drops a rebuffer under way.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 10, buffering: false)
+        d += drive(&c, from: 10, to: 12, buffering: true)
+        c.seekBegan(at: 12)
+        d += drive(&c, from: 12, to: 13, buffering: true)
+        d += drive(&c, from: 13, to: 20, buffering: false)
+        check(d.isEmpty, "a rebuffer cut by a seek is not counted")
+
+        // The finished rebuffer is reported with its length.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        _ = drive(&c, from: 0, to: 10, buffering: false)
+        _ = drive(&c, from: 10, to: 11.5, buffering: true)
+        let result = c.update(playing: true, buffering: false, at: 11.5, position: 11.5)
+        check(
+            result.finished.map { abs($0.seconds - 1.5) < 0.001 && $0.counted } == true,
+            "a finished rebuffer is reported with its length (1.5 s) and as counted"
+        )
+
+        // A fresh transcode: 12 s to the first frame, then one more wait of 2.5 s just after it. That is the start,
+        // not a stall (seen in the Simulator on 2026-12-18 right after a step down).
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 12, buffering: true, playing: false)
+        d += drive(&c, from: 12, to: 12.5, buffering: false)
+        d += drive(&c, from: 12.5, to: 15, buffering: true)
+        let afterFirstFrame = c.update(playing: true, buffering: false, at: 15, position: 15)
+        d += drive(&c, from: 15.1, to: 30, buffering: false)
+        check(
+            d.isEmpty && afterFirstFrame.finished.map { !$0.counted } == true,
+            "a 2.5 s wait right after a new stream's first frame is not counted"
+        )
+
+        // A stall that starts inside the grace and goes on is counted from the end of the grace.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        d = drive(&c, from: 0, to: 1, buffering: false)
+        d += drive(&c, from: 1, to: 6.4, buffering: true)
+        check(d.isEmpty, "a stall from 1 s after the first frame: nothing by 6.4 s (2.4 s past the grace)")
+        d += drive(&c, from: 6.4, to: 7, buffering: true)
+        check(d.count == 1, "the same stall steps down at 6.5 s, 2.5 s past the grace")
+
+        // Only the part after the grace is counted, and the log gets both.
+        c = GratisRebufferCounter()
+        c.loadBegan(at: 0)
+        _ = drive(&c, from: 0, to: 1, buffering: false)
+        _ = drive(&c, from: 1, to: 5.5, buffering: true)
+        let partial = c.update(playing: true, buffering: false, at: 5.5, position: 5.5)
+        check(
+            partial.finished.map { abs($0.seconds - 4.5) < 0.001 && abs($0.countedSeconds - 1.5) < 0.001 } == true,
+            "a 4.5 s wait from 1 s after the first frame: 1.5 s of it counted"
+        )
+    }
+
+    static func ceilings() {
+        let mbps = 1_000_000
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 60 * mbps, throughput: 10 * mbps) == 30_000_000,
+            "Maximum, 60 Mbps file, 10 Mbps measured: 30 Mbps (75 percent of throughput is 7.5, raised to half of 60)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 8_300_000, throughput: 2_500_000) == 4_150_000,
+            "Maximum, 8.3 Mbps file, 2.5 Mbps measured: 4.15 Mbps (half of 8.3), was 1.9 before the half floor"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 4_150_000, sourceBitrate: 8_300_000, throughput: 2_500_000) == 2_075_000,
+            "a second stall 30 s later at 4.15 Mbps: 2.075 Mbps (half of 4.15)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 2_075_000, sourceBitrate: 8_300_000, throughput: 1_000_000) == 1_500_000,
+            "a third at 2.075 Mbps with 1 Mbps measured: the 1.5 Mbps floor (half would be 1.04)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 20 * mbps, throughput: 25 * mbps) == 12_000_000,
+            "throughput high enough: 60 percent of what was playing, above the half floor"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 20 * mbps, sourceBitrate: 60 * mbps, throughput: 40 * mbps) == 12_000_000,
+            "20 Mbps transcode, 40 Mbps measured: 12 Mbps (60 percent of the cap sent)"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 360 * mbps, sourceBitrate: 8 * mbps, throughput: nil) == 4_800_000,
+            "no throughput: 60 percent of the source's own bitrate"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: 2 * mbps, sourceBitrate: nil, throughput: 1 * mbps) == 1_500_000,
+            "never below 1.5 Mbps"
+        )
+        check(
+            GratisSmartMaximumRules.ceiling(capSent: nil, sourceBitrate: nil, throughput: nil) == 1_500_000,
+            "nothing known: the floor"
+        )
+    }
+
+    static func storage() {
+        let defaults = UserDefaults(suiteName: "SmartMaximumRulesTest")!
+        defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+        check(GratisBitrateCeiling.live(at: t0, lifetime: 43200, in: defaults) == nil, "no ceiling stored: none in force")
+        GratisBitrateCeiling.set(7_500_000, at: t0, in: defaults)
+        check(
+            GratisBitrateCeiling.live(at: t0.addingTimeInterval(3600), lifetime: 43200, in: defaults) == 7_500_000,
+            "1 hour later: in force"
+        )
+        check(
+            GratisBitrateCeiling.live(at: t0.addingTimeInterval(43199), lifetime: 43200, in: defaults) == 7_500_000,
+            "11 h 59 min 59 s later: in force"
+        )
+        check(GratisBitrateCeiling.live(at: t0.addingTimeInterval(43200), lifetime: 43200, in: defaults) == nil, "12 hours later: expired")
+        check(
+            GratisBitrateCeiling.live(at: t0.addingTimeInterval(130), lifetime: 120, in: defaults) == nil,
+            "a shortened lifetime (120 s) expires"
+        )
+        GratisBitrateCeiling.set(500_000, at: t0, in: defaults)
+        check(GratisBitrateCeiling.live(at: t0, lifetime: 43200, in: defaults) == 1_500_000, "a ceiling is stored no lower than 1.5 Mbps")
+        check(GratisBitrateCeiling.cap(360_000_000, live: 7_500_000) == 7_500_000, "a title starts at the lower: the ceiling")
+        check(GratisBitrateCeiling.cap(4_000_000, live: 7_500_000) == 4_000_000, "a title starts at the lower: the setting")
+        check(GratisBitrateCeiling.cap(360_000_000, live: nil) == 360_000_000, "no ceiling: the setting")
+        defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
+    }
+
+    static func recovery() {
+        let defaults = UserDefaults(suiteName: "SmartMaximumRulesTest")!
+        defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let day: TimeInterval = 43200
+        let hour: TimeInterval = 3600
+
+        // A step down from an 8.3 Mbps file to 4.15 Mbps.
+        GratisBitrateCeiling.set(4_150_000, playing: 8_300_000, at: t0, lifetime: day, in: defaults)
+        let first = GratisBitrateCeiling.stored(in: defaults)
+        check(first?.from == 8_300_000 && first?.lastStallAt == t0, "a step down stores what was playing and the stall time")
+
+        check(
+            !GratisBitrateCeiling.recoveryDue(at: t0.addingTimeInterval(59 * 60), wait: hour, lifetime: day, in: defaults),
+            "59 minutes after the stall: no recovery yet"
+        )
+        check(
+            GratisBitrateCeiling.recover(measured: 900_000_000, at: t0.addingTimeInterval(59 * 60), wait: hour, lifetime: day, in: defaults)
+                == .notDue,
+            "a fast test 59 minutes after the stall changes nothing"
+        )
+        check(
+            GratisBitrateCeiling.recoveryDue(at: t0.addingTimeInterval(hour), wait: hour, lifetime: day, in: defaults),
+            "an hour after the stall: due"
+        )
+
+        // A second step down 30 s after the first keeps the first one's `from`.
+        GratisBitrateCeiling.set(2_075_000, playing: 4_150_000, at: t0.addingTimeInterval(30), lifetime: day, in: defaults)
+        check(GratisBitrateCeiling.stored(in: defaults)?.from == 8_300_000, "a second step down keeps what was playing at the first")
+
+        // A counted rebuffer 20 minutes later moves the wait.
+        GratisBitrateCeiling.noteStall(at: t0.addingTimeInterval(20 * 60), lifetime: day, in: defaults)
+        check(
+            !GratisBitrateCeiling.recoveryDue(at: t0.addingTimeInterval(70 * 60), wait: hour, lifetime: day, in: defaults),
+            "a rebuffer 20 minutes in: not due 70 minutes in"
+        )
+        let t1 = t0.addingTimeInterval(20 * 60 + hour)
+        check(GratisBitrateCeiling.recoveryDue(at: t1, wait: hour, lifetime: day, in: defaults), "due an hour after that rebuffer")
+
+        // 2.075 Mbps times 1.25 is 2.59 Mbps. 70 percent of 3.5 Mbps is 2.45: not enough.
+        check(
+            GratisBitrateCeiling.recover(measured: 3_500_000, at: t1, wait: hour, lifetime: day, in: defaults)
+                == .notEnough(usable: 2_450_000, needed: 2_593_750),
+            "a 3.5 Mbps test does not lift a 2.075 Mbps ceiling (2.45 is not above 2.59)"
+        )
+        check(GratisBitrateCeiling.live(at: t1, lifetime: day, in: defaults) == 2_075_000, "and the ceiling is unchanged")
+
+        // 70 percent of 6 Mbps is 4.2: above 2.59, under 8.3. Raised to 4.2.
+        check(
+            GratisBitrateCeiling.recover(measured: 6_000_000, at: t1, wait: hour, lifetime: day, in: defaults)
+                == .raised(from: 2_075_000, to: 4_200_000),
+            "a 6 Mbps test raises a 2.075 Mbps ceiling to 4.2 Mbps"
+        )
+        let raised = GratisBitrateCeiling.stored(in: defaults)
+        check(
+            raised?.bitsPerSecond == 4_200_000 && raised?.setAt == t0.addingTimeInterval(30) && raised?.from == 8_300_000,
+            "the raised ceiling keeps its time set (the 12 hours are not extended) and what was playing"
+        )
+
+        // 70 percent of 12 Mbps is 8.4: above 4.2 times 1.25 and at least 8.3. Cleared.
+        check(
+            GratisBitrateCeiling
+                .recover(measured: 12_000_000, at: t1, wait: hour, lifetime: day, in: defaults) == .cleared(from: 4_200_000),
+            "a 12 Mbps test clears it: 8.4 Mbps reaches the 8.3 Mbps that was playing"
+        )
+        check(GratisBitrateCeiling.stored(in: defaults) == nil, "and nothing is stored")
+
+        // An expired ceiling is not recovered, and a ceiling from before this change (no stall time, no `from`) counts
+        // from its time set and is raised, never cleared.
+        var old = GratisBitrateCeiling.Stored(bitsPerSecond: 4_000_000, setAt: t0)
+        check(
+            GratisBitrateCeiling.recovery(for: old, measured: 500_000_000, at: t0.addingTimeInterval(day), wait: hour, lifetime: day)
+                == .notDue,
+            "an expired ceiling: not due"
+        )
+        check(
+            GratisBitrateCeiling.recovery(for: old, measured: 500_000_000, at: t0.addingTimeInterval(hour), wait: hour, lifetime: day)
+                == .raised(from: 4_000_000, to: 350_000_000),
+            "an older ceiling with no `from`: raised to 70 percent of the test"
+        )
+        old.lastStallAt = t0.addingTimeInterval(1800)
+        check(
+            GratisBitrateCeiling.recovery(for: old, measured: 500_000_000, at: t0.addingTimeInterval(hour), wait: hour, lifetime: day)
+                == .notDue,
+            "the wait counts from the last stall, not the time set"
+        )
+
+        // A stored ceiling written before the new fields existed still decodes.
+        let legacy = #"{"bitsPerSecond":3000000,"setAt":0}"#.data(using: .utf8)!
+        let decoded = try? JSONDecoder().decode(GratisBitrateCeiling.Stored.self, from: legacy)
+        check(decoded?.bitsPerSecond == 3_000_000 && decoded?.lastStallAt == nil && decoded?.from == nil, "an older stored ceiling decodes")
+
+        // noteStall with no live ceiling stores nothing.
+        GratisBitrateCeiling.noteStall(at: t0, lifetime: day, in: defaults)
+        check(GratisBitrateCeiling.stored(in: defaults) == nil, "a rebuffer with no ceiling stores nothing")
+        defaults.removePersistentDomain(forName: "SmartMaximumRulesTest")
+    }
+
+    static func speedTests() {
+        check(GratisSpeedTestHistory.cap(bytes: 8_000_000, seconds: 1) == 44_800_000, "8 MB in 1 s = 64 Mbps, 70 percent = 44.8 Mbps")
+        check(GratisSpeedTestHistory.cap(bytes: 8_000_000, seconds: 10) == 8_000_000, "8 MB in 10 s = 6.4 Mbps: held at 8 Mbps")
+        check(GratisSpeedTestHistory.measured(bytes: 8_000_000, seconds: 10) == 6_400_000, "and the speed measured is kept as 6.4 Mbps")
+
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var h = GratisSpeedTestHistory()
+        check(h.best(at: t0) == nil && !h.isFresh(at: t0), "no tests: nothing to use, not fresh")
+        h.add(30_000_000, at: t0)
+        h.add(20_000_000, at: t0.addingTimeInterval(1800))
+        check(h.best(at: t0.addingTimeInterval(1900)) == 30_000_000, "the better of the last two")
+        check(h.isFresh(at: t0.addingTimeInterval(1800 + 14 * 60)), "a test 14 minutes old is fresh")
+        check(!h.isFresh(at: t0.addingTimeInterval(1800 + 16 * 60)), "a test 16 minutes old is not")
+        h.add(10_000_000, at: t0.addingTimeInterval(3600))
+        check(h.entries.count == 2 && h.best(at: t0.addingTimeInterval(3700)) == 20_000_000, "only the last two are kept")
+        check(h.best(at: t0.addingTimeInterval(1800 + 3 * 3600 + 1)) == 10_000_000, "a result over 3 hours old is not used")
+        check(h.best(at: t0.addingTimeInterval(3600 + 3 * 3600 + 1)) == nil, "all over 3 hours old: none")
+        h.add(8_000_000, measured: 6_400_000, at: t0.addingTimeInterval(4000))
+        check(h.entries.last?.measured == 6_400_000, "a result keeps the speed measured")
+        check(h.isFresh(at: t0.addingTimeInterval(4100), freshFor: 120), "a shortened freshness (120 s): 100 s old is fresh")
+        check(!h.isFresh(at: t0.addingTimeInterval(4130), freshFor: 120), "130 s old is not")
+    }
+}

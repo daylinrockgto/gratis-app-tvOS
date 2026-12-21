@@ -80,6 +80,8 @@ final class MediaSession {
     private(set) var isSeeking = false
     private var isAdvancingQueue = false
     let logger = Logger.swiftfin()
+    // Gratis: Smart Maximum steps the quality down when the stream keeps stalling. See GratisSmartMaximum.swift.
+    let gratisSmartMaximum = GratisSmartMaximum()
     private(set) var playbackItem: MediaPlayerItem?
     private(set) var playbackRequestStatus: PlaybackRequestStatus = .playing
     private(set) var playbackState = PlaybackState()
@@ -322,6 +324,7 @@ final class MediaSession {
         playbackItem?.mediaSession = nil
         playbackItem = nil
         hasReportedPlayback = false
+        gratisSmartMaximum.loadBegan(in: self)
 
         resetPlayback()
         player.pause()
@@ -573,6 +576,8 @@ final class MediaSession {
             playbackState = snapshot
         }
 
+        gratisSmartMaximum.observe(snapshot, in: self)
+
         if state == .preparing, snapshot.isReady, resolutionTask == nil {
             beginPlayback()
         }
@@ -613,6 +618,7 @@ final class MediaSession {
         let previousRequest = timeline.pending?.id
 
         timeline.requestSeek(to: position, duration: playbackState.duration ?? item.runtime)
+        gratisSmartMaximum.seekBegan()
 
         if let request = timeline.pending, request.id != previousRequest {
             playbackEventSubject.send(.seekRequested(request, origin: origin))
@@ -725,6 +731,22 @@ final class MediaSession {
         var intent = currentIntent()
         intent.configuration.requestedBitrate = bitrate
         resolve(intent)
+    }
+
+    /// Gratis: Smart Maximum's step down. The same path as a quality pick in the player, at the current position,
+    /// but the user's setting is not changed: the cap comes from the ceiling just stored.
+    func gratisStepDown() {
+        guard canControlPlayback else { return }
+
+        resolve(currentIntent())
+    }
+
+    /// Gratis: loads the stream again at `position`, which is before the start of the list MPV plays.
+    /// See GratisTranscodeStart.swift.
+    func gratisReload(at position: Duration) {
+        guard canControlPlayback, let playbackItem else { return }
+
+        resolve(playbackItem.resumingIntent(at: position))
     }
 
     func setResolution(resolution: PlaybackResolution) {

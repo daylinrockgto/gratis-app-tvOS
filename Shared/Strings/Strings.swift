@@ -810,14 +810,32 @@ internal enum L10n {
   internal static let goToItem = L10n.tr("Localizable", "goToItem", fallback: "Go to item")
   /// Go to series
   internal static let goToSeries = L10n.tr("Localizable", "goToSeries", fallback: "Go to series")
+  /// Adjusting picture quality to keep playback smooth
+  internal static let gratisAdjustingQuality = L10n.tr("Localizable", "gratisAdjustingQuality", fallback: "Adjusting picture quality to keep playback smooth")
+  /// Measures the connection to the server in the background, on Home and on a title's page, and plays at a quality the connection can carry. If playback keeps stopping to load, the quality steps down, like Maximum.
+  internal static let gratisBitrateAutoDescription = L10n.tr("Localizable", "gratisBitrateAutoDescription", fallback: "Measures the connection to the server in the background, on Home and on a title\'s page, and plays at a quality the connection can carry. If playback keeps stopping to load, the quality steps down, like Maximum.")
+  /// Plays the file as it is, up to %@, whenever the connection can carry it. If playback keeps stopping to load, the quality steps down for a while and comes back once the connection has recovered.
+  internal static func gratisBitrateMaxDescription(_ p1: Any) -> String {
+    return L10n.tr("Localizable", "gratisBitrateMaxDescription", String(describing: p1), fallback: "Plays the file as it is, up to %@, whenever the connection can carry it. If playback keeps stopping to load, the quality steps down for a while and comes back once the connection has recovered.")
+  }
   /// Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.
   internal static let gratisCredits = L10n.tr("Localizable", "gratisCredits", fallback: "Gratis is built on Swiftfin, the open source client for Jellyfin, and plays from a Jellyfin server. Swiftfin is licensed under the Mozilla Public License 2.0. Thank you to the Jellyfin and Swiftfin contributors.")
+  /// Licenses
+  internal static let gratisLicenses = L10n.tr("Localizable", "gratisLicenses", fallback: "Licenses")
+  /// The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.
+  internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.")
+  /// Server address
+  internal static let gratisServerAddress = L10n.tr("Localizable", "gratisServerAddress", fallback: "Server address")
+  /// For example https://media.example.com
+  internal static let gratisServerAddressHint = L10n.tr("Localizable", "gratisServerAddressHint", fallback: "For example https://media.example.com")
   /// The server had a problem. Please try again in a moment.
   internal static let gratisServerError = L10n.tr("Localizable", "gratisServerError", fallback: "The server had a problem. Please try again in a moment.")
   /// Gratis can't reach the server right now. Check the connection, then try again.
   internal static let gratisServerUnreachable = L10n.tr("Localizable", "gratisServerUnreachable", fallback: "Gratis can\'t reach the server right now. Check the connection, then try again.")
   /// Your sign-in has expired. Please sign in again.
   internal static let gratisSignInExpired = L10n.tr("Localizable", "gratisSignInExpired", fallback: "Your sign-in has expired. Please sign in again.")
+  /// The username or password is incorrect. Check them and try again.
+  internal static let gratisWrongUsernameOrPassword = L10n.tr("Localizable", "gratisWrongUsernameOrPassword", fallback: "The username or password is incorrect. Check them and try again.")
   /// Green
   internal static let green = L10n.tr("Localizable", "green", fallback: "Green")
   /// Grid

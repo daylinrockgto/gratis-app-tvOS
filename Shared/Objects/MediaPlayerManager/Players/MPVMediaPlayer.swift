@@ -36,6 +36,9 @@ final class MPVMediaPlayer {
     private var loadedItem: MediaPlayerItem?
     @ObservationIgnored
     private var loadGeneration: UInt64?
+    // Gratis: where the list MPV plays starts on the title's clock, for a transcode started past the beginning.
+    @ObservationIgnored
+    private var gratisListStart: Duration?
 
     @ObservationIgnored
     private var eventObservation: AnyCancellable?
@@ -129,10 +132,15 @@ extension MPVMediaPlayer: VideoMediaPlayer {
             showsDolbyVision: player.videoOutput == .sampleBuffer
         )
 
+        // Gratis: a transcode started past the beginning plays from a list that starts there, so the server starts
+        // its transcode once. See GratisTranscodeStart.swift.
+        let source = GratisTranscodeStart.source(for: item, player: player)
+        gratisListStart = source.listStart
+
         player.load(
-            item.url,
+            source.url,
             playAutomatically: mediaSession?.playbackRequestStatus == .playing,
-            startTime: item.baseItem.isLiveStream ? nil : item.baseItem.startSeconds
+            startTime: source.startTime
         )
         loadGeneration = player.generation
         // Gratis: on Apple TV, ask tvOS for the track's channel count when MPV decodes the sound itself.
@@ -182,6 +190,13 @@ extension MPVMediaPlayer: VideoMediaPlayer {
     func seek(_ request: PlaybackTimeline.Seek) {
         guard loadedItem != nil, player.isSeekable || player.state == .ended else {
             mediaSession?.playerDidCompleteSeek(request, position: nil, from: self)
+            return
+        }
+
+        // Gratis: the list MPV plays leaves out what comes before its start, so a seek there loads the stream again.
+        if let listStart = gratisListStart, request.target < listStart {
+            mediaSession?.playerDidCompleteSeek(request, position: request.target, from: self)
+            mediaSession?.gratisReload(at: request.target)
             return
         }
 
@@ -258,6 +273,7 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         loadedItem = nil
         loadGeneration = nil
+        gratisListStart = nil
         GratisDisplayRequestAgain.stopped()
 
         cancelSeek()
@@ -330,6 +346,9 @@ extension MPVMediaPlayer: VideoMediaPlayer {
                     seekable: value.isSeekable,
                     buffering: value.buffer.isBuffering
                 )
+
+                // Gratis: Smart Maximum reads the cache's input rate as the throughput.
+                mediaSession?.gratisSmartMaximum.observeMPV(inputRate: value.buffer.inputRate)
             }
         }
         .asAnyCancellable()
@@ -407,7 +426,8 @@ extension MPVMediaPlayer: VideoMediaPlayer {
 
         let previous = observedPlayback
 
-        observedPlayback.duration = duration > .zero ? duration : nil
+        // Gratis: MPV's duration counts from the start of the list it plays.
+        observedPlayback.duration = duration > .zero ? duration + (gratisListStart ?? .zero) : nil
         observedPlayback.isSeekable = seekable
         observedPlayback.isBuffering = buffering
 

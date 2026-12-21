@@ -25,6 +25,9 @@ struct MainTabView: View {
 
     @StateObject
     private var tabCoordinator: TabCoordinator
+    // Gratis: leaves out the TV Shows tab on a server with no series.
+    @StateObject
+    private var gratisLibraryTabs = GratisLibraryTabs()
 
     init() {
         _tabCoordinator = StateObject(wrappedValue: Self.defaultTabCoordinator)
@@ -33,7 +36,8 @@ struct MainTabView: View {
     private static var defaultTabCoordinator: TabCoordinator {
         #if os(iOS)
         TabCoordinator {
-            TabItem.contentGroup(provider: DefaultContentGroupProvider())
+            // Gratis: upstream's home, plus the background speed test when it appears. See GratisPhoneHomeTab.swift.
+            TabItem.gratisPhoneHome
             TabItem.search
             TabItem.media
         }
@@ -91,7 +95,7 @@ struct MainTabView: View {
     @ContentBuilder
     private func tabView() -> some View {
         TabView(selection: $tabCoordinator.selectedTabID) {
-            ForEach(tabCoordinator.tabs, id: \.item.id) { tab in
+            ForEach(tabCoordinator.tabs.filter { gratisLibraryTabs.isShown($0.item) }, id: \.item.id) { tab in
                 Tab(
                     value: tab.item.id,
                     role: tab.item.id == TabItem.search.id ? .search : nil
@@ -136,6 +140,7 @@ struct MainTabView: View {
     @ContentBuilder
     var body: some View {
         tabContent()
+            .task { await gratisLibraryTabs.refresh() }
             .onChange(of: userSessionManager.pendingDeepLink) {
                 routePendingDeepLink(userSessionManager.consumePendingDeepLink())
             }

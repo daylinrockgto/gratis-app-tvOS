@@ -22,8 +22,6 @@ struct PlaybackQualitySettingsView: View {
     private var appMaximumResolution
     @Default(.VideoPlayer.Playback.appMaximumBitrate)
     private var appMaximumBitrate
-    @Default(.VideoPlayer.Playback.appMaximumBitrateTest)
-    private var appMaximumBitrateTest
     @Default(.VideoPlayer.Playback.compatibilityMode)
     private var compatibilityMode
 
@@ -51,30 +49,21 @@ struct PlaybackQualitySettingsView: View {
             } footer: {
                 Text(L10n.playbackQualityDescription)
             } learnMore: {
+                // Gratis: Auto and Maximum described as Smart Maximum makes them behave. See GratisQualityCap.swift.
                 LabeledContent(
                     L10n.auto,
-                    value: L10n.birateAutoDescription
+                    value: L10n.gratisBitrateAutoDescription
                 )
 
                 LabeledContent(
                     L10n.maximum,
-                    value: L10n.bitrateMaxDescription(PlaybackBitrate.max.rawValue.formatted(.bitRate))
+                    value: L10n.gratisBitrateMaxDescription(PlaybackBitrate.max.rawValue.formatted(.bitRate))
                 )
             }
             .animation(.none, value: appMaximumBitrate)
 
-            if appMaximumBitrate == .auto {
-                Section {
-                    PlatformPicker(
-                        L10n.testSize,
-                        selection: $appMaximumBitrateTest
-                    )
-                } header: {
-                    Text(L10n.bitrateTest)
-                } footer: {
-                    Text(L10n.bitrateTestDisclaimer)
-                }
-            }
+            // Gratis: Auto's test has a fixed size (500 KB to open the connection, then 8 MB timed), so the
+            // test size picker is not shown. See GratisQualityCap.swift.
 
             Section(L10n.deviceProfile) {
                 PlatformPicker(

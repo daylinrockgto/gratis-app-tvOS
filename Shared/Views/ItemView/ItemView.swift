@@ -161,6 +161,10 @@ struct ItemView: View {
         .environmentObject(focusCoordinator)
         // Gratis: the page opens with focus on Play. See GratisItemPageFocus.swift.
         .gratisStartsOnPlay(focusCoordinator, isContentShown: viewModel.state == .content, play: Component.play)
+        // Gratis: debug builds record the Play button's first two seconds. See GratisDebugPlaySamples.swift.
+        .gratisDebugPlaySamples(provider) { [viewModel] in viewModel.state == .content }
+        // Gratis: Auto's speed test runs here, in the background, rather than at Play. See GratisQualityCap.swift.
+        .task { GratisQualityCap.refreshInBackground() }
         .confirmationDialog(
             L10n.deleteItemConfirmationMessage,
             isPresented: $provider.isPresentingDeleteConfirmation,
