@@ -21,7 +21,8 @@ import UIKit
 /// The rows are the same as the SwiftUI page's: the same provider, the same groups in the same order, the same
 /// row view models. Each row is a horizontal section of a compositional layout. A card is a plain picture that
 /// grows a little when it has focus. There is no glass, badge, progress bar, title, trailer or shadow, and no row
-/// staging or focus return.
+/// staging. The page's other duties (the ink background, the speed test, focus return's hooks and the heading
+/// rule) run through `GratisHomePageDuties`, as on the SwiftUI page.
 ///
 /// The data source is a diffable one keyed by row and title, and a row's change is applied without reloading the
 /// cards that stayed, so focus stays on its card when the rows update.
@@ -36,6 +37,16 @@ struct GratisUIKitHomeSpikePage: View {
     @StateObject
     private var viewModel: ContentGroupViewModel<GratisHomeContentGroupProvider>
 
+    /// Holds the rows for focus return. Every row is drawn at once, so there is no limit.
+    @State
+    private var staging = GratisRowStaging(limit: nil)
+
+    @State
+    private var isFocusOnCard = false
+
+    @State
+    private var headingsTakeFocus = false
+
     init(provider: GratisHomeContentGroupProvider) {
         _viewModel = StateObject(wrappedValue: ContentGroupViewModel(provider: provider))
     }
@@ -45,10 +56,17 @@ struct GratisUIKitHomeSpikePage: View {
         ZStack {
             switch viewModel.state {
             case .content:
-                GratisUIKitHomeSpikeView(groups: viewModel.groups) { source, index in
-                    source.spikeSelect(index, router: router, namespace: namespace)
-                }
+                GratisUIKitHomeSpikeView(
+                    groups: viewModel.groups,
+                    select: { source, index in
+                        source.spikeSelect(index, router: router, namespace: namespace)
+                    },
+                    focusOnCard: { onCard in
+                        isFocusOnCard = onCard
+                    }
+                )
                 .ignoresSafeArea()
+                .gratisRowsDrawn(viewModel.groups, staging: staging)
 
             case .error:
                 viewModel.error.map(ErrorView.init)
@@ -58,10 +76,13 @@ struct GratisUIKitHomeSpikePage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background {
-            Color.gratisInk
-                .ignoresSafeArea()
-        }
+        // The headings here cannot take focus yet, so a card is the only place focus can be on the page.
+        .gratisHomePageDuties(
+            staging: staging,
+            isFocusOnCard: isFocusOnCard,
+            isFocusOnPage: isFocusOnCard,
+            headingsTakeFocus: $headingsTakeFocus
+        )
         .onFirstAppear {
             viewModel.refresh()
         }
@@ -202,6 +223,7 @@ private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
 
     let groups: [any ContentGroup]
     let select: (any GratisSpikeRowSource, Int) -> Void
+    let focusOnCard: (Bool) -> Void
 
     func makeUIViewController(context: Context) -> GratisUIKitHomeSpikeController {
         GratisUIKitHomeSpikeController()
@@ -209,6 +231,7 @@ private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: GratisUIKitHomeSpikeController, context: Context) {
         controller.select = select
+        controller.focusOnCard = focusOnCard
         controller.show(groups)
     }
 }
@@ -216,6 +239,11 @@ private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
 final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDelegate {
 
     var select: ((any GratisSpikeRowSource, Int) -> Void)?
+
+    /// Told when a card gains focus or focus leaves the cards.
+    var focusOnCard: ((Bool) -> Void)?
+
+    private var isFocusOnCard = false
 
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<String, GratisSpikeCard.ID>!
@@ -375,6 +403,19 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         else { return }
 
         select?(source, indexPath.item)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
+        with coordinator: UIFocusAnimationCoordinator
+    ) {
+        let onCard = context.nextFocusedIndexPath != nil
+
+        guard onCard != isFocusOnCard else { return }
+
+        isFocusOnCard = onCard
+        focusOnCard?(onCard)
     }
 }
 
