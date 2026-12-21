@@ -666,7 +666,7 @@ Not checked yet: the Release build installed over build 1 on the Apple TV, three
 
 ### Smart Maximum
 
-Approved on 2026-12-15, to start after the store items. Built on 2026-12-18 on the branch `gratis/smart-maximum` from main `0c14fc2b`. Not merged: it waits for its tests on the Apple TV.
+Approved on 2026-12-15, to start after the store items. Built on 2026-12-18 on the branch `gratis/smart-maximum` from main `0c14fc2b`. The gentler step down, recovery and HEVC first were added on 2026-12-21 after the review of 2026-12-18, and the five tests passed on the Apple TV the same day (below).
 
 The goal: playback never keeps stopping and starting on a connection that cannot carry the file, and nobody has to open Settings to stop it. Maximum stays the default and keeps its meaning, the file as it is whenever the connection carries it. Quality drops only when the stream is actually stalling.
 
@@ -712,13 +712,20 @@ Debug build, tvOS Simulator, the test account, real presses from the XCUIRemote 
 - Transcodes played by MPV arrive as H.264 (`avc1`), not HEVC. Upstream's MPV transcoding profile lists H.264 before HEVC, and the server encodes the first codec it can. The AVPlayer profile already lists HEVC first when the device supports it. HEVC first for MPV was approved in the review of 2026-12-18 and made on 2026-12-21.
 - The note is up for 2 s, the player's toast time. The reload after a step down took about 12 s in the Simulator.
 
-#### Tests on the Apple TV (scripts written on 2026-12-18, not run yet)
+#### Apple TV, 2026-12-21: the five tests passed
 
-1. A film that direct plays at Maximum on the home network still direct plays, untouched, with no step down.
-2. A forced stall, made by the throttling relay on the Mac (`-GratisDebugStreamBase`), with nothing changed on the server: one step down, playback resumes at the same position, and the next title starts at the learned ceiling.
-3. The ceiling expires, in a debug build launched with a short lifetime.
-4. A transcode arrives as HEVC: the master playlist's CODECS starts with `hvc1` (the debug log line), and it plays.
-5. A transcode of a title whose English track is Dolby Digital Plus 7.1 (Transformers, Pirates of the Caribbean: Dead Men Tell No Tales) does not freeze on the fMP4 path. On Android TV that track copied into a TS transcode froze playback. If it freezes here, set the AVPlayer transcoding profile's `maxAudioChannels` to 6.
+Debug twin (Release with DEBUG) of `c2b95f98`, the test account, Maximum, Format 4K SDR with Match Dynamic Range and Match Frame Rate on. Every press a real press from the press runner (closing the player and the user switch). The forced stall used the throttling relay on the Mac; nothing on the server, the network or tvOS was changed. Sources: the app's own log and debug status [player], the server's session list read as the test account [server], captures [capture].
+
+1. **Direct play untouched.** Back to the Future Part II (a 45.6 Mbps HEVC file) from 600 s: cap 360 Mbps with no ceiling, the file as it is, the server reported DirectPlay, no step down, no counted rebuffer, 177.3 s played in 180 s.
+2. **Forced stall.** Ocean Waves (an 8.3 Mbps H.264 file) from 900 s through the relay, then the relay at 2.5 Mbps: one step down 28.8 s after the throttle, 2.6 s after the stall began, to 4.2 Mbps (the half floor; Friday's rule gave 1.9). Back at the same point (946.7 s before, 949.0 s after) as an HEVC transcode of 4.3 Mbps, and no second step down in the next 60 s with the relay at 6 Mbps. The note was on screen at the step down, still on 11.7 s later with the new picture showing, and gone 6 s after the new stream played [capture].
+   - From the stall to the new stream playing took 16.7 s: 2.6 s to the step down (the rule), 0.2 s for the server's answer, then 13.9 s to the first frame. Where it went, from the relay's log: the media playlist (`main.m3u8`) of this long title is 1.26 MB and took 3.4 s, mostly at 2.5 Mbps; the server took 2.7 s to its first byte of the init segment (starting the transcode at the start of the film); MPV read segment 0, then sought to segment 315, and the server took 3.3 s more (starting the transcode again at 948 s) and 1.9 s to send it; MPV then fetched one more segment before its first frame. About 6 s of it is the server starting a transcode twice, about 8 s is the player and the slow link.
+3. **The next title at the ceiling, then recovery.** Launched with `-GratisCeilingRecoveryWaitSeconds 90 -GratisSpeedTestFreshSeconds 30`. Mission: Impossible (a 15.6 Mbps file) started at the learned 4.2 Mbps ceiling as an HEVC transcode. With the relay still at 2.5 Mbps, the home page's background test measured 2.4 Mbps and kept the ceiling (70 percent is 1.7 Mbps, the next step up needs over 5.2). With the relay at full speed, the next test measured 137.8 Mbps and cleared the ceiling, and Mission: Impossible then played as the file as it is (DirectPlay).
+4. **HEVC.** Mission: Impossible at an 8 Mbps ceiling, four runs alternating: with HEVC first the server transcoded to HEVC (`hvc1.1.4.L120.B0`), with `-GratisDebugH264First YES` to H.264 (`avc1.640029`), both in software. From the load to the first frame: HEVC 7.4 and 7.2 s (mean 7.30), H.264 7.6 and 7.4 s (mean 7.50). HEVC is no slower.
+5. **Dolby Digital Plus 7.1 through a transcode.** Transformers from 600 s at an 8 Mbps ceiling: an HEVC transcode (`hvc1.2.4.L150.B0`) with the E-AC-3 8 channel track copied into fMP4, played by MPV. 177.4 s played in 180 s with no stretch where it said playing and did not move. No `maxAudioChannels` change needed.
+
+Cleanup: a launch with `-GratisDebugClearCeiling YES` logged the ceiling and the speed test results cleared, and the app's preferences read from the device held no Smart Maximum key.
+
+Not looked into today: a transcode started at a resume point starts the server's transcode twice, because MPV reads segment 0 before it seeks. It costs about 3 s on every such start and step down.
 
 ### Segment data on the server
 
