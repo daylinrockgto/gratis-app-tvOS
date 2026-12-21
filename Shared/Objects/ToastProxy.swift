@@ -40,25 +40,26 @@ class ToastProxy: ObservableObject {
             }
     }
 
-    func present(_ title: String, systemName: String? = nil) {
+    // Gratis: `interval` keeps a toast up longer than 2 s. Smart Maximum's note uses it.
+    func present(_ title: String, systemName: String? = nil, for interval: TimeInterval? = nil) {
         UIAccessibility.post(notification: .announcement, argument: title)
 
-        present(Text(title), systemName: systemName)
+        present(Text(title), systemName: systemName, for: interval)
     }
 
-    func present(_ title: Text, systemName: String? = nil) {
+    func present(_ title: Text, systemName: String? = nil, for interval: TimeInterval? = nil) {
         self.title = title
         self.systemName = systemName
 
-        poke(equalsPrevious: title == self.title)
+        poke(equalsPrevious: title == self.title, interval: interval)
     }
 
-    private func poke(equalsPrevious: Bool) {
+    private func poke(equalsPrevious: Bool, interval: TimeInterval? = nil) {
         withAnimation(.easeInOut(duration: 0.2)) {
             isPresenting = true
         }
 
-        pokeTimer.poke()
+        pokeTimer.poke(interval: interval)
     }
 
     func dismiss() {

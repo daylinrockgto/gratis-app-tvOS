@@ -330,6 +330,9 @@ extension MPVMediaPlayer: VideoMediaPlayer {
                     seekable: value.isSeekable,
                     buffering: value.buffer.isBuffering
                 )
+
+                // Gratis: Smart Maximum reads the cache's input rate as the throughput.
+                mediaSession?.gratisSmartMaximum.observeMPV(inputRate: value.buffer.inputRate)
             }
         }
         .asAnyCancellable()

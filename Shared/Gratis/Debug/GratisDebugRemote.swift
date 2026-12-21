@@ -188,6 +188,7 @@ enum GratisDebugRemote {
             "type": session.item.type?.rawValue ?? "",
             "player": session.player.map { "\(type(of: $0))" } ?? "",
             "hasNextItem": session.queue?.hasNextItem ?? false,
+            "gratisStepDowns": session.gratisSmartMaximum.stepDowns,
         ]
 
         if let duration = session.playbackState.duration {
