@@ -751,6 +751,13 @@ Checked in the tvOS Simulator (debug build, through the test relay at full speed
 - Transformers from 600 s at an 8 Mbps ceiling: the 8 channel E-AC-3 track listed and playing (source 7.1, sent as `spdif-eac3`), one start of 7.94 s. 22 Jump Street's six subtitle tracks listed (SubRip External, PGS Encode).
 - 22 Jump Street from 1,200 s at full speed: first frame 9.3 s after the load began with the change and 12.2 s with it off.
 
+On the Apple TV on 2026-12-21 (a Release build with debug hooks of each commit, Ocean Waves from 900 s in direct play through the test relay, throttled to 2.5 Mbps until Smart Maximum stepped down and then 6 Mbps, three runs each, real presses from the XCUIRemote runner) [relay log, player's report, server's session]:
+
+- First version, the playlist read in full and then the segment asked for: one transcode start in every run, stall to playing 12.67, 12.28 and 13.64 s, against 16.7 s with two starts that morning. The session stops the old direct-play stream only once the next item is resolved, so it kept downloading for 5 to 8 s and the 1.26 MB media playlist took 4.0 to 5.4 s on the shared link.
+- Tried and taken out the same day: holding the old stream's reads (its `demuxer-max-bytes` set to 1 byte). MPV stopped reading, but the TV's receive buffer, grown during the full-speed start, went on taking about 4 MB, so the playlist still took 4.5 to 5.1 s (13.02 and 12.44 s). Closing the old stream earlier would free the link, but closing it takes the display request back.
+- This version, the segment asked for while the playlist arrives: one start in every run, 9.79, 10.62 and 10.13 s. The app asked for segment 315 1.8 to 2.2 s into the playlist download, and the old stream closed 5.1 to 5.8 s after the step down.
+- For comparison, on the home link with no relay: Mission: Impossible at an 8 Mbps ceiling (an HEVC transcode) reached its first frame 3.7 to 3.9 s after the load began, three times from 0 and three times from 300 s.
+
 ### Segment data on the server
 
 Segments come from the Intro Skipper plugin through the server's media segments API. The app only reads them. Nothing on the server was changed.
