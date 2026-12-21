@@ -24,7 +24,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `XcodeConfig/Shared.xcconfig` | Gratis bundle identifier and the empty `GRATIS_SERVER_URL` default. Release builds carry no server preset, whatever the ignored xcconfig says, so a store install asks for a server |
 | `Swiftfin tvOS/Resources/Info.plist` | Display name Gratis, the `GratisServerURL` key and the `gratis` URL scheme in place of `swiftfin` and `jellyfin`. `ITSAppUsesNonExemptEncryption` is false, as in upstream's iPhone plist, decided for the first upload on 2026-12-05 Since 2026-12-16 `CFBundleName` is Gratis, not the product name Swiftfin, and the misspelt key `CFBundledisplayTitle` is gone. |
 | `Swiftfin/Resources/Info.plist` | The `GratisServerURL` key, the `gratis` URL scheme and the Gratis lockup on the launch screen |
-| `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo |
+| `Shared/Views/SelectUserView/SelectUserView.swift` | Shows `GratisServerPresetView` when no server is stored. Gratis name in place of the Jellyfin logo. Since 2026-12-21, debug builds only: with `-GratisAutoQuickConnect YES`, a server with no users goes straight to sign in, where Quick Connect opens by itself, so an iPhone Simulator, which takes no touch here, can be signed in |
 | `Shared/Views/ConnectToServerView/ConnectToServerView.swift` | Address field starts with the preset address |
 | `Shared/ViewModels/UserSignInViewModel.swift` | A user name and password sign in goes through `GratisSignInError.clearing`, so a wrong password reads as plain words, not as "Response status code was unacceptable: 401." On upstream's "Duplicate user" alert, "Sign in" keeps the new token as "Replace" does. The server ends the device's earlier session for that user when it signs in again, so the stored token no longer works and upstream's "Sign in" landed on "Your sign-in has expired." |
 | `Shared/Coordinators/Root/RootView.swift` | Gratis splash while the app starts |
@@ -694,6 +694,7 @@ The code is in `Shared/Gratis/Playback/SmartMaximum`.
 - Debug builds can shorten the hour with `-GratisCeilingRecoveryWaitSeconds <n>` and the 15 minutes with `-GratisSpeedTestFreshSeconds <n>`. With `-GratisDebugStreamBase` the speed test goes through the relay too, so it measures the link the stream gets. A ceiling stored with `-GratisDebugSetCeiling` has no "what was playing", so a recovery raises it and never clears it.
 - A quality the user picked (anything other than Maximum or Auto) is respected: rebuffers are logged, nothing steps down.
 - Every counted rebuffer, every step down with its numbers, and the cap of every resolve go to the app's log as notices starting `Smart Maximum:`. They hold no address and no credential, and they can be read back from the device, from the log store or Settings, Logs.
+- Since 2026-12-21 each speed test, first frame, rebuffer and step down line also says the link the device is on (Ethernet, Wi-Fi, cellular, other link, no network), from Network's path monitor (`GratisNetworkLink.swift`). Nothing on the Mac can read that from the Apple TV, so the app's log is the record.
 
 #### Auto, fixed (still second in the list)
 

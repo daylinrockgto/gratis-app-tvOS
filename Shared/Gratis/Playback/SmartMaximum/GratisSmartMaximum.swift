@@ -175,7 +175,9 @@ final class GratisSmartMaximum {
         if let loadBeganAt, counter.hasStarted {
             // The start time of every load, so a test can compare streams.
             self.loadBeganAt = nil
-            logger.info("Smart Maximum: first frame \(String(format: "%.1f", now - loadBeganAt)) s after the load began (\(engine))")
+            logger.info(
+                "Smart Maximum: first frame \(String(format: "%.1f", now - loadBeganAt)) s after the load began (\(engine), \(GratisNetworkLink.name))"
+            )
         }
 
         if let adjusting, adjusting.newLoad, counter.hasStarted {
@@ -193,7 +195,8 @@ final class GratisSmartMaximum {
                 GratisBitrateCeiling.noteStall()
             }
 
-            let line = "Smart Maximum: rebuffer \(String(format: "%.1f", finished.seconds)) s at \(Int(finished.position)) s (\(engine))"
+            let line =
+                "Smart Maximum: rebuffer \(String(format: "%.1f", finished.seconds)) s at \(Int(finished.position)) s (\(engine), \(GratisNetworkLink.name))"
             if finished.countedSeconds >= finished.seconds - 0.05 {
                 logger.notice("\(line)")
             } else if finished.counted {
@@ -297,7 +300,8 @@ final class GratisSmartMaximum {
             \(String(format: "%.1f", now - stallBegan)) s after the stall began. \
             Cap sent \(GratisQualityCap.mbps(capSent)), source \(GratisQualityCap.mbps(source)), \
             throughput \(GratisQualityCap.mbps(measured)), half floor \(GratisQualityCap.mbps(playing.map { $0 / 2 })). \
-            New ceiling \(GratisQualityCap.mbps(ceiling)) for every title for \(Int(GratisBitrateCeiling.lifetime / 60)) min.
+            New ceiling \(GratisQualityCap.mbps(ceiling)) for every title for \(Int(GratisBitrateCeiling.lifetime / 60)) min. \
+            Link \(GratisNetworkLink.name).
             """
         )
 
