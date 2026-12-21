@@ -317,6 +317,17 @@ struct SelectUserView: View {
         .onFirstAppear {
             viewModel.getServers()
         }
+        #if DEBUG
+        // Gratis: with `-GratisAutoQuickConnect YES`, a server with no users goes straight to sign in, where Quick
+        // Connect opens by itself, so a Simulator that takes no touch or remote press can be signed in.
+        .onChange(of: viewModel.servers.count) {
+            guard UserDefaults.standard.bool(forKey: "GratisAutoQuickConnect"),
+                  let server = viewModel.servers.first(where: { $0.value.isEmpty })?.key
+            else { return }
+
+            addUser(server: server)
+        }
+        #endif
         .onReceive(userSessionManager.$reauthenticationRequest) { request in
             guard request != nil else { return }
 

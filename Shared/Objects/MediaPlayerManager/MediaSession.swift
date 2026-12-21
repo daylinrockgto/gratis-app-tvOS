@@ -741,6 +741,14 @@ final class MediaSession {
         resolve(currentIntent())
     }
 
+    /// Gratis: loads the stream again at `position`, which is before the start of the list MPV plays.
+    /// See GratisTranscodeStart.swift.
+    func gratisReload(at position: Duration) {
+        guard canControlPlayback, let playbackItem else { return }
+
+        resolve(playbackItem.resumingIntent(at: position))
+    }
+
     func setResolution(resolution: PlaybackResolution) {
         guard canControlPlayback else { return }
 

@@ -42,6 +42,7 @@ enum GratisQualityCap {
     static func maxBitrate(requested: PlaybackBitrate, userSession: UserSession) async throws -> Int {
         // A test running in the background must not compete with the stream that is starting.
         cancelBackgroundTest()
+        GratisNetworkLink.start()
 
         let logger = Logger.swiftfin()
         handleDebugCeilingArguments()
@@ -79,7 +80,9 @@ enum GratisQualityCap {
         let updated = record(test)
         let best = updated.best(at: .now) ?? test.cap
 
-        logger.notice("Smart Maximum: Auto tested at Play: \(mbps(test.cap)) (measured \(mbps(test.measured))); uses \(mbps(best))")
+        logger.notice(
+            "Smart Maximum: Auto tested at Play: \(mbps(test.cap)) (measured \(mbps(test.measured))); uses \(mbps(best)). Link \(GratisNetworkLink.name)"
+        )
 
         return best
     }
@@ -129,6 +132,7 @@ enum GratisQualityCap {
     /// - with any setting, when a Smart Maximum ceiling is live and its last stall was an hour or more ago, so the
     ///   ceiling can be lifted once the link has recovered.
     static func refreshInBackground() {
+        GratisNetworkLink.start()
         handleDebugCeilingArguments()
 
         let isAuto = Defaults[.VideoPlayer.Playback.appMaximumBitrate] == .auto
@@ -163,7 +167,7 @@ enum GratisQualityCap {
                 let history = record(test)
                 let logger = Logger.swiftfin()
                 logger.notice(
-                    "Smart Maximum: background test measured \(mbps(test.measured)); Auto's best now \(mbps(history.best(at: .now) ?? test.cap))"
+                    "Smart Maximum: background test measured \(mbps(test.measured)); Auto's best now \(mbps(history.best(at: .now) ?? test.cap)). Link \(GratisNetworkLink.name)"
                 )
                 recover(measured: test.measured, logger: logger)
             } catch {
