@@ -192,7 +192,8 @@ enum GratisQualityCap {
     }
 
     /// Debug builds only, once per run, the first time home, a title's page or a resolve asks:
-    /// - `-GratisDebugClearCeiling YES` removes a stored ceiling, so a test starts clean and leaves nothing behind.
+    /// - `-GratisDebugClearCeiling YES` removes a stored ceiling and the kept speed test results, so a test starts
+    ///   clean and leaves nothing behind.
     /// - `-GratisDebugSetCeiling <bits per second>` stores a ceiling now, so a test can get a transcode at a known cap
     ///   without forcing a stall first.
     /// A step down later in the same run is kept.
@@ -206,7 +207,8 @@ enum GratisQualityCap {
 
         if UserDefaults.standard.bool(forKey: "GratisDebugClearCeiling") {
             GratisBitrateCeiling.clear()
-            logger.notice("Smart Maximum (debug): stored ceiling cleared at launch")
+            UserDefaults.standard.removeObject(forKey: GratisSpeedTestHistory.storageName)
+            logger.notice("Smart Maximum (debug): stored ceiling and speed test results cleared at launch")
         }
 
         let set = UserDefaults.standard.integer(forKey: "GratisDebugSetCeiling")
