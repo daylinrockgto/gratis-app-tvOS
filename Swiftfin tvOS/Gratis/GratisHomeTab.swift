@@ -19,7 +19,16 @@ extension TabItem {
             title: provider.displayTitle,
             systemImage: "house.fill"
         ) {
+            #if DEBUG
+            // A spike for measuring: the same rows drawn by UIKit. See `GratisUIKitHomeSpikePage`.
+            if GratisHomeDebugSwitches.uikit {
+                GratisUIKitHomeSpikePage(provider: provider)
+            } else {
+                GratisHomePage(provider: provider)
+            }
+            #else
             GratisHomePage(provider: provider)
+            #endif
         }
     }
 }
