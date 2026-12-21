@@ -21,7 +21,8 @@ import MPVUI
 /// `live_start_index` apply only to live playlists.
 ///
 /// What Gratis does instead. Before MPV opens anything, the app reads the master and media playlists itself and asks
-/// the server for the segment that holds the start. That one request starts the transcode there. The server answers
+/// the server for the segment that holds the start as soon as its line arrives, while the rest of the media playlist
+/// is still on its way. That one request starts the transcode there. The server answers
 /// once that segment is written, and the app drops the answer after its headers. The app then writes a copy of the
 /// media playlist that starts at that segment, with full addresses, and MPV opens the copy. Its first requests are the
 /// init, already on disk from that transcode, and the segment the app asked for. Nothing starts a second time.
@@ -87,7 +88,7 @@ enum GratisTranscodeStart {
             lists[url] = List(file: built.file, start: .seconds(built.listStart))
 
             logger.notice(
-                "Transcode start: list from segment \(built.segment) at \(seconds(.seconds(built.listStart))) s for a start at \(seconds(start)) s. Playlists read in \(seconds(built.playlists)) s, the server answered segment \(built.segment) in \(seconds(built.answer)) s, \(seconds(began.duration(to: .now))) s in all"
+                "Transcode start: list from segment \(built.segment) at \(seconds(.seconds(built.listStart))) s for a start at \(seconds(start)) s. Playlists read in \(seconds(built.playlists)) s, the server answered segment \(built.segment) in \(seconds(built.answer)) s (asked while the playlist was read), \(seconds(began.duration(to: .now))) s in all"
             )
         } catch {
             logger.notice(
@@ -148,6 +149,10 @@ enum GratisTranscodeStart {
 
     /// Reads the playlists, asks for the start's segment and writes the copy. Nil when the start is in the first
     /// segment, where the server's playlist already opens at the right place.
+    ///
+    /// The media playlist lists every segment of the title with its full query, about 1.2 MB for a film, and the
+    /// server takes 2 to 3 s to start a transcode and write a segment. So the playlist is read as it arrives, and the
+    /// start's segment is asked for as soon as its line is in, while the rest of the playlist is still on its way.
     private nonisolated static func build(master: URL, start: Double, directory: URL) async throws -> Built? {
         let began = ContinuousClock.now
         let masterText = try await text(master)
@@ -158,14 +163,23 @@ enum GratisTranscodeStart {
             let media = URL(string: absolute(variant, base: master.absoluteString))
         else { throw Failure.noVariant }
 
-        let mediaText = try await text(media)
-        let playlists = began.duration(to: .now)
+        let base = media.absoluteString
+        let (stream, response) = try await URLSession.shared.bytes(for: request(media))
+        let mediaStatus = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200 ..< 300).contains(mediaStatus) else {
+            stream.task.cancel()
+            throw Failure.status(mediaStatus)
+        }
 
         var header: [String] = []
         var segments: [Segment] = []
         var pendingInfo: (line: String, duration: Double)?
+        var index: Int?
+        var listStart = 0.0
+        var answer: Task<Duration, Error>?
+        defer { answer?.cancel() }
 
-        for raw in mediaText.split(whereSeparator: \.isNewline) {
+        for try await raw in stream.lines {
             let line = raw.trimmingCharacters(in: .whitespaces)
 
             if line.isEmpty || line.hasPrefix("#EXT-X-ENDLIST") {
@@ -178,61 +192,85 @@ enum GratisTranscodeStart {
                     header.append(line)
                 }
             } else if let info = pendingInfo {
-                segments.append(Segment(info: info.line, duration: info.duration, uri: line))
+                let segment = Segment(info: info.line, duration: info.duration, uri: line)
+                segments.append(segment)
                 pendingInfo = nil
+
+                guard index == nil else { continue }
+
+                if listStart + segment.duration > start {
+                    index = segments.count - 1
+
+                    guard segments.count > 1 else {
+                        stream.task.cancel()
+                        return nil
+                    }
+                    guard let segmentURL = URL(string: absolute(segment.uri, base: base)) else { throw Failure.noSegments }
+
+                    answer = Task { try await ask(segmentURL) }
+                } else {
+                    listStart += segment.duration
+                }
             }
         }
 
-        guard !segments.isEmpty else { throw Failure.noSegments }
+        let playlists = began.duration(to: .now)
 
-        var index = 0
-        var listStart = 0.0
+        guard let last = segments.last else { throw Failure.noSegments }
 
-        while index + 1 < segments.count, listStart + segments[index].duration <= start {
-            listStart += segments[index].duration
-            index += 1
+        // A start past the end of the list plays its last segment.
+        if index == nil {
+            listStart -= last.duration
+            index = segments.count - 1
+
+            guard segments.count > 1, let segmentURL = URL(string: absolute(last.uri, base: base)) else { return nil }
+
+            answer = Task { try await ask(segmentURL) }
         }
 
-        guard index > 0 else { return nil }
+        guard let index, let answer else { throw Failure.noSegments }
 
-        let base = media.absoluteString
+        // The one request that starts the transcode, at the start's segment, made while the playlist was read.
+        let answered = try await answer.value
 
-        // The one request that starts the transcode, at the start's segment. Jellyfin answers once the segment is
-        // written, and its init with it. The body is not needed: MPV reads the segment itself.
-        guard let segmentURL = URL(string: absolute(segments[index].uri, base: base)) else { throw Failure.noSegments }
+        var copy: [String] = []
+        copy.reserveCapacity(header.count + 2 * (segments.count - index) + 1)
 
+        for line in header {
+            if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
+                copy.append("#EXT-X-MEDIA-SEQUENCE:\(index)")
+            } else if line.hasPrefix("#EXT-X-MAP:") {
+                copy.append(mapLine(line, base: base))
+            } else {
+                copy.append(line)
+            }
+        }
+
+        for segment in segments[index...] {
+            copy.append(segment.info)
+            copy.append(absolute(segment.uri, base: base))
+        }
+
+        copy.append("#EXT-X-ENDLIST")
+
+        let file = directory.appendingPathComponent("\(UUID().uuidString).m3u8")
+        try Data((copy.joined(separator: "\n") + "\n").utf8).write(to: file, options: .atomic)
+
+        return Built(file: file, segment: index, listStart: listStart, playlists: playlists, answer: answered)
+    }
+
+    /// Asks for the segment at `url`, which starts the transcode there. Jellyfin answers once the segment is written,
+    /// and its init with it. The body is not needed: MPV reads the segment itself. Returns how long the answer took.
+    private nonisolated static func ask(_ url: URL) async throws -> Duration {
         let asked = ContinuousClock.now
-        let (bytes, response) = try await URLSession.shared.bytes(for: request(segmentURL))
+        let (bytes, response) = try await URLSession.shared.bytes(for: request(url))
         bytes.task.cancel()
         let answer = asked.duration(to: .now)
 
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200 ..< 300).contains(status) else { throw Failure.status(status) }
 
-        var lines: [String] = []
-        lines.reserveCapacity(header.count + 2 * (segments.count - index) + 1)
-
-        for line in header {
-            if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
-                lines.append("#EXT-X-MEDIA-SEQUENCE:\(index)")
-            } else if line.hasPrefix("#EXT-X-MAP:") {
-                lines.append(mapLine(line, base: base))
-            } else {
-                lines.append(line)
-            }
-        }
-
-        for segment in segments[index...] {
-            lines.append(segment.info)
-            lines.append(absolute(segment.uri, base: base))
-        }
-
-        lines.append("#EXT-X-ENDLIST")
-
-        let file = directory.appendingPathComponent("\(UUID().uuidString).m3u8")
-        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: file, options: .atomic)
-
-        return Built(file: file, segment: index, listStart: listStart, playlists: playlists, answer: answer)
+        return answer
     }
 
     private nonisolated static func text(_ url: URL) async throws -> String {
