@@ -125,6 +125,14 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
 
     private var isLandscape = true
 
+    /// Pieces of the look left out, to measure each on its own: `-GratisDebugCardOff` with a comma list of
+    /// `shadow`, `focus` (tvOS's focused look), `clip` (the overlay's rounded clip), `marks` and `labels`.
+    private static let piecesOff = Set(
+        (UserDefaults.standard.string(forKey: "GratisDebugCardOff") ?? "")
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+    )
+
     override init(frame: CGRect) {
         super.init(frame: frame)
 
@@ -164,6 +172,12 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
 
         contentView.addSubview(titleLabel)
         contentView.addSubview(subtitleLabel)
+
+        shadowView.isHidden = Self.piecesOff.contains("shadow")
+        imageView.adjustsImageWhenAncestorFocused = !Self.piecesOff.contains("focus")
+        overlay.layer.masksToBounds = !Self.piecesOff.contains("clip")
+        marks.isHidden = Self.piecesOff.contains("marks")
+        titleLabel.isHidden = Self.piecesOff.contains("labels")
 
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -241,7 +255,7 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
         titleLabel.text = title
         titleLabel.numberOfLines = subtitle == nil ? 2 : 1
         subtitleLabel.text = subtitle
-        subtitleLabel.isHidden = subtitle == nil
+        subtitleLabel.isHidden = subtitle == nil || Self.piecesOff.contains("labels")
         setNeedsLayout()
 
         marks.show(look, landscape: landscape)
