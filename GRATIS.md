@@ -1564,6 +1564,45 @@ page alternating in one boot, Hitches and Display recordings only. App hitch tim
 
 The UIKit page is under the bar of 5 ms a second. Offscreen passes a frame, means: 4.8 and 1.6.
 
+### Day 2, the card's look (2026-12-22)
+
+- `GratisHomeCardLook` works out what a card shows the way the SwiftUI card does: the title and the line under it
+  (`BaseItemDtoPosterLabel`), the marks (`PosterIndicatorsOverlay`) and the spoken label (`posterAccessibility`). The
+  settings for titles, marks and the unplayed style are read from the same defaults.
+- `GratisUIKitHomeCardCell` draws poster and landscape cards at today's sizes and corner radii: the title in footnote
+  and the line under it in caption, the acid corner or the count tab with ink on acid, the recording, favourite and
+  watched marks, the time left and the progress bar on a landscape card, and the thin bar on a poster.
+- The focus look is tvOS's own. `UIHoverStyle` and the hover effects are not available on tvOS 27.3, so the picture is
+  a `UIImageView` with `adjustsImageWhenAncestorFocused`, which draws the lift, the tilt, the sheen and the focused
+  shadow. The marks sit in its `overlayContentView` and move with it. `masksFocusEffectToContents` keeps the sheen and
+  the shadow inside the rounded picture, so the picture is decoded with its own rounded corners at the card's size in
+  pixels, and the cell does not clip. The resting shadow is one layer with a shadow path.
+- The title and the line under it move down with the focused picture, as on the SwiftUI page.
+- Found on day 2: day 1's check of the stock rows counted rows and missed two of upstream's groups, the cinematic
+  selection (Continue Watching, or Recently Added when nothing is in progress) and the cinematic Recently Added. The
+  UIKit page now draws both, the selection as a landscape row whose Select opens the item. Their backdrop and logo
+  come with the cinematic banner on day 4.
+- Checked in the Simulator against the SwiftUI page in the same states, with real presses from the press runner, as
+  the test account, with the stock rows and with the Gratis rows. The captures match in the card sizes, the margins,
+  the heading size, the titles and the lines under them, the time left and the progress bars, the acid corner, the
+  focused lift and its lit edge, and the titles moving down. No card in those states had a recording, favourite or
+  watched mark or a count tab, so those are built but not yet seen.
+- Left for day 3: the UIKit page starts with focus on the Home tab, and Down lands on the nearest card or heading.
+  The SwiftUI page starts on the banner or the first card, and Down lands on the next row's first card.
+
+S2 on the Apple TV on 2026-12-22, the same test as day 1's S1 on a build with day 2's cards, in the same boot. App
+hitch time a second:
+
+| page | mean | median | range |
+|---|---|---|---|
+| SwiftUI page | 203.1 ms | 204.9 ms | 160.0 to 284.4 ms |
+| UIKit page | 2.8 ms | 2.4 ms | 1.2 to 6.1 ms |
+
+The mean is under the bar of 5 ms a second, but one run of seven was over it, at 6.1 ms. The cards' look costs the
+UIKit page more than day 1's plain cards did: 0.2 to 2.8 ms of hitch a second, 1.6 to 3.7 offscreen passes a frame,
+and 4.5 to 7.7 ms of render time a frame, where the SwiftUI page takes 5.5 ms. What draws offscreen is not found
+yet. S2 measured day 2's pieces together, not one by one.
+
 ## Release readiness
 
 Where the Apple TV app stands for a first upload, as of 2026-12-05. M6 was started that afternoon and is waiting for the app record. See M6, the first upload.
