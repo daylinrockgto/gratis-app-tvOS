@@ -14,17 +14,20 @@ import Nuke
 import SwiftUI
 import UIKit
 
-/// A spike, debug builds only: the home page drawn by one UIKit collection view, to measure how much of a held
-/// Down's hitch time the SwiftUI rows cost. Launch with `-GratisDebugHomeUIKit YES`. Without it the home page is
-/// the usual one.
+/// The home page drawn by one UIKit collection view, debug builds only for now: the UIKit rebuild's first page.
+/// Launch with `-GratisDebugHomeUIKit YES`. Without it the home page is the usual one.
 ///
 /// The rows are the same as the SwiftUI page's: the same provider, the same groups in the same order, the same
-/// row view models. Each row is a horizontal section of a compositional layout. A card is a plain picture that
-/// grows a little when it has focus. There is no glass, badge, progress bar, title, trailer or shadow, and no row
-/// staging. The page's other duties (the ink background, the speed test, focus return's hooks and the heading
-/// rule) run through `GratisHomePageDuties`, as on the SwiftUI page.
+/// row view models, so the stock rows of a server without the home screen plugin are drawn too. Each row is a
+/// horizontal section of a compositional layout. A row of cards is read through `GratisHomeCardRow`, the same
+/// protocol focus return reads, so both know a card by one id. A card is a picture, decoded at the card's own
+/// size in pixels, that grows a little when it has focus. There is no glass, badge, progress bar, title,
+/// trailer or shadow yet, and no row staging. A row's heading is a supplementary view that opens the row's
+/// library, and it follows the heading rule: it takes focus only once a card has had focus. The page's other
+/// duties (the ink background, the speed test, focus return's hooks and the heading rule) run through
+/// `GratisHomePageDuties`, as on the SwiftUI page.
 ///
-/// The data source is a diffable one keyed by row and title, and a row's change is applied without reloading the
+/// The data source is a diffable one keyed by row and card, and a row's change is applied without reloading the
 /// cards that stayed, so focus stays on its card when the rows update.
 struct GratisUIKitHomeSpikePage: View {
 
@@ -45,6 +48,9 @@ struct GratisUIKitHomeSpikePage: View {
     private var isFocusOnCard = false
 
     @State
+    private var isFocusOnPage = false
+
+    @State
     private var headingsTakeFocus = false
 
     init(provider: GratisHomeContentGroupProvider) {
@@ -58,11 +64,16 @@ struct GratisUIKitHomeSpikePage: View {
             case .content:
                 GratisUIKitHomeSpikeView(
                     groups: viewModel.groups,
+                    headingsTakeFocus: headingsTakeFocus,
                     select: { source, index in
-                        source.spikeSelect(index, router: router, namespace: namespace)
+                        source.select(index, router: router, namespace: namespace)
                     },
-                    focusOnCard: { onCard in
+                    openLibrary: { source in
+                        source.openLibrary(router: router)
+                    },
+                    focus: { onCard, onPage in
                         isFocusOnCard = onCard
+                        isFocusOnPage = onPage
                     }
                 )
                 .ignoresSafeArea()
@@ -76,11 +87,10 @@ struct GratisUIKitHomeSpikePage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // The headings here cannot take focus yet, so a card is the only place focus can be on the page.
         .gratisHomePageDuties(
             staging: staging,
             isFocusOnCard: isFocusOnCard,
-            isFocusOnPage: isFocusOnCard,
+            isFocusOnPage: isFocusOnPage,
             headingsTakeFocus: $headingsTakeFocus
         )
         .onFirstAppear {
@@ -103,8 +113,12 @@ struct GratisSpikeCard: Hashable {
     }
 
     let id: ID
+    /// The card's place in its row's model, for Select. A title that comes twice in a row is drawn once.
+    let index: Int
     let title: String
     let imageURL: URL?
+    /// The size the picture is decoded at: the card at its focused size, in pixels.
+    let pixelSize: CGSize
 }
 
 struct GratisSpikeRow {
@@ -126,94 +140,125 @@ struct GratisSpikeRow {
                 CGSize(width: 223, height: 334.5)
             }
         }
+
+        var focusScale: CGFloat {
+            self == .banner ? GratisBannerLayout.focusScale : 1.08
+        }
+
+        /// A card at its focused size, in pixels on a screen of `scale`.
+        func pixelSize(scale: CGFloat) -> CGSize {
+            CGSize(
+                width: (cardSize.width * focusScale * scale).rounded(.up),
+                height: (cardSize.height * focusScale * scale).rounded(.up)
+            )
+        }
     }
 
     let id: String
     let title: String?
+    let opensLibrary: Bool
     let shape: Shape
     let cards: [GratisSpikeCard]
 }
 
-/// A home row the spike can draw.
+/// A row the UIKit page draws: the banner, or a row of cards read through `GratisHomeCardRow`.
 @MainActor
-protocol GratisSpikeRowSource {
+struct GratisUIKitHomeRowSource {
 
-    var id: String { get }
-    var spikeModel: AnyObject { get }
-    var spikeChanges: AnyPublisher<Void, Never> { get }
+    enum Kind {
 
-    func spikeRow() -> GratisSpikeRow
-    func spikeSelect(_ index: Int, router: Router.Wrapper, namespace: Namespace.ID)
-}
-
-extension PosterGroup: GratisSpikeRowSource {
-
-    var spikeModel: AnyObject {
-        viewModel
+        case banner(GratisBannerContentGroup)
+        case cards(any GratisHomeCardRow)
     }
 
-    var spikeChanges: AnyPublisher<Void, Never> {
-        viewModel.objectWillChange.map { _ in () }.eraseToAnyPublisher()
-    }
+    let kind: Kind
+    let id: String
+    /// The row's model. A rebuild can keep the row's id and bring a new model.
+    let model: ObjectIdentifier
 
-    func spikeRow() -> GratisSpikeRow {
-        var seen = Set<AnyHashable>()
-        let cards = viewModel.elements.elements.compactMap { element -> GratisSpikeCard? in
-            guard seen.insert(AnyHashable(element.id)).inserted else { return nil }
-
-            return GratisSpikeCard(
-                id: .init(row: id, item: AnyHashable(element.id)),
-                title: element.displayTitle,
-                imageURL: element.imageSources(for: posterDisplayType, size: posterSize).compactMap(\.url).first
-            )
+    init?(_ group: any ContentGroup) {
+        if let banner = group as? GratisBannerContentGroup {
+            kind = .banner(banner)
+        } else if let row = group as? any GratisHomeCardRow {
+            kind = .cards(row)
+        } else {
+            return nil
         }
 
-        return GratisSpikeRow(
-            id: id,
-            title: displayTitle,
-            shape: posterDisplayType == .landscape ? .landscape : .portrait,
-            cards: cards
-        )
+        id = group.id
+        model = ObjectIdentifier(group.viewModel as AnyObject)
     }
 
-    func spikeSelect(_ index: Int, router: Router.Wrapper, namespace: Namespace.ID) {
-        let elements = viewModel.elements.elements
-
-        guard elements.indices.contains(index) else { return }
-
-        elements[index].libraryDidSelectElement(router: router, in: namespace)
-    }
-}
-
-extension GratisBannerContentGroup: GratisSpikeRowSource {
-
-    var spikeModel: AnyObject {
-        viewModel
+    var changes: AnyPublisher<Void, Never> {
+        switch kind {
+        case let .banner(banner):
+            banner.viewModel.objectWillChange.map { _ in () }.eraseToAnyPublisher()
+        case let .cards(row):
+            row.gratisRowChanges
+        }
     }
 
-    var spikeChanges: AnyPublisher<Void, Never> {
-        viewModel.objectWillChange.map { _ in () }.eraseToAnyPublisher()
-    }
+    func row(scale: CGFloat) -> GratisSpikeRow {
+        switch kind {
+        case let .banner(banner):
+            let size = GratisSpikeRow.Shape.banner.pixelSize(scale: scale)
+            var seen = Set<String>()
+            let cards = banner.viewModel.items.enumerated().compactMap { index, item -> GratisSpikeCard? in
+                guard let itemID = item.id, seen.insert(itemID).inserted else { return nil }
 
-    func spikeRow() -> GratisSpikeRow {
-        var seen = Set<String>()
-        let cards = viewModel.items.compactMap { item -> GratisSpikeCard? in
-            guard let itemID = item.id, seen.insert(itemID).inserted else { return nil }
+                return GratisSpikeCard(
+                    id: .init(row: id, item: AnyHashable(itemID)),
+                    index: index,
+                    title: item.displayTitle,
+                    imageURL: item.imageSources(for: .landscape, size: .custom(width: size.width)).compactMap(\.url).first,
+                    pixelSize: size
+                )
+            }
 
-            return GratisSpikeCard(
-                id: .init(row: id, item: AnyHashable(itemID)),
-                title: item.displayTitle,
-                imageURL: item.imageSources(for: .landscape, size: .custom(width: 1600)).compactMap(\.url).first
+            return GratisSpikeRow(id: id, title: nil, opensLibrary: false, shape: .banner, cards: cards)
+
+        case let .cards(row):
+            let shape: GratisSpikeRow.Shape = row.gratisRowDisplayType == .landscape ? .landscape : .portrait
+            let size = shape.pixelSize(scale: scale)
+            var seen = Set<AnyPoster.ID>()
+            let cards = row.gratisCards(pixelWidth: Int(size.width)).enumerated().compactMap { index, card -> GratisSpikeCard? in
+                guard seen.insert(card.id).inserted else { return nil }
+
+                return GratisSpikeCard(
+                    id: .init(row: id, item: AnyHashable(card.id)),
+                    index: index,
+                    title: card.title,
+                    imageURL: card.imageURL,
+                    pixelSize: size
+                )
+            }
+
+            return GratisSpikeRow(
+                id: id,
+                title: row.gratisRowTitle,
+                opensLibrary: row.gratisHeadingOpensLibrary,
+                shape: shape,
+                cards: cards
             )
         }
-
-        return GratisSpikeRow(id: id, title: nil, shape: .banner, cards: cards)
     }
 
-    func spikeSelect(_ index: Int, router: Router.Wrapper, namespace: Namespace.ID) {
-        guard viewModel.items.indices.contains(index) else { return }
+    func select(_ index: Int, router: Router.Wrapper, namespace: Namespace.ID) {
+        switch kind {
+        case let .banner(banner):
+            guard banner.viewModel.items.indices.contains(index) else { return }
 
-        viewModel.items[index].libraryDidSelectElement(router: router, in: namespace)
+            banner.viewModel.items[index].libraryDidSelectElement(router: router, in: namespace)
+
+        case let .cards(row):
+            row.gratisSelectCard(at: index, router: router, namespace: namespace)
+        }
+    }
+
+    func openLibrary(router: Router.Wrapper) {
+        guard case let .cards(row) = kind, row.gratisHeadingOpensLibrary else { return }
+
+        row.gratisOpenLibrary(router: router)
     }
 }
 
@@ -222,8 +267,10 @@ extension GratisBannerContentGroup: GratisSpikeRowSource {
 private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
 
     let groups: [any ContentGroup]
-    let select: (any GratisSpikeRowSource, Int) -> Void
-    let focusOnCard: (Bool) -> Void
+    let headingsTakeFocus: Bool
+    let select: (GratisUIKitHomeRowSource, Int) -> Void
+    let openLibrary: (GratisUIKitHomeRowSource) -> Void
+    let focus: (_ onCard: Bool, _ onPage: Bool) -> Void
 
     func makeUIViewController(context: Context) -> GratisUIKitHomeSpikeController {
         GratisUIKitHomeSpikeController()
@@ -231,24 +278,29 @@ private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: GratisUIKitHomeSpikeController, context: Context) {
         controller.select = select
-        controller.focusOnCard = focusOnCard
+        controller.openLibrary = openLibrary
+        controller.focus = focus
+        controller.setHeadingsTakeFocus(headingsTakeFocus)
         controller.show(groups)
     }
 }
 
 final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDelegate {
 
-    var select: ((any GratisSpikeRowSource, Int) -> Void)?
+    var select: ((GratisUIKitHomeRowSource, Int) -> Void)?
+    var openLibrary: ((GratisUIKitHomeRowSource) -> Void)?
 
-    /// Told when a card gains focus or focus leaves the cards.
-    var focusOnCard: ((Bool) -> Void)?
+    /// Told when focus moves onto or off the cards, and onto or off the page (a card or a heading).
+    var focus: ((_ onCard: Bool, _ onPage: Bool) -> Void)?
 
     private var isFocusOnCard = false
+    private var isFocusOnPage = false
+    private var headingsTakeFocus = false
 
     private var collectionView: UICollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<String, GratisSpikeCard.ID>!
 
-    private var sources: [any GratisSpikeRowSource] = []
+    private var sources: [GratisUIKitHomeRowSource] = []
     private var rows: [String: GratisSpikeRow] = [:]
     private var cards: [GratisSpikeCard.ID: GratisSpikeCard] = [:]
     private var changes = Set<AnyCancellable>()
@@ -278,7 +330,17 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         ) { [weak self] header, _, indexPath in
             guard let self, let rowID = self.dataSource.sectionIdentifier(for: indexPath.section) else { return }
 
-            header.label.text = self.rows[rowID]?.title
+            let row = self.rows[rowID]
+            header.show(
+                title: row?.title ?? "",
+                opensLibrary: row?.opensLibrary ?? false,
+                takesFocus: self.headingsTakeFocus,
+                row: indexPath.section
+            ) { [weak self] in
+                guard let source = self?.sources.first(where: { $0.id == rowID }) else { return }
+
+                self?.openLibrary?(source)
+            }
         }
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, id in
@@ -304,18 +366,37 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         }
     }
 
+    /// The heading rule, from `GratisHomePageDuties`: headings take focus only once a card has had focus.
+    func setHeadingsTakeFocus(_ takesFocus: Bool) {
+        guard takesFocus != headingsTakeFocus else { return }
+
+        headingsTakeFocus = takesFocus
+
+        guard isViewLoaded else { return }
+
+        for case let header as GratisSpikeHeader in collectionView.visibleSupplementaryViews(
+            ofKind: UICollectionView.elementKindSectionHeader
+        ) {
+            header.takesFocus = takesFocus
+        }
+
+        if !takesFocus {
+            setNeedsFocusUpdate()
+        }
+    }
+
     /// Takes the page's rows. Each row's own changes are watched, as each SwiftUI row watches its view model.
     func show(_ groups: [any ContentGroup]) {
-        let sources = groups.compactMap { $0 as? any GratisSpikeRowSource }
-        let identity = sources.map { "\($0.id) \(ObjectIdentifier($0.spikeModel))" }
+        let sources = groups.compactMap(GratisUIKitHomeRowSource.init)
+        let identity = sources.map { "\($0.id) \($0.model)" }
 
-        guard identity != self.sources.map({ "\($0.id) \(ObjectIdentifier($0.spikeModel))" }) else { return }
+        guard identity != self.sources.map({ "\($0.id) \($0.model)" }) else { return }
 
         self.sources = sources
         changes.removeAll()
 
         for source in sources {
-            source.spikeChanges
+            source.changes
                 .sink { [weak self] in self?.queueReload() }
                 .store(in: &changes)
         }
@@ -338,7 +419,8 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     private func reload() {
         guard isViewLoaded else { return }
 
-        let newRows = sources.map { $0.spikeRow() }.filter(\.cards.isNotEmpty)
+        let scale = max(traitCollection.displayScale, 1)
+        let newRows = sources.map { $0.row(scale: scale) }.filter(\.cards.isNotEmpty)
         let newCards = Dictionary(newRows.flatMap(\.cards).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         var snapshot = NSDiffableDataSourceSnapshot<String, GratisSpikeCard.ID>()
@@ -386,7 +468,7 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             if shape != .banner {
                 section.boundarySupplementaryItems = [
                     NSCollectionLayoutBoundarySupplementaryItem(
-                        layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(50)),
+                        layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(66)),
                         elementKind: UICollectionView.elementKindSectionHeader,
                         alignment: .top
                     ),
@@ -399,23 +481,26 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let rowID = dataSource.sectionIdentifier(for: indexPath.section),
+              let id = dataSource.itemIdentifier(for: indexPath),
+              let card = cards[id],
               let source = sources.first(where: { $0.id == rowID })
         else { return }
 
-        select?(source, indexPath.item)
+        select?(source, card.index)
     }
 
-    func collectionView(
-        _ collectionView: UICollectionView,
-        didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
-        with coordinator: UIFocusAnimationCoordinator
-    ) {
-        let onCard = context.nextFocusedIndexPath != nil
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
 
-        guard onCard != isFocusOnCard else { return }
+        let next = context.nextFocusedView
+        let onPage = next?.isDescendant(of: collectionView) ?? false
+        let onCard = onPage && next is GratisSpikeCardCell
+
+        guard onCard != isFocusOnCard || onPage != isFocusOnPage else { return }
 
         isFocusOnCard = onCard
-        focusOnCard?(onCard)
+        isFocusOnPage = onPage
+        focus?(onCard, onPage)
     }
 }
 
@@ -424,7 +509,8 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
 private final class GratisSpikeCardCell: UICollectionViewCell {
 
     private let imageView = UIImageView()
-    private var imageURL: URL?
+    /// The picture shown or being loaded, and the size it is decoded at.
+    private var shown: (url: URL, pixelSize: CGSize)?
     private var imageTask: ImageTask?
     private var loading: Task<Void, Never>?
 
@@ -453,26 +539,44 @@ private final class GratisSpikeCardCell: UICollectionViewCell {
         accessibilityLabel = card.title
         accessibilityIdentifier = "gratis-uikit-card-\(row)"
 
-        guard card.imageURL != imageURL else { return }
+        guard card.imageURL != shown?.url || card.pixelSize != shown?.pixelSize else { return }
 
         cancelLoading()
-        imageURL = card.imageURL
+        shown = card.imageURL.map { ($0, card.pixelSize) }
         imageView.image = nil
 
         guard let url = card.imageURL else { return }
 
-        if let cached = ImagePipeline.shared.cache[url] {
+        var request = ImageRequest(url: url)
+        // Decoded straight to the card's size in pixels, never at the picture's full size.
+        request.thumbnail = .init(size: card.pixelSize, unit: .pixels, contentMode: .aspectFill)
+
+        if let cached = ImagePipeline.shared.cache[request] {
             imageView.image = cached.image
             return
         }
 
-        let task = ImagePipeline.shared.imageTask(with: url)
+        let task = ImagePipeline.shared.imageTask(with: request)
         imageTask = task
+        let pixelSize = card.pixelSize
         loading = Task { @MainActor [weak self] in
             guard let image = try? await task.image, self?.imageTask === task else { return }
 
             self?.imageView.image = image
+            Self.noteDecode(image, for: pixelSize)
         }
+    }
+
+    /// The card sizes whose first decoded picture has been noted.
+    private static var notedSizes = Set<String>()
+
+    /// For checking: the size the first picture of each card size was decoded at, in the debug status's notes.
+    private static func noteDecode(_ image: UIImage, for size: CGSize) {
+        let key = "\(Int(size.width)) x \(Int(size.height))"
+
+        guard notedSizes.insert(key).inserted, let decoded = image.cgImage else { return }
+
+        GratisHomeStore.shared.noteFocus("UIKit card picture decoded at \(decoded.width) x \(decoded.height) px for a card of \(key) px")
     }
 
     private func cancelLoading() {
@@ -486,7 +590,7 @@ private final class GratisSpikeCardCell: UICollectionViewCell {
         super.prepareForReuse()
 
         cancelLoading()
-        imageURL = nil
+        shown = nil
         imageView.image = nil
     }
 
@@ -499,23 +603,117 @@ private final class GratisSpikeCardCell: UICollectionViewCell {
     }
 }
 
+/// A row's heading. One that opens the row's library is a button the remote reaches by going up from the row,
+/// as on the SwiftUI page, and only while headings take focus. With focus it shows a chevron on a capsule.
 private final class GratisSpikeHeader: UICollectionReusableView {
 
-    let label = UILabel()
+    private let label = UILabel()
+    private let chevron = UIImageView(image: UIImage(systemName: "chevron.forward"))
+    private let capsule = UIView()
+    private var opensLibrary = false
+    private var open: (() -> Void)?
+
+    /// Whether the heading can take focus now: the heading rule.
+    var takesFocus = false {
+        didSet {
+            guard takesFocus != oldValue else { return }
+
+            setNeedsFocusUpdate()
+        }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
+        capsule.backgroundColor = UIColor(white: 1, alpha: 0.16)
+        capsule.alpha = 0
+        addSubview(capsule)
+
         label.font = .systemFont(ofSize: 38, weight: .semibold)
         label.textColor = .white
-        label.frame = bounds
-        label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(label)
+
+        chevron.tintColor = UIColor(white: 1, alpha: 0.6)
+        chevron.preferredSymbolConfiguration = .init(font: .systemFont(ofSize: 38, weight: .semibold))
+        chevron.alpha = 0
+        addSubview(chevron)
+
+        isAccessibilityElement = true
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    func show(title: String, opensLibrary: Bool, takesFocus: Bool, row: Int, open: @escaping () -> Void) {
+        label.text = title
+        self.opensLibrary = opensLibrary
+        self.takesFocus = takesFocus
+        self.open = open
+
+        accessibilityLabel = title
+        accessibilityIdentifier = "gratis-uikit-heading-\(row)"
+        accessibilityTraits = opensLibrary ? .button : .staticText
+        accessibilityCustomActions = opensLibrary
+            ? [UIAccessibilityCustomAction(name: L10n.openLibrary) { [weak self] _ in
+                self?.open?()
+                return true
+            }]
+            : nil
+
+        setNeedsLayout()
+    }
+
+    override var canBecomeFocused: Bool {
+        opensLibrary && takesFocus
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        let text = label.sizeThatFits(bounds.size)
+        label.frame = CGRect(x: 0, y: ((bounds.height - text.height) / 2).rounded(), width: text.width, height: text.height)
+
+        let mark = chevron.sizeThatFits(bounds.size)
+        chevron.frame = CGRect(x: label.frame.maxX + 3, y: label.frame.midY - mark.height / 2, width: mark.width, height: mark.height)
+
+        let around = label.frame.union(chevron.frame).insetBy(dx: -16, dy: -8)
+        capsule.frame = around
+        capsule.layer.cornerRadius = around.height / 2
+    }
+
+    override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard isFocused, presses.contains(where: { $0.type == .select }) else {
+            super.pressesEnded(presses, with: event)
+            return
+        }
+
+        open?()
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard opensLibrary else { return false }
+
+        open?()
+        return true
+    }
+
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+
+        coordinator.addCoordinatedAnimations { [self] in
+            capsule.alpha = isFocused ? 1 : 0
+            chevron.alpha = isFocused ? 1 : 0
+        }
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+
+        open = nil
+        opensLibrary = false
+        takesFocus = false
     }
 }
 
