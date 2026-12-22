@@ -123,7 +123,14 @@ final class GratisSmartMaximum {
 
         reloadCheckPending = nil
 
-        guard let start, let check = GratisReloadCheck(listStart: start / .seconds(1), segments: segments) else {
+        let playing = GratisSmartMaximumRules.playing(
+            capSent: GratisQualityCap.lastSent,
+            sourceBitrate: session?.playbackItem?.mediaSource.bitrate
+        )
+
+        guard let start,
+              let check = GratisReloadCheck(listStart: start / .seconds(1), segments: segments, bitsPerSecond: playing)
+        else {
             logger.notice("Smart Maximum: the new stream is not timed (no playlist copy to read its segments from)")
             return
         }
@@ -132,7 +139,7 @@ final class GratisSmartMaximum {
         // Only the new stream's own cache reports count.
         lastCache = (nil, nil)
         logger.info(
-            "Smart Maximum: timing the new stream's first \(check.segments.count) segments, from \(String(format: "%.2f", check.listStart)) s"
+            "Smart Maximum: timing the new stream's first \(check.segments.count) segments, from \(String(format: "%.2f", check.listStart)) s, at \(playing.map(GratisQualityCap.mbps) ?? "an unknown rate")"
         )
     }
 

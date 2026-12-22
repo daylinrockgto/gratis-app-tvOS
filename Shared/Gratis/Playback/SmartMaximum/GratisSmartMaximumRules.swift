@@ -227,10 +227,13 @@ struct GratisRebufferCounter {
 /// stall: 75 percent of the rate those segments arrived at, never below 1.5 Mbps. The decision comes within the first
 /// two segments, and there is at most one such extra step for each stall.
 ///
-/// Arrival is read from the player's cache: a segment has arrived when the cached media reaches its end on the title's
-/// clock. MPV reports its cache only once the stream is open, and opening reads part of the first segment, so each
-/// span is timed from the first report or the last segment end crossed, and judged against 90 percent of the film it
-/// holds. A span still not in once 90 percent of that film's play time has gone is already too slow.
+/// Arrival is read from the player's cache: a span of film has arrived when the cached media reaches its end on the
+/// title's clock, or when the bytes added to the cache since the span began reach 90 percent of what that film takes
+/// at the new stream's bit rate. MPV's cache end can stay at a segment's end for seconds after the next segment's
+/// bytes are in (seen on the Apple TV on 2026-12-22, with the link at full speed), so the bytes count too. MPV
+/// reports its cache only once the stream is open, and opening reads part of the first segment, so each span is
+/// timed from the first report or the last span's arrival, and judged against 90 percent of the film it holds. A
+/// span still not in once 90 percent of that film's play time has gone is already too slow.
 ///
 /// The first reports of a load can be the old stream's cache. The timing starts again when the cache reports nothing
 /// (a new stream is opening), when its end goes back, or when its bytes fall before they have grown; nothing is decided
@@ -248,6 +251,8 @@ struct GratisReloadCheck {
     static let endTolerance = 0.25
     /// A part of a segment shorter than this, left when timing starts, is timed together with the next segment.
     static let shortestPart = 1.0
+    /// A span has arrived once this share of its film's bytes, at the new stream's bit rate, has been added.
+    static let byteShare = 0.9
 
     enum Verdict: Equatable {
 
@@ -264,6 +269,8 @@ struct GratisReloadCheck {
     let listStart: Double
     /// The play time of the list's first segments, at most two.
     let segments: [Double]
+    /// The new stream's bit rate, when known: the lower of the cap sent and the source's.
+    let bitsPerSecond: Int?
 
     private(set) var verdict = Verdict.waiting
     /// The ends of the timed segments on the title's clock.
@@ -272,8 +279,8 @@ struct GratisReloadCheck {
     private var origin: TimeInterval?
     /// The bytes added to the cache since the origin, counting only the rises from one report to the next.
     private(set) var received: Int64 = 0
-    /// The start of the span being timed: a time and the cache's end then.
-    private var mark: (at: TimeInterval, end: Double) = (0, 0)
+    /// The start of the span being timed: a time, where its film starts, and the bytes added before it.
+    private var mark: (at: TimeInterval, end: Double, bytes: Int64) = (0, 0, 0)
     /// The segment whose end is waited for, from 0.
     private var next = 0
     private var last: (bytes: Int64, end: Double) = (0, 0)
@@ -288,13 +295,14 @@ struct GratisReloadCheck {
     private var film: [Double] = []
 
     /// Nil without a segment to time.
-    init?(listStart: Double, segments: [Double]) {
+    init?(listStart: Double, segments: [Double], bitsPerSecond: Int? = nil) {
         let timed = Array(segments.prefix(Self.segmentsTimed))
 
         guard listStart.isFinite, !timed.isEmpty, timed.allSatisfy({ $0 > 0 && $0.isFinite }) else { return nil }
 
         self.listStart = listStart
         self.segments = timed
+        self.bitsPerSecond = bitsPerSecond.flatMap { $0 > 0 ? $0 : nil }
 
         var ends: [Double] = []
         var end = listStart
@@ -323,7 +331,7 @@ struct GratisReloadCheck {
         guard let origin else {
             origin = now
             last = (totalBytes, bufferedEnd)
-            mark = (now, bufferedEnd)
+            mark = (now, bufferedEnd, 0)
             received = 0
             seconds = []
             film = []
@@ -339,8 +347,8 @@ struct GratisReloadCheck {
 
         let rate = rate(now: now, origin: origin)
 
-        // Spans whose end the cache has reached have arrived.
-        while next < ends.count, bufferedEnd >= ends[next] - Self.endTolerance {
+        // Spans whose end the cache has reached, or whose bytes are in, have arrived.
+        while next < ends.count, arrived(next, bufferedEnd: bufferedEnd) {
             let took = now - mark.at
             let held = ends[next] - mark.end
 
@@ -351,7 +359,8 @@ struct GratisReloadCheck {
 
             seconds.append(took)
             film.append(held)
-            mark = (now, ends[next])
+            // The next span's bytes start after this span's share at the stream's rate, or after what was added.
+            mark = (now, ends[next], min(received, mark.bytes + expectedBytes(film: held)))
             next += 1
         }
 
@@ -369,6 +378,23 @@ struct GratisReloadCheck {
         }
 
         return verdict
+    }
+
+    private func arrived(_ index: Int, bufferedEnd: Double) -> Bool {
+        if bufferedEnd >= ends[index] - Self.endTolerance {
+            return true
+        }
+
+        guard bitsPerSecond != nil else { return false }
+
+        return Double(received - mark.bytes) >= Self.byteShare * Double(expectedBytes(film: ends[index] - mark.end))
+    }
+
+    /// What `film` seconds take at the new stream's bit rate, in bytes. Zero when the rate is not known.
+    private func expectedBytes(film: Double) -> Int64 {
+        guard let bitsPerSecond, film > 0 else { return 0 }
+
+        return Int64(Double(bitsPerSecond) / 8 * film)
     }
 
     private mutating func restart() {

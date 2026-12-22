@@ -585,6 +585,63 @@ enum SmartMaximumRulesTest {
             check(false, "reload check: after no cache, the slow link is caught (got \(v))")
         }
 
+        // Tuesday's blip on the Apple TV: both segments in 3.75 s after the step (the relay's log), but MPV's cache end
+        // stayed at segment 1's end (948.95 s) for 2.7 s after segment 2's bytes were in. With the stream's rate known,
+        // the bytes show segment 2 in: it holds. Without it, the cache end alone calls it too slow.
+        let tvStart = 945.945
+        let tvBlip: [(TimeInterval, Double, Int64)] = [(58.275, 948.82, 1_305_312), (58.413, 948.95, 2_810_464)]
+        c = GratisReloadCheck(listStart: tvStart, segments: three, bitsPerSecond: 4_200_000)!
+        v = .waiting
+        for (at, end, bytes) in tvBlip {
+            v = c.observe(at: at, bufferedEnd: end, totalBytes: bytes)
+        }
+        t = 58.413
+        while t < 62, v == .waiting {
+            t += 0.25
+            v = c.observe(at: t, bufferedEnd: 948.95, totalBytes: 2_810_464)
+        }
+        if case let .holds(seconds, _, _) = v {
+            check(seconds.count == 1 && seconds[0] < 0.2, "reload check: the TV blip holds by its bytes (\(seconds))")
+        } else {
+            check(false, "reload check: the TV blip holds by its bytes (got \(v))")
+        }
+        c = GratisReloadCheck(listStart: tvStart, segments: three)!
+        v = .waiting
+        for (at, end, bytes) in tvBlip {
+            v = c.observe(at: at, bufferedEnd: end, totalBytes: bytes)
+        }
+        t = 58.413
+        while t < 62, v == .waiting {
+            t += 0.25
+            v = c.observe(at: t, bufferedEnd: 948.95, totalBytes: 2_810_464)
+        }
+        if case .tooSlow = v {
+            check(true, "reload check: without the stream's rate, the TV blip's cache end alone reads too slow")
+        } else {
+            check(false, "reload check: without the stream's rate, the cache end alone reads too slow (got \(v))")
+        }
+
+        // Tuesday's slow5 on the Apple TV: segment 2's bytes came 4.9 s after the first report. Still too slow with the
+        // stream's rate known, at the rate they came.
+        c = GratisReloadCheck(listStart: tvStart, segments: three, bitsPerSecond: 4_200_000)!
+        _ = c.observe(at: 57.249, bufferedEnd: 948.82, totalBytes: 1_305_312)
+        v = .waiting
+        t = 57.249
+        while t < 62, v == .waiting {
+            t += 0.25
+            v = c.observe(at: t, bufferedEnd: 948.82, totalBytes: 1_305_312)
+        }
+        check(v == .waiting, "reload check: no bytes added, no decision (got \(v))")
+        v = c.observe(at: 62.122, bufferedEnd: 950.78, totalBytes: 2_804_048)
+        if case let .tooSlow(segment, seconds, _, rate, ceiling) = v {
+            check(
+                segment == 2 && abs(seconds - 4.873) < 0.01 && abs(rate - 2_460_000) < 20000 && abs(ceiling - 1_845_000) < 20000,
+                "reload check: the TV slow5, segment 2 too slow at 2.5 Mbps (\(seconds) s, \(rate), \(ceiling))"
+            )
+        } else {
+            check(false, "reload check: the TV slow5 is too slow (got \(v))")
+        }
+
         // The counter's own spacing: after the extra step, the next step down waits 30 s from it.
         var counter = GratisRebufferCounter()
         counter.loadBegan(at: 0)
