@@ -1532,6 +1532,38 @@ Not checked:
 
 Checked in the Simulator on a Release build of the same code, ten opens with a capture of each. A Release build has no list of picks, so this is from the captures alone: on all ten, the Collections, Genres, Movies and Shows tiles show a landscape picture at its own shape under the library's name. None is stretched. Favorites is the plain tile.
 
+## The UIKit home page, the rebuild for 1.1
+
+Debug builds only, behind `-GratisDebugHomeUIKit YES`. Every build still shows the SwiftUI page, and that stays true
+until the UIKit page passes on the Apple TV. The day by day order is `REBUILD-ORDER.md` of 2026-12-21 in the device
+tools. No upstream file is touched.
+
+### Day 1, the foundation (2026-12-21 and 2026-12-22)
+
+- `GratisHomePageDuties` holds what the home page does besides drawing its rows: the ink background, Auto's background
+  speed test with the ceiling's recovery test, focus return's hooks and the heading rule. Both pages use it.
+- `GratisHomeCardRow` is the one list of a row's cards. Focus return reads the cards' ids from it, and the UIKit page
+  draws the row from it: the title, whether the heading opens the library, the card shape, the cards and their
+  pictures, Select and the library.
+- Pictures are decoded at the card's focused size in pixels through Nuke's thumbnail option, never at the picture's
+  full size. On the Apple TV that is 482 x 723 for a portrait card and 709 x 399 for a landscape card.
+- Row headings are supplementary views. A heading that opens its row's library takes focus only once a card has had
+  focus, the same rule as the SwiftUI page. Select or the accessibility action opens the library.
+- Checked on the Apple TV on 2026-12-22 as gratis-test with real presses through the focus engine, with
+  `-GratisDebugHomePluginOff YES`: the stock rows of a server without the home screen plugin (Next Up, Latest Movies,
+  Latest Shows) are drawn, no heading has focus at launch, Down reaches a card, Up reaches the Next Up heading, Select
+  opens its library and Menu comes back to the heading.
+
+S1 on the Apple TV on 2026-12-22, tvOS 27.3: Down held 12 s from launch, one Release build with debug code, 7 runs a
+page alternating in one boot, Hitches and Display recordings only. App hitch time a second:
+
+| page | mean | median | range |
+|---|---|---|---|
+| SwiftUI page | 228.4 ms | 235.5 ms | 161.1 to 323.3 ms |
+| UIKit page | 0.2 ms | 0.0 ms | 0.0 to 1.2 ms |
+
+The UIKit page is under the bar of 5 ms a second. Offscreen passes a frame, means: 4.8 and 1.6.
+
 ## Release readiness
 
 Where the Apple TV app stands for a first upload, as of 2026-12-05. M6 was started that afternoon and is waiting for the app record. See M6, the first upload.
