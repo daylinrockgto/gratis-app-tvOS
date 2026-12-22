@@ -764,10 +764,11 @@ Added 2026-12-22 (Daylin's decision of 2026-12-21) in `GratisReloadCheck` (`Shar
 
 Now, after a step down that a stall caused, the new stream's first two segments are timed as they arrive:
 
-1. A segment has arrived when MPV's cache (`demuxer-cache-state`, its `cache-end` on the title's clock) reaches the segment's end in the playlist copy `GratisTranscodeStart` wrote. The first segment is timed from the new stream's first bytes, the second from the first's arrival.
-2. If one takes longer to arrive than 90 percent of the time it plays, the link cannot carry the new ceiling, so the next step is taken at once, without waiting for another stall. A segment still not in once 90 percent of its play time has gone is already too slow, so the decision does not wait for it to finish.
-3. The new ceiling is 75 percent of the rate those segments arrived at (the cache's bytes over the time since the first bytes), never below 1.5 Mbps, and only if that is under the cap just sent.
-4. At most one such extra step for each stall: the extra step's own reload is not checked. A later stall can step down again 30 s after the extra step. The recovery test after an hour and the 12 hour expiry are unchanged.
+1. A segment has arrived when MPV's cache (`demuxer-cache-state`, its `cache-end` on the title's clock) reaches the segment's end in the playlist copy `GratisTranscodeStart` wrote. MPV reports its cache only once the stream is open, and opening reads part of the first segment. So each span of film is timed from the cache's first report, or from the last segment end it crossed, and a part of a segment under 1 s left at the first report is timed with the next segment.
+2. If a span takes longer to arrive than 90 percent of the time its film plays, the link cannot carry the new ceiling, so the next step is taken at once, without waiting for another stall. A span still not in once 90 percent of its play time has gone is already too slow, so the decision does not wait for it to finish.
+3. The new ceiling is 75 percent of the rate the cache's bytes arrived at since its first report, never below 1.5 Mbps, and only if that is under the cap just sent. Once playing, MPV drops the packets behind the play position, so the cache's bytes can fall while data arrives: only the rises from one report to the next are counted.
+4. The first reports of a load can still be the old stream's cache. The timing starts again when the cache reports nothing (a stream is opening), when its end goes back, or when its bytes fall before they have grown, and nothing is decided until they have grown.
+5. At most one such extra step for each stall: the extra step's own reload is not checked. A later stall can step down again 30 s after the extra step. The recovery test after an hour and the 12 hour expiry are unchanged.
 
 Only the MPV player is checked, and only when it opens the playlist copy (every step down past the first segment does). After a step down on Apple's player (Dolby sound) the log says the new stream is not timed. The rules are tested on the Mac by `Tools/Gratis/SmartMaximumRulesTest.swift`.
 

@@ -160,6 +160,15 @@ final class GratisSmartMaximum {
         }
 
         lastCache = (bufferedEnd, totalBytes)
+
+        #if DEBUG
+        if reloadCheck != nil {
+            logger.debug(
+                "Smart Maximum: cache report \(bufferedEnd.map { String(format: "%.2f", $0) } ?? "none") s, \(totalBytes ?? 0) bytes, input \(bytesPerSecond * 8) bps"
+            )
+        }
+        #endif
+
         runReloadCheck()
     }
 
@@ -376,27 +385,32 @@ final class GratisSmartMaximum {
         let verdict = check.observe(at: now, bufferedEnd: lastCache.end, totalBytes: lastCache.bytes)
         reloadCheck = (check, running.stallBegan)
 
+        if check.restarts != running.check.restarts || check.flowing != running.check.flowing {
+            logger.info(
+                "Smart Maximum: reload check: cache end \(lastCache.end.map { String(format: "%.2f", $0) } ?? "none") s, \(lastCache.bytes ?? 0) bytes, \(check.received) bytes added, restarts \(check.restarts), bytes growing \(check.flowing)"
+            )
+        }
+
         switch verdict {
         case .waiting:
             startReloadTick()
 
-        case let .holds(seconds, bitsPerSecond):
+        case let .holds(seconds, film, bitsPerSecond):
             reloadCheck = nil
+            let spans = zip(seconds, film).map { String(format: "%.2f s for %.2f s of film", $0, $1) }
             logger.notice(
                 """
-                Smart Maximum: the new stream holds: its first \(seconds.count) segments arrived in \
-                \(seconds.map { String(format: "%.2f", $0) }.joined(separator: " and ")) s \
-                (they play \(check.segments.map { String(format: "%.2f", $0) }.joined(separator: " and ")) s), \
-                at \(GratisQualityCap.mbps(bitsPerSecond)); no extra step
+                Smart Maximum: the new stream holds: \(spans.isEmpty ? "its first segments were in before the cache's first report" : spans.joined(separator: ", then ")), \
+                cache filled at \(GratisQualityCap.mbps(bitsPerSecond)); no extra step
                 """
             )
 
-        case let .tooSlow(segment, seconds, plays, bitsPerSecond, ceiling):
+        case let .tooSlow(segment, seconds, film, bitsPerSecond, ceiling):
             reloadCheck = nil
             extraStep(
                 detail: """
-                segment \(segment) of the new stream took \(String(format: "%.2f", seconds)) s or more to arrive, \
-                over 90 percent of the \(String(format: "%.2f", plays)) s it plays
+                up to the end of segment \(segment) of the new stream, \(String(format: "%.2f", film)) s of film took \
+                \(String(format: "%.2f", seconds)) s or more to arrive, over 90 percent of its play time
                 """,
                 arrival: bitsPerSecond,
                 ceiling: ceiling,
