@@ -25,6 +25,10 @@ import Observation
 /// A step down stores a ceiling for this device (12 hours), then resolves the current item again at the current
 /// position, the same path a quality pick in the player takes, without changing the user's setting. The player shows
 /// a note from the step down until the new stream plays, 20 s at most.
+///
+/// After a step down that a stall caused, the new stream's first two segments are timed as they arrive (MPV only,
+/// from the playlist copy `GratisTranscodeStart` wrote). One that takes longer than 90 percent of its play time to
+/// arrive takes the next step at once, once per stall. The rule is `GratisReloadCheck`.
 @MainActor
 @Observable
 final class GratisSmartMaximum {
@@ -46,6 +50,20 @@ final class GratisSmartMaximum {
 
     @ObservationIgnored
     private var counter = GratisRebufferCounter()
+
+    /// The reload check. Due: a stall's step down is waiting for its new stream, with when that stall began. Pending:
+    /// that stream's load began and waits for MPV to say what it opened. Then the check runs on the cache's reports.
+    @ObservationIgnored
+    private var reloadCheckDue: TimeInterval?
+    @ObservationIgnored
+    private var reloadCheckPending: TimeInterval?
+    @ObservationIgnored
+    private var reloadCheck: (check: GratisReloadCheck, stallBegan: TimeInterval)?
+    @ObservationIgnored
+    private var reloadTick: Task<Void, Never>?
+    /// MPV's last cache report: the end of the cached media on the title's clock, and the bytes in the cache.
+    @ObservationIgnored
+    private var lastCache: (end: Double?, bytes: Int64?) = (nil, nil)
     @ObservationIgnored
     private weak var session: MediaSession?
     @ObservationIgnored
@@ -90,6 +108,39 @@ final class GratisSmartMaximum {
         detachAV()
         tick?.cancel()
         tick = nil
+        reloadCheckPending = reloadCheckDue
+        reloadCheckDue = nil
+        reloadCheck = nil
+        reloadTick?.cancel()
+        reloadTick = nil
+        lastCache = (nil, nil)
+    }
+
+    /// What MPV opened for the load that just began: where its list starts on the title's clock, and its first
+    /// segments' play time, from `GratisTranscodeStart`'s copy. Starts the reload check when a step down waits on one.
+    func streamList(start: Duration?, segments: [Double]) {
+        guard let stallBegan = reloadCheckPending else { return }
+
+        reloadCheckPending = nil
+
+        let playing = GratisSmartMaximumRules.playing(
+            capSent: GratisQualityCap.lastSent,
+            sourceBitrate: session?.playbackItem?.mediaSource.bitrate
+        )
+
+        guard let start,
+              let check = GratisReloadCheck(listStart: start / .seconds(1), segments: segments, bitsPerSecond: playing)
+        else {
+            logger.notice("Smart Maximum: the new stream is not timed (no playlist copy to read its segments from)")
+            return
+        }
+
+        reloadCheck = (check, stallBegan)
+        // Only the new stream's own cache reports count.
+        lastCache = (nil, nil)
+        logger.info(
+            "Smart Maximum: timing the new stream's first \(check.segments.count) segments, from \(String(format: "%.2f", check.listStart)) s, at \(playing.map(GratisQualityCap.mbps) ?? "an unknown rate")"
+        )
     }
 
     func seekBegan() {
@@ -106,19 +157,37 @@ final class GratisSmartMaximum {
 
     // MARK: - From the players
 
-    /// MPV's cache input rate (`demuxer-cache-state` raw-input-rate), bytes per second.
-    func observeMPV(inputRate bytesPerSecond: Int64) {
-        guard bytesPerSecond > 0 else { return }
+    /// MPV's cache report (`demuxer-cache-state`): the input rate in bytes per second, the end of the cached media on
+    /// the title's clock, and the bytes in the cache.
+    func observeMPV(inputRate bytesPerSecond: Int64, bufferedEnd: Double?, totalBytes: Int64?) {
+        if bytesPerSecond > 0 {
+            let at = now
+            mpvRates.append((at, Int(bytesPerSecond) * 8))
+            mpvRates.removeAll { at - $0.at > 20 }
+        }
 
-        let at = now
-        mpvRates.append((at, Int(bytesPerSecond) * 8))
-        mpvRates.removeAll { at - $0.at > 20 }
+        lastCache = (bufferedEnd, totalBytes)
+
+        #if DEBUG
+        if reloadCheck != nil {
+            logger.debug(
+                "Smart Maximum: cache report \(bufferedEnd.map { String(format: "%.2f", $0) } ?? "none") s, \(totalBytes ?? 0) bytes, input \(bytesPerSecond * 8) bps"
+            )
+        }
+        #endif
+
+        runReloadCheck()
     }
 
     /// AVPlayer's item for this load.
     func observeAV(_ item: AVPlayerItem) {
         detachAV()
         avItem = item
+
+        if reloadCheckPending != nil {
+            reloadCheckPending = nil
+            logger.notice("Smart Maximum: the new stream is not timed (AVPlayer)")
+        }
 
         NotificationCenter.default
             .publisher(for: AVPlayerItem.playbackStalledNotification, object: item)
@@ -220,6 +289,8 @@ final class GratisSmartMaximum {
             let stallBegan = result.finished?.start ?? counter.current?.start ?? now
             stepDown(reason: reason, at: position, stallBegan: stallBegan, in: session)
         }
+
+        runReloadCheck()
     }
 
     private func endAdjusting(_ line: String) {
@@ -305,6 +376,102 @@ final class GratisSmartMaximum {
             """
         )
 
+        stepDowns += 1
+        startAdjusting(stallBegan: stallBegan)
+        // The new stream's first segments are timed: one extra step for this stall if they come too slowly.
+        reloadCheckDue = stallBegan
+        session.gratisStepDown()
+    }
+
+    // MARK: - The reload check
+
+    private func runReloadCheck() {
+        guard let running = reloadCheck, let session else { return }
+
+        var check = running.check
+        let verdict = check.observe(at: now, bufferedEnd: lastCache.end, totalBytes: lastCache.bytes)
+        reloadCheck = (check, running.stallBegan)
+
+        if check.restarts != running.check.restarts || check.flowing != running.check.flowing {
+            logger.info(
+                "Smart Maximum: reload check: cache end \(lastCache.end.map { String(format: "%.2f", $0) } ?? "none") s, \(lastCache.bytes ?? 0) bytes, \(check.received) bytes added, restarts \(check.restarts), bytes growing \(check.flowing)"
+            )
+        }
+
+        switch verdict {
+        case .waiting:
+            startReloadTick()
+
+        case let .holds(seconds, film, bitsPerSecond):
+            reloadCheck = nil
+            let spans = zip(seconds, film).map { String(format: "%.2f s for %.2f s of film", $0, $1) }
+            logger.notice(
+                """
+                Smart Maximum: the new stream holds: \(spans.isEmpty ? "its first segments were in before the cache's first report" : spans.joined(separator: ", then ")), \
+                cache filled at \(GratisQualityCap.mbps(bitsPerSecond)); no extra step
+                """
+            )
+
+        case let .tooSlow(segment, seconds, film, bitsPerSecond, ceiling):
+            reloadCheck = nil
+            extraStep(
+                detail: """
+                up to the end of segment \(segment) of the new stream, \(String(format: "%.2f", film)) s of film took \
+                \(String(format: "%.2f", seconds)) s or more to arrive, over 90 percent of its play time
+                """,
+                arrival: bitsPerSecond,
+                ceiling: ceiling,
+                stallBegan: running.stallBegan,
+                in: session
+            )
+        }
+    }
+
+    /// Looks again as time passes, so a segment that stops arriving is caught without a new cache report.
+    private func startReloadTick() {
+        guard reloadTick == nil else { return }
+
+        reloadTick = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let self else { return }
+
+            self.reloadTick = nil
+            self.runReloadCheck()
+        }
+    }
+
+    private func extraStep(detail: String, arrival: Int, ceiling: Int, stallBegan: TimeInterval, in session: MediaSession) {
+        let requested = session.playbackBitrate
+        let position = session.seconds.seconds
+
+        guard requested == .max || requested == .auto else {
+            logger.notice("Smart Maximum: \(detail), but \(requested.displayTitle) was picked, so no extra step")
+            return
+        }
+
+        let capSent = GratisQualityCap.lastSent
+
+        if let capSent, ceiling >= capSent {
+            logger.notice(
+                "Smart Maximum: \(detail), arrived at \(GratisQualityCap.mbps(arrival)), but 75 percent of that is not under \(GratisQualityCap.mbps(capSent)); no extra step"
+            )
+            return
+        }
+
+        let playing = GratisSmartMaximumRules.playing(capSent: capSent, sourceBitrate: session.playbackItem?.mediaSource.bitrate)
+        GratisBitrateCeiling.set(ceiling, playing: playing)
+
+        logger.notice(
+            """
+            Smart Maximum: extra step down at \(Int(position)) s during the reload (\(engine)), \
+            \(String(format: "%.1f", now - stallBegan)) s after the stall began: \(detail). \
+            Arrived at \(GratisQualityCap.mbps(arrival)). Cap sent \(GratisQualityCap.mbps(capSent)). \
+            New ceiling \(GratisQualityCap.mbps(ceiling)) (75 percent of the arrival rate, floor 1.5 Mbps) \
+            for every title for \(Int(GratisBitrateCeiling.lifetime / 60)) min. Link \(GratisNetworkLink.name).
+            """
+        )
+
+        counter.stepTaken(at: now)
         stepDowns += 1
         startAdjusting(stallBegan: stallBegan)
         session.gratisStepDown()
