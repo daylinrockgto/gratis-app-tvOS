@@ -1600,8 +1600,23 @@ hitch time a second:
 
 The mean is under the bar of 5 ms a second, but one run of seven was over it, at 6.1 ms. The cards' look costs the
 UIKit page more than day 1's plain cards did: 0.2 to 2.8 ms of hitch a second, 1.6 to 3.7 offscreen passes a frame,
-and 4.5 to 7.7 ms of render time a frame, where the SwiftUI page takes 5.5 ms. What draws offscreen is not found
-yet. S2 measured day 2's pieces together, not one by one.
+and 4.5 to 7.7 ms of render time a frame, where the SwiftUI page takes 5.5 ms.
+
+S2 measured day 2's pieces together. Each piece was then left out in turn with `-GratisDebugCardOff` (debug builds
+only), the UIKit page alone, 3 runs a look, the same boot, means:
+
+| look | hitch a second | offscreen passes a frame | render ms a frame |
+|---|---|---|---|
+| everything | 2.0 ms | 3.3 | 7.8 |
+| no resting shadow | 0.8 ms | 2.6 | 7.4 |
+| no tvOS focused look | 0.8 ms | 1.2 | 5.6 |
+| no rounded clip on the marks | 2.8 ms | 2.8 | 7.3 |
+| no marks | 0.8 ms | 2.3 | 7.0 |
+| no titles | 2.0 ms | 3.6 | 7.5 |
+
+tvOS's own focused look, which draws the sheen, is most of the cost: about 2 offscreen passes and 2 ms of render time
+a frame. Without it the page is at day 1's level, 1.2 passes in every run. The marks cost about one pass. The other
+pieces are within the spread of the runs, and so are the hitch numbers at 3 runs. Every run was under 5 ms a second.
 
 ## Release readiness
 
