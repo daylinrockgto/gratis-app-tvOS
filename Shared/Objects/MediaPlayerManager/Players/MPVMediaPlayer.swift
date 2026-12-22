@@ -136,6 +136,7 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         // its transcode once. See GratisTranscodeStart.swift.
         let source = GratisTranscodeStart.source(for: item, player: player)
         gratisListStart = source.listStart
+        mediaSession?.gratisSmartMaximum.streamList(start: source.listStart, segments: source.segments)
 
         player.load(
             source.url,
@@ -347,8 +348,13 @@ extension MPVMediaPlayer: VideoMediaPlayer {
                     buffering: value.buffer.isBuffering
                 )
 
-                // Gratis: Smart Maximum reads the cache's input rate as the throughput.
-                mediaSession?.gratisSmartMaximum.observeMPV(inputRate: value.buffer.inputRate)
+                // Gratis: Smart Maximum reads the cache's input rate as the throughput, and the cache's end and bytes
+                // to time a new stream's first segments after a step down.
+                mediaSession?.gratisSmartMaximum.observeMPV(
+                    inputRate: value.buffer.inputRate,
+                    bufferedEnd: value.buffer.bufferedEnd.map { $0 / .seconds(1) },
+                    totalBytes: value.buffer.totalBytes
+                )
             }
         }
         .asAnyCancellable()

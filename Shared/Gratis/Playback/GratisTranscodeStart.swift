@@ -43,6 +43,8 @@ enum GratisTranscodeStart {
         let file: URL
         /// Where the copy starts on the title's clock: the start of the segment that holds the start position.
         let start: Duration
+        /// The play time of the copy's first two segments, in seconds, for Smart Maximum's reload check.
+        let segments: [Double]
     }
 
     /// What MPV opens for an item.
@@ -52,6 +54,8 @@ enum GratisTranscodeStart {
         let startTime: Duration?
         /// Where the copy starts, or nil when MPV opens the server's address.
         let listStart: Duration?
+        /// The play time of the copy's first two segments, in seconds; empty without a copy.
+        let segments: [Double]
     }
 
     private static var lists: [URL: List] = [:]
@@ -85,7 +89,7 @@ enum GratisTranscodeStart {
             }
 
             try Task.checkCancellation()
-            lists[url] = List(file: built.file, start: .seconds(built.listStart))
+            lists[url] = List(file: built.file, start: .seconds(built.listStart), segments: built.firstSegments)
 
             logger.notice(
                 "Transcode start: list from segment \(built.segment) at \(seconds(.seconds(built.listStart))) s for a start at \(seconds(start)) s. Playlists read in \(seconds(built.playlists)) s, the server answered segment \(built.segment) in \(seconds(built.answer)) s (asked while the playlist was read), \(seconds(began.duration(to: .now))) s in all"
@@ -111,7 +115,8 @@ enum GratisTranscodeStart {
             return Source(
                 url: item.url,
                 startTime: item.baseItem.isLiveStream ? nil : item.baseItem.startSeconds,
-                listStart: nil
+                listStart: nil,
+                segments: []
             )
         }
 
@@ -119,7 +124,7 @@ enum GratisTranscodeStart {
         player.setProperty("rebase-start-time", to: "no")
         player.setProperty("demuxer-lavf-o", to: "protocol_whitelist=[\(protocols)]")
 
-        return Source(url: list.file, startTime: nil, listStart: list.start)
+        return Source(url: list.file, startTime: nil, listStart: list.start, segments: list.segments)
     }
 
     // MARK: - The copy
@@ -131,6 +136,7 @@ enum GratisTranscodeStart {
         let listStart: Double
         let playlists: Duration
         let answer: Duration
+        let firstSegments: [Double]
     }
 
     private struct Segment {
@@ -256,7 +262,14 @@ enum GratisTranscodeStart {
         let file = directory.appendingPathComponent("\(UUID().uuidString).m3u8")
         try Data((copy.joined(separator: "\n") + "\n").utf8).write(to: file, options: .atomic)
 
-        return Built(file: file, segment: index, listStart: listStart, playlists: playlists, answer: answered)
+        return Built(
+            file: file,
+            segment: index,
+            listStart: listStart,
+            playlists: playlists,
+            answer: answered,
+            firstSegments: segments[index...].prefix(2).map(\.duration)
+        )
     }
 
     /// Asks for the segment at `url`, which starts the transcode there. Jellyfin answers once the segment is written,

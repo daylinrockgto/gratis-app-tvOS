@@ -207,11 +207,140 @@ struct GratisRebufferCounter {
         return now - lastStepDown >= GratisSmartMaximumRules.stepDownSpacing
     }
 
+    /// A step down taken outside the counter (the reload check's extra step): the next one waits 30 s from it.
+    mutating func stepTaken(at now: TimeInterval) {
+        lastStepDown = now
+        shortOnes = []
+    }
+
     private mutating func stepDown(at now: TimeInterval, reason: String) -> Decision {
         lastStepDown = now
         shortOnes = []
 
         return .stepDown(reason: reason)
+    }
+}
+
+/// The step down checked during the reload (Daylin's decision of 2026-12-21). After a step down that a stall caused,
+/// the new stream's first segments are timed as they arrive. If one takes longer to arrive than 90 percent of the time
+/// it plays, the link cannot carry the new ceiling, so the next step is taken at once, without waiting for another
+/// stall: 75 percent of the rate those segments arrived at, never below 1.5 Mbps. The decision comes within the first
+/// two segments, and there is at most one such extra step for each stall.
+///
+/// A segment's arrival is read from the player's cache: it has arrived when the cached media reaches its end on the
+/// title's clock. The first segment is timed from the new stream's first bytes; each later one from the arrival of the
+/// one before. A segment still not in once 90 percent of its play time has gone is already too slow, so the decision
+/// does not wait for it to finish.
+struct GratisReloadCheck {
+
+    /// A segment that takes longer than this share of its play time to arrive is too slow.
+    static let arrivalShare = 0.9
+    /// The extra step's ceiling is this share of the rate the segments arrived at.
+    static let rateShare = 0.75
+    /// The segments timed.
+    static let segmentsTimed = 2
+    /// The cache's end can stop just short of a segment's end (its last frame); this much short counts as arrived.
+    static let endTolerance = 0.25
+
+    enum Verdict: Equatable {
+
+        case waiting
+        /// Every timed segment arrived in time. `seconds`: how long each took. `bitsPerSecond`: the rate they came at.
+        case holds(seconds: [Double], bitsPerSecond: Int)
+        /// Segment `segment` (1 or 2) took, or had already taken, `seconds` to arrive, over 90 percent of `plays`.
+        case tooSlow(segment: Int, seconds: Double, plays: Double, bitsPerSecond: Int, ceiling: Int)
+    }
+
+    /// Where the new stream starts on the title's clock: the start of its list's first segment.
+    let listStart: Double
+    /// The play time of the list's first segments, at most two.
+    let segments: [Double]
+
+    private(set) var verdict = Verdict.waiting
+    /// The new stream's first bytes: when they were seen and the bytes then.
+    private var origin: (at: TimeInterval, bytes: Int64)?
+    /// When the segment being timed began to arrive.
+    private var segmentBegan: TimeInterval = 0
+    /// How long each segment that has arrived took.
+    private var arrived: [Double] = []
+
+    /// Nil without a segment to time.
+    init?(listStart: Double, segments: [Double]) {
+        let timed = Array(segments.prefix(Self.segmentsTimed))
+
+        guard listStart.isFinite, !timed.isEmpty, timed.allSatisfy({ $0 > 0 && $0.isFinite }) else { return nil }
+
+        self.listStart = listStart
+        self.segments = timed
+    }
+
+    /// One look at the new stream's cache: the end of the cached media on the title's clock and the bytes received
+    /// so far. Call on every cache report, and again as time passes; a decided check keeps its verdict.
+    mutating func observe(at now: TimeInterval, bufferedEnd: Double?, totalBytes: Int64?) -> Verdict {
+        guard verdict == .waiting, let totalBytes, totalBytes > 0, let bufferedEnd, bufferedEnd.isFinite else { return verdict }
+
+        if origin == nil {
+            origin = (now, totalBytes)
+            segmentBegan = now
+        }
+
+        guard let origin else { return verdict }
+
+        // Segments whose end the cache has reached have arrived.
+        while arrived.count < segments.count, bufferedEnd >= end(of: arrived.count) - Self.endTolerance {
+            let index = arrived.count
+            let took = now - segmentBegan
+            arrived.append(took)
+            segmentBegan = now
+
+            if took > Self.arrivalShare * segments[index] {
+                verdict = tooSlow(segment: index, seconds: took, now: now, origin: origin, bytes: totalBytes)
+                return verdict
+            }
+        }
+
+        if arrived.count == segments.count {
+            verdict = .holds(seconds: arrived, bitsPerSecond: rate(now: now, origin: origin, bytes: totalBytes))
+            return verdict
+        }
+
+        // The segment being timed is not in yet: too slow once 90 percent of its play time has gone.
+        let index = arrived.count
+        let waited = now - segmentBegan
+
+        if waited > Self.arrivalShare * segments[index] {
+            verdict = tooSlow(segment: index, seconds: waited, now: now, origin: origin, bytes: totalBytes)
+        }
+
+        return verdict
+    }
+
+    /// The end of segment `index` (from 0) on the title's clock.
+    private func end(of index: Int) -> Double {
+        listStart + segments.prefix(index + 1).reduce(0, +)
+    }
+
+    private func rate(now: TimeInterval, origin: (at: TimeInterval, bytes: Int64), bytes: Int64) -> Int {
+        let seconds = now - origin.at
+
+        guard seconds > 0 else { return 0 }
+
+        let rate = Double(max(0, bytes - origin.bytes)) * 8 / seconds
+
+        return rate.isFinite ? Int(min(rate, Double(Int32.max))) : 0
+    }
+
+    private func tooSlow(
+        segment index: Int,
+        seconds: Double,
+        now: TimeInterval,
+        origin: (at: TimeInterval, bytes: Int64),
+        bytes: Int64
+    ) -> Verdict {
+        let bitsPerSecond = rate(now: now, origin: origin, bytes: bytes)
+        let ceiling = max(GratisSmartMaximumRules.floor, Int(Double(bitsPerSecond) * Self.rateShare))
+
+        return .tooSlow(segment: index + 1, seconds: seconds, plays: segments[index], bitsPerSecond: bitsPerSecond, ceiling: ceiling)
     }
 }
 

@@ -55,6 +55,7 @@ enum SmartMaximumRulesTest {
         storage()
         recovery()
         speedTests()
+        reloadChecks()
 
         print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
         exit(failures == 0 ? 0 : 1)
@@ -376,5 +377,130 @@ enum SmartMaximumRulesTest {
         check(h.entries.last?.measured == 6_400_000, "a result keeps the speed measured")
         check(h.isFresh(at: t0.addingTimeInterval(4100), freshFor: 120), "a shortened freshness (120 s): 100 s old is fresh")
         check(!h.isFresh(at: t0.addingTimeInterval(4130), freshFor: 120), "130 s old is not")
+    }
+
+    /// Feeds a reload check cache reports `every` seconds apart from `from` to `to`: media arrives at `mediaPerSecond`
+    /// seconds of the title a second, and `bitsPerSecond` of data. The first report comes at `from`. Returns the verdict.
+    static func feed(
+        _ check: inout GratisReloadCheck,
+        from: TimeInterval,
+        to: TimeInterval,
+        every: TimeInterval = 0.1,
+        mediaPerSecond: Double,
+        bitsPerSecond: Double
+    ) -> GratisReloadCheck.Verdict {
+        var now = from
+        var verdict = GratisReloadCheck.Verdict.waiting
+        while now <= to + 0.0001 {
+            let end = check.listStart + mediaPerSecond * (now - from + every)
+            let bytes = Int64(bitsPerSecond / 8 * (now - from + every)) + 1500
+            verdict = check.observe(at: now, bufferedEnd: end, totalBytes: bytes)
+            if verdict != .waiting {
+                return verdict
+            }
+            now += every
+        }
+        return verdict
+    }
+
+    static func reloadChecks() {
+        let start = 945.945
+        let three = [3.003, 3.003, 3.003]
+
+        check(GratisReloadCheck(listStart: start, segments: []) == nil, "reload check: no segment, no check")
+        check(GratisReloadCheck(listStart: start, segments: [0]) == nil, "reload check: a segment of 0 s, no check")
+        check(GratisReloadCheck(listStart: start, segments: three)?.segments.count == 2, "reload check: two segments timed")
+
+        // A link that carries the new stream easily: each 3 s segment in about 0.5 s.
+        var c = GratisReloadCheck(listStart: start, segments: three)!
+        var v = feed(&c, from: 100, to: 110, mediaPerSecond: 6, bitsPerSecond: 25_000_000)
+        if case let .holds(seconds, rate) = v {
+            check(seconds.count == 2 && seconds.allSatisfy { $0 <= 0.6 }, "reload check: fast segments hold (\(seconds))")
+            check(rate > 20_000_000 && rate < 30_000_000, "reload check: the rate is the data over the time (\(rate))")
+        } else {
+            check(false, "reload check: fast segments hold (got \(v))")
+        }
+
+        // Monday's slow link: 2.5 Mbps under a 4.2 Mbps stream, so 0.6 s of film a second. The first segment is not in
+        // by 2.7 s (90 percent of 3.003 s): too slow then, without waiting for it to finish.
+        c = GratisReloadCheck(listStart: start, segments: three)!
+        v = feed(&c, from: 100, to: 120, mediaPerSecond: 2.5 / 4.2, bitsPerSecond: 2_500_000)
+        if case let .tooSlow(segment, seconds, plays, rate, ceiling) = v {
+            check(segment == 1, "reload check: 2.5 Mbps under 4.2 Mbps, segment 1 is too slow")
+            check(seconds > 2.7 && seconds < 2.9, "reload check: decided once 90 percent of its 3.003 s had gone (\(seconds) s)")
+            check(plays == 3.003, "reload check: plays is the segment's length")
+            check(abs(rate - 2_500_000) < 100_000, "reload check: arrival rate 2.5 Mbps (\(rate))")
+            check(abs(ceiling - 1_875_000) < 80000, "reload check: new ceiling 75 percent of it, 1.875 Mbps (\(ceiling))")
+        } else {
+            check(false, "reload check: 2.5 Mbps under 4.2 Mbps is too slow (got \(v))")
+        }
+
+        // Just in time: each segment in 2.6 s, under 2.7 s.
+        c = GratisReloadCheck(listStart: start, segments: three)!
+        v = feed(&c, from: 100, to: 110, mediaPerSecond: 3.003 / 2.6, bitsPerSecond: 4_800_000)
+        if case let .holds(seconds, _) = v {
+            check(seconds.allSatisfy { $0 < 2.7 }, "reload check: segments of 2.6 s hold (\(seconds))")
+        } else {
+            check(false, "reload check: segments of 2.6 s hold (got \(v))")
+        }
+
+        // The first segment fast, then nothing more arrives: segment 2 is too slow 2.7 s after segment 1 came in.
+        c = GratisReloadCheck(listStart: start, segments: three)!
+        v = feed(&c, from: 100, to: 100.6, mediaPerSecond: 6, bitsPerSecond: 25_000_000)
+        check(v == .waiting, "reload check: after segment 1 only, waiting")
+        let firstIn = 100.6
+        var later = GratisReloadCheck.Verdict.waiting
+        var now = firstIn
+        while now < 106, later == .waiting {
+            now += 0.1
+            later = c.observe(at: now, bufferedEnd: start + 3.2, totalBytes: 2_000_000)
+        }
+        if case let .tooSlow(segment, seconds, _, _, _) = later {
+            check(segment == 2 && seconds > 2.7 && seconds < 2.9, "reload check: segment 2 stalls, too slow at 2.7 s (\(seconds) s)")
+        } else {
+            check(false, "reload check: segment 2 stalls, too slow (got \(later))")
+        }
+
+        // A very slow link: the new ceiling never goes below 1.5 Mbps.
+        c = GratisReloadCheck(listStart: start, segments: three)!
+        v = feed(&c, from: 100, to: 120, mediaPerSecond: 0.25, bitsPerSecond: 1_000_000)
+        if case let .tooSlow(_, _, _, _, ceiling) = v {
+            check(ceiling == 1_500_000, "reload check: 1 Mbps gives the 1.5 Mbps floor (\(ceiling))")
+        } else {
+            check(false, "reload check: 1 Mbps is too slow (got \(v))")
+        }
+
+        // No data yet: no decision, however long.
+        c = GratisReloadCheck(listStart: start, segments: three)!
+        check(c.observe(at: 100, bufferedEnd: nil, totalBytes: nil) == .waiting, "reload check: no cache report, waiting")
+        check(c.observe(at: 130, bufferedEnd: start, totalBytes: 0) == .waiting, "reload check: no bytes after 30 s, waiting")
+
+        // A decided check keeps its verdict.
+        c = GratisReloadCheck(listStart: start, segments: three)!
+        v = feed(&c, from: 100, to: 120, mediaPerSecond: 2.5 / 4.2, bitsPerSecond: 2_500_000)
+        check(c.observe(at: 140, bufferedEnd: start + 10, totalBytes: 9_000_000) == v, "reload check: a verdict is kept")
+
+        // The cache ending a frame short of the segment's end counts as arrived.
+        c = GratisReloadCheck(listStart: start, segments: [3.003, 3.003])!
+        _ = c.observe(at: 100, bufferedEnd: start + 0.1, totalBytes: 10000)
+        _ = c.observe(at: 100.5, bufferedEnd: start + 2.96, totalBytes: 1_500_000)
+        v = c.observe(at: 101, bufferedEnd: start + 5.96, totalBytes: 3_000_000)
+        if case .holds = v {
+            check(true, "reload check: a cache end 0.04 s short of each segment's end counts as arrived")
+        } else {
+            check(false, "reload check: a cache end 0.04 s short counts as arrived (got \(v))")
+        }
+
+        // The counter's own spacing: after the extra step, the next step down waits 30 s from it.
+        var counter = GratisRebufferCounter()
+        counter.loadBegan(at: 0)
+        _ = drive(&counter, from: 0, to: 6, buffering: false)
+        counter.stepTaken(at: 6)
+        var d = drive(&counter, from: 6, to: 12, buffering: false)
+        d += drive(&counter, from: 12, to: 16, buffering: true)
+        check(d.isEmpty, "a 4 s rebuffer 6 s after the extra step does not step down again")
+        d = drive(&counter, from: 16, to: 40, buffering: false)
+        d += drive(&counter, from: 40, to: 43, buffering: true)
+        check(d.count == 1, "a 3 s rebuffer 34 s after the extra step steps down")
     }
 }
