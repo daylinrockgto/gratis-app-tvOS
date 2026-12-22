@@ -1549,7 +1549,7 @@ tools. No upstream file is touched.
   full size. On the Apple TV that is 482 x 723 for a portrait card and 709 x 399 for a landscape card.
 - Row headings are supplementary views. A heading that opens its row's library takes focus only once a card has had
   focus, the same rule as the SwiftUI page. Select or the accessibility action opens the library.
-- Checked on the Apple TV on 2026-12-22 as gratis-test with real presses through the focus engine, with
+- Checked on the Apple TV on 2026-12-22 as the test account with real presses through the focus engine, with
   `-GratisDebugHomePluginOff YES`: the stock rows of a server without the home screen plugin (Next Up, Latest Movies,
   Latest Shows) are drawn, no heading has focus at launch, Down reaches a card, Up reaches the Next Up heading, Select
   opens its library and Menu comes back to the heading.

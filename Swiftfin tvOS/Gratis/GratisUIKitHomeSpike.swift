@@ -10,7 +10,6 @@
 
 import Combine
 import JellyfinAPI
-import Nuke
 import SwiftUI
 import UIKit
 
@@ -119,6 +118,8 @@ struct GratisSpikeCard: Hashable {
     let imageURL: URL?
     /// The size the picture is decoded at: the card at its focused size, in pixels.
     let pixelSize: CGSize
+    /// What the card shows on its picture and under it. None for a banner card.
+    let look: GratisHomeCardLook?
 }
 
 struct GratisSpikeRow {
@@ -169,6 +170,10 @@ struct GratisUIKitHomeRowSource {
 
         case banner(GratisBannerContentGroup)
         case cards(any GratisHomeCardRow)
+        /// Upstream's cinematic selection, the first group of a server without the home screen plugin: the resume
+        /// items, or the latest when nothing is resumed. Drawn as a row of landscape cards for now, without its
+        /// backdrop and logo.
+        case selection(CinematicSelectionContentGroupViewModel)
     }
 
     let kind: Kind
@@ -181,6 +186,11 @@ struct GratisUIKitHomeRowSource {
             kind = .banner(banner)
         } else if let row = group as? any GratisHomeCardRow {
             kind = .cards(row)
+        } else if let recentlyAdded = group as? CinematicRecentlyAddedContentGroup {
+            // Upstream's Recently Added row of a server without the plugin is a poster row inside its own group.
+            kind = .cards(recentlyAdded.viewModel.recentlyAddedGroup)
+        } else if let selection = group as? CinematicSelectionContentGroup {
+            kind = .selection(selection.viewModel)
         } else {
             return nil
         }
@@ -195,6 +205,12 @@ struct GratisUIKitHomeRowSource {
             banner.viewModel.objectWillChange.map { _ in () }.eraseToAnyPublisher()
         case let .cards(row):
             row.gratisRowChanges
+        case let .selection(selection):
+            selection.resumeViewModel
+                .objectWillChange
+                .map { _ in () }
+                .merge(with: selection.recentlyAddedViewModel.objectWillChange.map { _ in () })
+                .eraseToAnyPublisher()
         }
     }
 
@@ -211,7 +227,8 @@ struct GratisUIKitHomeRowSource {
                     index: index,
                     title: item.displayTitle,
                     imageURL: item.imageSources(for: .landscape, size: .custom(width: size.width)).compactMap(\.url).first,
-                    pixelSize: size
+                    pixelSize: size,
+                    look: nil
                 )
             }
 
@@ -229,7 +246,8 @@ struct GratisUIKitHomeRowSource {
                     index: index,
                     title: card.title,
                     imageURL: card.imageURL,
-                    pixelSize: size
+                    pixelSize: size,
+                    look: card.look
                 )
             }
 
@@ -240,6 +258,33 @@ struct GratisUIKitHomeRowSource {
                 shape: shape,
                 cards: cards
             )
+
+        case let .selection(selection):
+            let size = GratisSpikeRow.Shape.landscape.pixelSize(scale: scale)
+            let isResume = selection.hasResumeItems
+            let elements = isResume ? selection.resumeViewModel.elements.elements : selection.recentlyAddedViewModel.elements.elements
+            var seen = Set<AnyPoster.ID>()
+            let cards = GratisHomeRowCard.cards(
+                elements,
+                displayType: .landscape,
+                pixelWidth: Int(size.width),
+                viewContext: isResume ? .isInResume : .init()
+            )
+            .enumerated()
+            .compactMap { index, card -> GratisSpikeCard? in
+                guard seen.insert(card.id).inserted else { return nil }
+
+                return GratisSpikeCard(
+                    id: .init(row: id, item: AnyHashable(card.id)),
+                    index: index,
+                    title: card.title,
+                    imageURL: card.imageURL,
+                    pixelSize: size,
+                    look: card.look
+                )
+            }
+
+            return GratisSpikeRow(id: id, title: nil, opensLibrary: false, shape: .landscape, cards: cards)
         }
     }
 
@@ -252,6 +297,16 @@ struct GratisUIKitHomeRowSource {
 
         case let .cards(row):
             row.gratisSelectCard(at: index, router: router, namespace: namespace)
+
+        case let .selection(selection):
+            // As the cinematic selection does: the title page.
+            let elements = selection.hasResumeItems
+                ? selection.resumeViewModel.elements.elements
+                : selection.recentlyAddedViewModel.elements.elements
+
+            guard elements.indices.contains(index) else { return }
+
+            router.route(to: .item(item: elements[index].snapshot))
         }
     }
 
@@ -319,7 +374,13 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         collectionView.accessibilityIdentifier = "gratis-uikit-home"
         view.addSubview(collectionView)
 
-        let cell = UICollectionView.CellRegistration<GratisSpikeCardCell, GratisSpikeCard.ID> { [weak self] cell, indexPath, id in
+        let cardCell = UICollectionView.CellRegistration<GratisUIKitHomeCardCell, GratisSpikeCard.ID> { [weak self] cell, indexPath, id in
+            guard let card = self?.cards[id] else { return }
+
+            cell.show(card, landscape: self?.rows[id.row]?.shape == .landscape, row: indexPath.section)
+        }
+
+        let bannerCell = UICollectionView.CellRegistration<GratisUIKitBannerCell, GratisSpikeCard.ID> { [weak self] cell, indexPath, id in
             guard let card = self?.cards[id] else { return }
 
             cell.show(card, row: indexPath.section)
@@ -343,8 +404,12 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             }
         }
 
-        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, id in
-            collectionView.dequeueConfiguredReusableCell(using: cell, for: indexPath, item: id)
+        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
+            if self?.rows[id.row]?.shape == .banner {
+                collectionView.dequeueConfiguredReusableCell(using: bannerCell, for: indexPath, item: id)
+            } else {
+                collectionView.dequeueConfiguredReusableCell(using: cardCell, for: indexPath, item: id)
+            }
         }
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
@@ -444,8 +509,13 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     private func makeLayout() -> UICollectionViewCompositionalLayout {
         UICollectionViewCompositionalLayout { [weak self] sectionIndex, _ in
             let rowID = self?.dataSource?.sectionIdentifier(for: sectionIndex)
-            let shape = rowID.flatMap { self?.rows[$0]?.shape } ?? .portrait
-            let size = shape.cardSize
+            let row = rowID.flatMap { self?.rows[$0] }
+            let shape = row?.shape ?? .portrait
+            // A card row's cards keep room under the picture for the title and the line under it.
+            let size = shape == .banner ? shape.cardSize : CGSize(
+                width: shape.cardSize.width,
+                height: shape.cardSize.height + GratisUIKitHomeCardCell.labelGap + GratisUIKitHomeCardCell.labelHeight
+            )
 
             let item = NSCollectionLayoutItem(
                 layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .fractionalHeight(1))
@@ -456,6 +526,8 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             )
 
             let section = NSCollectionLayoutSection(group: group)
+            // The margins are from the screen's edge, as on the SwiftUI page, not from the safe area.
+            section.contentInsetsReference = .none
             section.orthogonalScrollingBehavior = .continuous
             section.interGroupSpacing = shape == .banner ? GratisBannerLayout.spacing : 40
             section.contentInsets = .init(
@@ -465,10 +537,11 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
                 trailing: GratisBannerLayout.pageMargin
             )
 
-            if shape != .banner {
+            // A row with a title has its heading. The banner and upstream's cinematic selection have none.
+            if row?.title != nil {
                 section.boundarySupplementaryItems = [
                     NSCollectionLayoutBoundarySupplementaryItem(
-                        layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(66)),
+                        layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(GratisSpikeHeader.height)),
                         elementKind: UICollectionView.elementKindSectionHeader,
                         alignment: .top
                     ),
@@ -494,7 +567,7 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
 
         let next = context.nextFocusedView
         let onPage = next?.isDescendant(of: collectionView) ?? false
-        let onCard = onPage && next is GratisSpikeCardCell
+        let onCard = onPage && next is UICollectionViewCell
 
         guard onCard != isFocusOnCard || onPage != isFocusOnPage else { return }
 
@@ -504,108 +577,16 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     }
 }
 
-// MARK: - Cells
-
-private final class GratisSpikeCardCell: UICollectionViewCell {
-
-    private let imageView = UIImageView()
-    /// The picture shown or being loaded, and the size it is decoded at.
-    private var shown: (url: URL, pixelSize: CGSize)?
-    private var imageTask: ImageTask?
-    private var loading: Task<Void, Never>?
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-
-        contentView.backgroundColor = UIColor(white: 0.12, alpha: 1)
-        contentView.layer.cornerRadius = 12
-        contentView.clipsToBounds = true
-
-        imageView.frame = contentView.bounds
-        imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        imageView.contentMode = .scaleAspectFill
-        contentView.addSubview(imageView)
-
-        isAccessibilityElement = true
-        accessibilityTraits = .button
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func show(_ card: GratisSpikeCard, row: Int) {
-        accessibilityLabel = card.title
-        accessibilityIdentifier = "gratis-uikit-card-\(row)"
-
-        guard card.imageURL != shown?.url || card.pixelSize != shown?.pixelSize else { return }
-
-        cancelLoading()
-        shown = card.imageURL.map { ($0, card.pixelSize) }
-        imageView.image = nil
-
-        guard let url = card.imageURL else { return }
-
-        var request = ImageRequest(url: url)
-        // Decoded straight to the card's size in pixels, never at the picture's full size.
-        request.thumbnail = .init(size: card.pixelSize, unit: .pixels, contentMode: .aspectFill)
-
-        if let cached = ImagePipeline.shared.cache[request] {
-            imageView.image = cached.image
-            return
-        }
-
-        let task = ImagePipeline.shared.imageTask(with: request)
-        imageTask = task
-        let pixelSize = card.pixelSize
-        loading = Task { @MainActor [weak self] in
-            guard let image = try? await task.image, self?.imageTask === task else { return }
-
-            self?.imageView.image = image
-            Self.noteDecode(image, for: pixelSize)
-        }
-    }
-
-    /// The card sizes whose first decoded picture has been noted.
-    private static var notedSizes = Set<String>()
-
-    /// For checking: the size the first picture of each card size was decoded at, in the debug status's notes.
-    private static func noteDecode(_ image: UIImage, for size: CGSize) {
-        let key = "\(Int(size.width)) x \(Int(size.height))"
-
-        guard notedSizes.insert(key).inserted, let decoded = image.cgImage else { return }
-
-        GratisHomeStore.shared.noteFocus("UIKit card picture decoded at \(decoded.width) x \(decoded.height) px for a card of \(key) px")
-    }
-
-    private func cancelLoading() {
-        imageTask?.cancel()
-        loading?.cancel()
-        imageTask = nil
-        loading = nil
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-
-        cancelLoading()
-        shown = nil
-        imageView.image = nil
-    }
-
-    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-        super.didUpdateFocus(in: context, with: coordinator)
-
-        coordinator.addCoordinatedAnimations { [self] in
-            transform = isFocused ? CGAffineTransform(scaleX: 1.08, y: 1.08) : .identity
-        }
-    }
-}
+// MARK: - Headings
 
 /// A row's heading. One that opens the row's library is a button the remote reaches by going up from the row,
 /// as on the SwiftUI page, and only while headings take focus. With focus it shows a chevron on a capsule.
 private final class GratisSpikeHeader: UICollectionReusableView {
+
+    /// The SwiftUI row's heading: title 3, semibold.
+    static let font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .title3).pointSize, weight: .semibold)
+    /// The heading's height: its line and the capsule's padding above and below.
+    static let height = (font.lineHeight + 16).rounded(.up)
 
     private let label = UILabel()
     private let chevron = UIImageView(image: UIImage(systemName: "chevron.forward"))
@@ -629,12 +610,12 @@ private final class GratisSpikeHeader: UICollectionReusableView {
         capsule.alpha = 0
         addSubview(capsule)
 
-        label.font = .systemFont(ofSize: 38, weight: .semibold)
+        label.font = Self.font
         label.textColor = .white
         addSubview(label)
 
         chevron.tintColor = UIColor(white: 1, alpha: 0.6)
-        chevron.preferredSymbolConfiguration = .init(font: .systemFont(ofSize: 38, weight: .semibold))
+        chevron.preferredSymbolConfiguration = .init(font: .preferredFont(forTextStyle: .title3))
         chevron.alpha = 0
         addSubview(chevron)
 

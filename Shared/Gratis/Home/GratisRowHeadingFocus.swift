@@ -7,6 +7,7 @@
 //
 
 import Combine
+import Defaults
 import SwiftUI
 
 extension EnvironmentValues {
@@ -118,6 +119,41 @@ struct GratisHomeRowCard: Hashable {
     let id: AnyPoster.ID
     let title: String
     let imageURL: URL?
+    let look: GratisHomeCardLook
+
+    /// Cards for a row's elements, each picture asked for `pixelWidth` pixels wide.
+    ///
+    /// - Parameter viewContext: the row's own context. The SwiftUI row adds `isThumb` to it
+    ///   (`PosterHStackLibrarySection`) and its cards choose their pictures and marks from both, so these do too.
+    @MainActor
+    static func cards(
+        _ elements: [some Poster],
+        displayType: PosterDisplayType,
+        pixelWidth: Int,
+        viewContext: ViewContext
+    ) -> [GratisHomeRowCard] {
+        let configuration = Defaults[.Customization.Poster.configuration]
+        var values = EnvironmentValues()
+        values.viewContext = viewContext.union(.isThumb)
+        values.posterConfiguration = configuration
+        let isInResume = values.viewContext.contains(.isInResume)
+
+        return elements.map { element in
+            GratisHomeRowCard(
+                id: AnyPoster(element).id,
+                title: element.displayTitle,
+                imageURL: element
+                    .imageSources(
+                        for: displayType,
+                        size: .custom(width: CGFloat(pixelWidth)),
+                        environment: element.resolveEnvironment(values)
+                    )
+                    .compactMap(\.url)
+                    .first,
+                look: GratisHomeCardLook(element, configuration: configuration, isInResume: isInResume)
+            )
+        }
+    }
 }
 
 extension PosterGroup: GratisHomeCardRow {
@@ -147,16 +183,12 @@ extension PosterGroup: GratisHomeCardRow {
     }
 
     func gratisCards(pixelWidth: Int) -> [GratisHomeRowCard] {
-        viewModel.elements.map { element in
-            GratisHomeRowCard(
-                id: AnyPoster(element).id,
-                title: element.displayTitle,
-                imageURL: element
-                    .imageSources(for: posterDisplayType, size: .custom(width: CGFloat(pixelWidth)))
-                    .compactMap(\.url)
-                    .first
-            )
-        }
+        GratisHomeRowCard.cards(
+            viewModel.elements.elements,
+            displayType: posterDisplayType,
+            pixelWidth: pixelWidth,
+            viewContext: environment.viewContext
+        )
     }
 
     func gratisSelectCard(at index: Int, router: Router.Wrapper, namespace: Namespace.ID) {
