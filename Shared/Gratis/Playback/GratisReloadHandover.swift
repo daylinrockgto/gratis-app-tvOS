@@ -66,10 +66,8 @@ final class GratisWaitingAddress {
 
 extension MPVMediaPlayer {
 
-    /// Whether MPV stops when it has nothing more to read, before a load plays and while it plays. Off for a moment for a
-    /// stream whose first segment is already on the device. MPV's sound output takes about 1.6 s of film ahead, so MPV
-    /// had read that segment to its end 1.4 s after its first frame. It stopped there with the film still in hand, and
-    /// dropped the sound it had taken, which skipped 1.5 s of film.
+    /// Whether MPV stops when it has nothing more to read, before a load plays and while it plays. Off at the start of a
+    /// stream whose first segment is already on the device. See `GratisHeldStart`.
     func gratisStopsForCache(_ stops: Bool) {
         player.setProperty("cache-pause", to: stops ? "yes" : "no")
     }

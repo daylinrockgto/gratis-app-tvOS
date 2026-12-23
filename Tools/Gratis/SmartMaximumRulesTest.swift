@@ -56,6 +56,7 @@ enum SmartMaximumRulesTest {
         recovery()
         speedTests()
         firstSegments()
+        heldStarts()
         reloadChecks()
 
         print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
@@ -427,10 +428,76 @@ enum SmartMaximumRulesTest {
         return (segment.verdict, now)
     }
 
+    /// A held stream that plays from `playsAt`, each segment in at the time given. Looks every 0.2 s for `seconds`.
+    static func heldStart(playsAt: TimeInterval, segments: [(at: TimeInterval, end: Double)], from: Double, seconds: Double)
+    -> (GratisHeldStart.End, at: TimeInterval, ahead: Double)? {
+        let start = GratisHeldStart(film: 3, playsAt: playsAt)
+        var now = playsAt
+
+        while now < playsAt + seconds {
+            let end = segments.last { $0.at <= now }?.end
+            // The picture stands still when the film has run out.
+            let position = min(from + now - playsAt, end ?? from)
+            if let over = start.look(at: now, position: position, bufferedEnd: end) {
+                return (over, now, (end ?? position) - position)
+            }
+            now += 0.2
+        }
+
+        return nil
+    }
+
+    static func heldStarts() {
+        // slow5 on the Apple TV on 2026-12-23, after the extra step: segment 315 in before MPV opened the stream, the
+        // next ones at these times after the stall. MPV stopped for its cache at 17.6, 19.4 and 22.3 s with film in hand.
+        let slow: [(at: TimeInterval, end: Double)] = [
+            (13.28, 948.95),
+            (15.65, 951.95),
+            (18.05, 954.95),
+            (20.64, 957.95),
+            (22.85, 960.95),
+            (25.27, 963.95),
+            (27.58, 966.95),
+        ]
+        var over = heldStart(playsAt: 13.30, segments: slow, from: 945.95, seconds: 40)
+        check(
+            over?.0 == .ready && (over?.at ?? 0) > 22.8 && (over?.at ?? 99) < 25.5,
+            "held start: the TV slow5 plays through until enough is in hand (\(String(describing: over)))"
+        )
+
+        // t2x the same day: 2.28 s for the first segment, then the link recovers.
+        over = heldStart(
+            playsAt: 0,
+            segments: [(0, 948.95), (2.2, 951.95), (3.1, 954.95), (4, 957.95)],
+            from: 945.95,
+            seconds: 40
+        )
+        check(
+            over?.0 == .ready && (over?.at ?? 99) < 3.4,
+            "held start: t2x has enough after its third segment (\(String(describing: over)))"
+        )
+
+        // The link dies after the second segment: MPV stops when the film is at its end, not before.
+        over = heldStart(playsAt: 0, segments: [(0, 948.95), (2.2, 951.95)], from: 945.95, seconds: 40)
+        check(
+            over?.0 == .ranOut && abs((over?.at ?? 0) - 5.9) < 0.3,
+            "held start: the film runs out at 6 s of play (\(String(describing: over)))"
+        )
+
+        // Each segment only just in time, so never enough in hand: MPV stops for its cache again after 30 s.
+        over = heldStart(playsAt: 0, segments: (0 ..< 20).map { (Double($0) * 2.95, 948.95 + Double($0) * 3) }, from: 945.95, seconds: 40)
+        check(over?.0 == .limit && abs((over?.at ?? 0) - 30) < 0.3, "held start: 30 s at most (\(String(describing: over)))")
+
+        check(
+            GratisHeldStart(film: 3, playsAt: 5).look(at: 5.2, position: 948.9, bufferedEnd: 948.95) == nil,
+            "held start: nothing has run out before it plays"
+        )
+    }
+
     static func firstSegments() {
         let film = 3.003
 
-        for (seconds, wait) in [(0.1, 0.0), (1.96, 0.0), (2.13, 0.16), (2.7, 1.3), (9.0, 3.0)] {
+        for (seconds, wait) in [(0.1, 0.0), (2.2, 0.0), (2.59, 0.19), (2.7, 0.3), (3.4, 1.4), (9.0, 3.0)] {
             let delay = GratisFirstSegment.startDelay(seconds: seconds, film: 3)
             check(
                 abs(delay - wait) < 0.01,

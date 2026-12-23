@@ -262,20 +262,16 @@ struct GratisFirstSegment: Equatable {
         firstByteAt.map { $0 + GratisReloadCheck.arrivalShare * film }
     }
 
-    /// How far ahead MPV's sound output takes film, so how early MPV stops for the next segment.
-    static let playerLead = 1.6
-
     /// How long to wait, from the moment MPV opens the stream, before it plays: 0 when the next segments come fast
-    /// enough. They are taken to be as long and to come as fast as the first, which took `seconds`. The second may come
-    /// as late as the first one's end, since MPV does not stop for it. The third has to be in `playerLead` before it is
-    /// due. 0.3 s to spare, and never longer than one segment.
+    /// enough. They are taken to be as long and to come as fast as the first, which took `seconds`. The second and the
+    /// third have to be in 0.6 s before they are due (`GratisHeldStart` keeps MPV from stopping for them any earlier).
+    /// Never longer than one segment.
     static func startDelay(seconds: Double, film: Double) -> Double {
         guard seconds.isFinite, film.isFinite, film > 0 else { return 0 }
 
-        let third = 2 * seconds - (2 * film - playerLead)
-        let second = seconds - film
+        let late = seconds - film
 
-        return min(max(0, max(second, third) + 0.3), film)
+        return min(max(0, max(late, 2 * late) + 0.6), film)
     }
 
     /// `count` more bytes arrived.
@@ -330,6 +326,60 @@ struct GratisFirstSegment: Equatable {
         let rate = Double(counted) * 8 / max(now - firstByteAt, 0.001)
 
         return rate.isFinite ? Int(min(rate, Double(Int32.max))) : 0
+    }
+}
+
+/// The start of a held stream, while MPV does not stop for its cache.
+///
+/// MPV's sound output takes film ahead of the picture, 1.7 to 2 s of it on the Apple TV on 2026-12-23. MPV calls its
+/// cache empty when that output has read it to the end, with 2 s of film still to play. It then stops, drops the sound
+/// it had taken, which skips about 1.5 s of film, and is nearer the end of the cache than before. At 2.5 Mbps, with
+/// each 3 s segment in after 2.3 to 2.6 s, that made three stops in the first 12 s of a stream the link could carry.
+/// So MPV stops for its cache again only once it has enough film in hand, or when the film has really run out.
+struct GratisHeldStart: Equatable {
+
+    enum End: Equatable {
+
+        /// Enough film is in hand.
+        case ready
+        /// The film ran out. MPV stops, as it does for any other stream.
+        case ranOut
+        /// It has gone on too long.
+        case limit
+    }
+
+    /// How far ahead MPV's sound output takes film.
+    static let playerLead = 2.0
+    /// The longest a stream plays this way.
+    static let longest: TimeInterval = 30
+
+    /// The first segment's play time. The next ones are taken to be as long.
+    let film: Double
+    /// When the stream begins to play.
+    let playsAt: TimeInterval
+
+    /// Film in hand from which MPV can stop for its cache again: with one more segment's play time gone before the next
+    /// one is in, there is still more than the sound output takes.
+    var enough: Double {
+        film + Self.playerLead + 0.5
+    }
+
+    /// One look. `position` and `bufferedEnd` are on the title's clock. Nil to go on.
+    func look(at now: TimeInterval, position: Double, bufferedEnd: Double?) -> End? {
+        if now - playsAt >= Self.longest {
+            return .limit
+        }
+
+        guard let bufferedEnd else { return nil }
+
+        let ahead = bufferedEnd - position
+
+        if ahead >= enough {
+            return .ready
+        }
+
+        // Before it plays, the position can be anywhere.
+        return now > playsAt + 0.5 && ahead < 0.2 ? .ranOut : nil
     }
 }
 

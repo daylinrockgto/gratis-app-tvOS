@@ -73,12 +73,11 @@ final class GratisSmartMaximum {
     private var reloadCheck: (check: GratisReloadCheck, stallBegan: TimeInterval)?
     @ObservationIgnored
     private var reloadTick: Task<Void, Never>?
-    /// A held stream has begun, and MPV does not stop for its cache until the second segment is in: the cache's end that
-    /// says so, on the title's clock.
+    /// A held stream has begun, and MPV does not stop for its cache until it has enough film in hand.
     @ObservationIgnored
-    private var heldStart: Double?
+    private var heldStart: GratisHeldStart?
     @ObservationIgnored
-    private var heldStartTimer: Task<Void, Never>?
+    private var heldStartTick: Task<Void, Never>?
     #if DEBUG
     @ObservationIgnored
     private var loggedCache = ""
@@ -175,8 +174,8 @@ final class GratisSmartMaximum {
     func streamList(start: Duration?, segments: [Double], held: GratisHeldSegment.Arrived?) {
         var firstRate: Int?
 
-        if let start, let held {
-            beginHeldStart(start: start / .seconds(1), held: held)
+        if start != nil, let held {
+            beginHeldStart(held: held)
         }
 
         if case let .holds(seconds, bitsPerSecond) = held?.verdict {
@@ -216,12 +215,14 @@ final class GratisSmartMaximum {
     }
 
     /// The first segment is in and MPV is about to open the stream. It plays at once, or after a short wait when the next
-    /// segments would come too late for it, and does not stop until the second one is in.
-    private func beginHeldStart(start: Double, held: GratisHeldSegment.Arrived) {
+    /// segments would come too late for it, and does not stop for its cache until it has enough film in hand.
+    private func beginHeldStart(held: GratisHeldSegment.Arrived) {
         guard let player = session?.player as? MPVMediaPlayer else { return }
 
         let delay = GratisFirstSegment.startDelay(seconds: held.seconds, film: held.film)
-        heldStart = start + held.film + 0.5
+        heldStart = GratisHeldStart(film: held.film, playsAt: now + delay)
+        // The last stream's cache says nothing about this one.
+        lastCache = (nil, nil)
 
         if delay == 0 {
             player.gratisStopsForCache(false)
@@ -229,7 +230,7 @@ final class GratisSmartMaximum {
 
         logger.info("Smart Maximum: the new stream plays \(String(format: "%.2f", delay)) s after MPV opens it")
 
-        heldStartTimer = Task { [weak self, weak player] in
+        heldStartTick = Task { [weak self, weak player] in
             if delay > 0 {
                 try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled, self?.heldStart != nil else { return }
@@ -237,22 +238,40 @@ final class GratisSmartMaximum {
                 player?.gratisStopsForCache(false)
             }
 
-            // The first segment has been played by then. With no second one MPV stops, as it does for any other stream.
-            try? await Task.sleep(for: .seconds(held.film + 0.5))
-            guard !Task.isCancelled else { return }
-
-            self?.endHeldStart()
+            while !Task.isCancelled {
+                self?.lookAtHeldStart()
+                try? await Task.sleep(for: .milliseconds(200))
+            }
         }
+    }
+
+    private func lookAtHeldStart() {
+        // Until the first frame, the position is still the one asked for.
+        guard let heldStart, let session, lastState.isReady, loadBeganAt == nil else { return }
+
+        let position = session.seconds.seconds
+
+        guard let end = heldStart.look(at: now, position: position, bufferedEnd: lastCache.end) else { return }
+
+        endHeldStart()
+
+        let reason = switch end {
+        case .ready: "enough film is in hand"
+        case .ranOut: "the film ran out"
+        case .limit: "30 s have passed"
+        }
+        logger.info(
+            "Smart Maximum: MPV stops for its cache again, \(reason): \(String(format: "%.2f", (lastCache.end ?? position) - position)) s ahead at \(String(format: "%.2f", position)) s"
+        )
     }
 
     private func endHeldStart() {
         guard heldStart != nil else { return }
 
         heldStart = nil
-        heldStartTimer?.cancel()
-        heldStartTimer = nil
+        heldStartTick?.cancel()
+        heldStartTick = nil
         (session?.player as? MPVMediaPlayer)?.gratisStopsForCache(true)
-        logger.info("Smart Maximum: MPV stops for its cache again, \(lastCache.end.map { String(format: "%.2f", $0) } ?? "none") s cached")
     }
 
     func seekBegan() {
@@ -280,9 +299,7 @@ final class GratisSmartMaximum {
 
         lastCache = (bufferedEnd, totalBytes)
 
-        if let heldStart, let bufferedEnd, bufferedEnd >= heldStart {
-            endHeldStart()
-        }
+        lookAtHeldStart()
 
         #if DEBUG
         let report = "\(bufferedEnd.map { String(format: "%.2f", $0) } ?? "none") s, \(totalBytes ?? 0) bytes"
