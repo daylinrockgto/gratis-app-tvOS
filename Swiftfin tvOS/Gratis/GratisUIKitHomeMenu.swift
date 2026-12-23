@@ -14,32 +14,17 @@ import SwiftUI
 import UIKit
 
 /// The long press menu of a card on the UIKit home page: the actions of the SwiftUI card's menu
-/// (`BaseItemDtoPosterContextMenu`), in its order, and the same preview, the card on glass.
+/// (`BaseItemDtoPosterContextMenu`), in its order. The card's picture is lifted beside it: see `menuPreview`.
 @MainActor
 enum GratisUIKitHomeMenu {
 
     static func configuration(
         for item: BaseItemDto,
-        landscape: Bool,
-        width: CGFloat,
-        viewContext: ViewContext,
         router: Router.Wrapper
     ) -> UIContextMenuConfiguration {
-        UIContextMenuConfiguration(
-            identifier: nil,
-            previewProvider: {
-                let controller = UIHostingController(
-                    rootView: Preview(item: item, displayType: landscape ? .landscape : .portrait, width: width)
-                        .withViewContext(viewContext.union(.isThumb))
-                )
-                controller.view.backgroundColor = .clear
-                controller.preferredContentSize = controller.sizeThatFits(in: UIView.layoutFittingExpandedSize)
-                return controller
-            },
-            actionProvider: { _ in
-                UIMenu(children: actions(for: item, router: router))
-            }
-        )
+        UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
+            UIMenu(children: actions(for: item, router: router))
+        }
     }
 
     private static func actions(for item: BaseItemDto, router: Router.Wrapper) -> [UIAction] {
@@ -95,29 +80,6 @@ enum GratisUIKitHomeMenu {
                 session.itemActionErrors.send(error)
             }
         }
-    }
-}
-
-/// The card as the menu shows it, as `PosterButton`'s preview: the picture without its marks, the words, on glass.
-private struct Preview: View {
-
-    let item: BaseItemDto
-    let displayType: PosterDisplayType
-    let width: CGFloat
-
-    @ContentBuilder
-    var body: some View {
-        VStack(alignment: .leading) {
-            PosterImage(item: item, type: displayType)
-                .posterAspectRatio(displayType, contentMode: .fit)
-
-            item.posterLabel
-        }
-        .foregroundStyle(.primary, .secondary)
-        .frame(width: width)
-        .padding(20)
-        .backport
-        .glassEffect(in: .rect(cornerRadius: 10))
     }
 }
 

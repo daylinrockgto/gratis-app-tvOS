@@ -70,7 +70,7 @@ final class GratisDebugCardMarks {
         marked.id = "gratis-debug-marks-\(id)"
 
         let hour = 36_000_000_000
-        var userData = marked.userData ?? UserItemDataDto()
+        var userData = marked.userData ?? UserItemDataDto(key: id)
         userData.isPlayed = place == 0
         userData.isFavorite = place == 0 || place == 2
         userData.playbackPositionTicks = 0

@@ -60,55 +60,17 @@ final class GratisUIKitHomeFocus {
             return nil
         }
 
-        // Going up, the heading above a row is not on the way: it belongs to the row below it. Going down, a heading
-        // is reached before its cards, and the SwiftUI page goes past it to a card.
-        if next.isHeading, !heading.contains(.down) {
+        // Going up, a row's heading comes after its cards, and tvOS finds it by itself.
+        if next.isHeading, heading.contains(.up) {
             return nil
         }
 
-        let last = lastCards[next.row].flatMap { cards.contains($0) ? $0 : nil }
-        let target = next.isHeading ? last ?? cards.first : last
+        // Every other press that enters a row gives focus to the card it left, or to the first card on a first visit,
+        // wherever the press came from. Measured on the SwiftUI page on 2026-12-23: Down from a row's third card goes
+        // to the next row's first card, not to the nearest one.
+        let target = lastCards[next.row].flatMap { cards.contains($0) ? $0 : nil } ?? cards.first
 
         return target.flatMap { next == .card($0) ? nil : $0 }
-    }
-}
-
-/// What the page shows while its rows load. It takes focus, as the SwiftUI page's spinner does, so focus is on the page
-/// when the rows arrive and goes to the first card, not to the tabs.
-final class GratisUIKitHomeSpinner: UIView {
-
-    private let indicator = UIActivityIndicatorView(style: .large)
-
-    var isWaiting = true {
-        didSet {
-            isHidden = !isWaiting
-
-            if isWaiting {
-                indicator.startAnimating()
-            } else {
-                indicator.stopAnimating()
-            }
-        }
-    }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-
-        accessibilityIdentifier = "gratis-uikit-home-loading"
-        indicator.color = .white
-        indicator.startAnimating()
-        indicator.center = CGPoint(x: bounds.midX, y: bounds.midY)
-        indicator.autoresizingMask = [.flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin]
-        addSubview(indicator)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override var canBecomeFocused: Bool {
-        isWaiting
     }
 }
 

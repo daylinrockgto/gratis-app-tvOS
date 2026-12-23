@@ -22,6 +22,9 @@ final class GratisUIKitCardPicture {
     private var imageTask: ImageTask?
     private var loading: Task<Void, Never>?
 
+    /// Told whether the picture is there, each time that is decided.
+    var isThere: ((Bool) -> Void)?
+
     /// Shows the picture in `imageView`. Nothing happens when that picture is already shown or loading.
     ///
     /// - Parameter cornerRadius: in pixels. When given, the picture is cut to exactly `pixelSize` and its corners are
@@ -32,6 +35,7 @@ final class GratisUIKitCardPicture {
         cancel()
         shown = url.map { ($0, pixelSize) }
         imageView.image = nil
+        isThere?(false)
 
         guard let url else { return }
 
@@ -47,6 +51,7 @@ final class GratisUIKitCardPicture {
 
         if let cached = ImagePipeline.shared.cache[request] {
             imageView.image = cached.image
+            isThere?(true)
             return
         }
 
@@ -56,6 +61,7 @@ final class GratisUIKitCardPicture {
             guard let image = try? await task.image, self?.imageTask === task else { return }
 
             imageView?.image = image
+            self?.isThere?(true)
             Self.noteDecode(image, for: pixelSize)
         }
     }
@@ -96,8 +102,8 @@ final class GratisUIKitCardPicture {
 /// title moves down with the lifted picture, as under a SwiftUI card.
 final class GratisUIKitHomeCardCell: UICollectionViewCell {
 
-    /// The space between the picture and the title.
-    static let labelGap: CGFloat = 12
+    /// The space between the picture and the title, as it measures on the SwiftUI page.
+    static let labelGap: CGFloat = 24
 
     /// The words under a SwiftUI card: the title in footnote, the line under it in caption, medium.
     static let titleFont = UIFont.preferredFont(forTextStyle: .footnote)
@@ -147,6 +153,8 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
         placeholderView.backgroundColor = UIColor(white: 0.12, alpha: 1)
         placeholderView.layer.cornerCurve = .circular
         contentView.addSubview(placeholderView)
+        // Its corners are less round than the picture tvOS draws, so it would show behind them.
+        picture.isThere = { [weak self] in self?.placeholderView.isHidden = $0 }
 
         // The picture comes with its corners cut, and the focused look follows its shape. Clipping the image view
         // instead would cut the lifted picture to its resting frame.
@@ -223,6 +231,19 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
         let subtitleHeight = Self.subtitleFont.lineHeight.rounded(.up)
         subtitleLabel.bounds = CGRect(x: 0, y: 0, width: width, height: subtitleHeight)
         subtitleLabel.center = CGPoint(x: width / 2, y: frame.maxY + Self.labelGap + titleHeight + 2 + subtitleHeight / 2)
+    }
+
+    /// What the long press menu lifts: the picture with its marks, without the words, as the SwiftUI card's menu does on
+    /// Apple TV.
+    var menuPreview: UITargetedPreview {
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.visiblePath = UIBezierPath(
+            roundedRect: imageView.bounds,
+            cornerRadius: Self.cornerRadius(width: imageView.bounds.width, landscape: isLandscape)
+        )
+
+        return UITargetedPreview(view: imageView, parameters: parameters)
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {

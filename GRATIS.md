@@ -55,6 +55,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`, and `gratisSignInExpired`, `gratisServerUnreachable` and `gratisServerError` for an ended sign-in and a server that cannot be reached or fails. `gratisServerAddress` and `gratisServerAddressHint` for the server screen at first launch, and `gratisWrongUsernameOrPassword`. English strings name Gratis where they named Swiftfin or the Jellyfin server. Since 2026-12-18 also `gratisAdjustingQuality`, the note Smart Maximum shows when it lowers the quality. Since 2026-12-21 `gratisBitrateAutoDescription` and `gratisBitrateMaxDescription`, new keys, so other languages keep upstream's text for upstream's keys. |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
 | `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art The tile's shadow is `gratisCardShadow()`, as on a card |
+| `Shared/Extensions/JellyfinAPI/BaseItemDto/BaseItemDto+Poster.swift` | One line on the card's marks (2026-12-23): `gratisDebugMarks` draws every mark on five cards of one row when a debug build is launched with `-GratisDebugCardMarks YES`. It does nothing in a Release build. See The UIKit home page |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
 | `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis The network logger is also given `GratisLogPrivacy`'s headers, query items and field to redact, so no access token is stored. |
 | `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version on main is 1.1 and its build 11 (since 2026-12-21). Upstream's 1.4.1 and 70 meant nothing for Gratis. Build 1 went to TestFlight on 2026-12-05, build 2 on 2026-12-08, build 3 on 2026-12-10, build 4 on 2026-12-11, build 5 on 2026-12-14, build 6 on 2026-12-15, build 7 on 2026-12-16 and build 8 on 2026-12-17. Build 9, version 1.0, went up from `release/1.0` on 2026-12-18 for App Review, and build 10 is held for a 1.0 fix. Build 11, version 1.1, went to TestFlight internal testing only on 2026-12-21. The build number goes up by one for each upload. The player package MPVUI is Gratis's public fork, `https://github.com/daylinrockgto/gratis-mpvui` at exactly `0.10.0-gratis-lgpl.1`: MPVUI 0.10.0 built without GPL parts (mpv `-Dgpl=false`, FFmpeg without `--enable-gpl`, Samba or GnuTLS, on Apple's TLS), not LePips/MPVUI. SwiftPM downloads the framework from that tag's GitHub release, which also holds the source of every LGPL library in it |
@@ -1662,6 +1663,35 @@ only), the UIKit page alone, 3 runs a look, the same boot, means:
 tvOS's own focused look, which draws the sheen, is most of the cost: about 2 offscreen passes and 2 ms of render time
 a frame. Without it the page is at day 1's level, 1.2 passes in every run. The marks cost about one pass. The other
 pieces are within the spread of the runs, and so are the hitch numbers at 3 runs. Every run was under 5 ms a second.
+
+### Day 3, focus, the menu and the marks (2026-12-23)
+
+Focus moves as on the SwiftUI page. The rule was read off the SwiftUI page first, with the same real presses on both
+pages from launch (the press runner, the Simulator):
+
+- The page starts on the banner's first card. The SwiftUI page's spinner is a view that takes focus while the rows load,
+  so focus is on the page when they arrive. The UIKit page uses that same spinner. A UIKit view cannot take its place:
+  when the page appears nothing in the app has focus yet and tvOS drops a request made then, and once the tabs have
+  focus it refuses a view controller's request to move it.
+- Down enters a row on the card it left, or on its first card, wherever the press came from. It goes past the heading.
+  Up goes to the row's own heading, then to the card the row above left. `GratisUIKitHomeFocus` holds the rule: the page
+  refuses tvOS's pick for a press that enters a row and gives focus to the row's own card on the next turn.
+- Back from a title goes to the card it left. The UIKit page answers `GratisHomeFocusReturn`, as the SwiftUI cards do.
+
+The long press menu (`GratisUIKitHomeMenu`) has the SwiftUI card's actions in its order, and lifts the card's picture
+without the words, as the SwiftUI menu does on Apple TV.
+
+The spacing now measures the same as the SwiftUI page: 24 points from a picture to its title (12 before), 60 more above the
+banner, and the space around each row's heading. On day 2 the rows were 28 points closer together than on the SwiftUI
+page, which that day's comparison did not note.
+
+`GratisDebugCardMarks` shows every mark with nothing changed on the server: launch a debug build with
+`-GratisDebugCardMarks YES`. The first five cards of the first row of upright posters are drawn with recording,
+favourite and watched; the count tab; the progress bar under recording and favourite; the acid corner; the progress bar
+alone. Both pages draw the same five.
+
+The banner's picture is decoded for 1600 points across, as the SwiftUI banner asks for it (day 4's first step). At the
+screen's own pixels each picture took four times the memory.
 
 ## Release readiness
 

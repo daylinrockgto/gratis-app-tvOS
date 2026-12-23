@@ -118,9 +118,6 @@ protocol GratisHomeCardRow {
 
     /// The title a card stands for, as it is now, for the card's menu. Nil for a card that is not a Jellyfin title.
     func gratisItem(at index: Int) -> BaseItemDto?
-
-    /// The row's own context, which its cards choose their pictures and marks from.
-    var gratisViewContext: ViewContext { get }
 }
 
 /// A card of a home row, as a page that draws its own cards needs it.
@@ -210,10 +207,6 @@ extension PosterGroup: GratisHomeCardRow {
         guard elements.indices.contains(index) else { return nil }
 
         return (elements[index] as? ItemEntry)?.snapshot ?? (elements[index] as? BaseItemDto)
-    }
-
-    var gratisViewContext: ViewContext {
-        environment.viewContext
     }
 
     func gratisSelectCard(at index: Int, router: Router.Wrapper, namespace: Namespace.ID) {
