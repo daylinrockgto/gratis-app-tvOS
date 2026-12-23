@@ -417,7 +417,12 @@ final class MediaSession {
                 return
             }
 
-            player.stop()
+            // Gratis: MPV waits between the last stream and this one. See GratisReloadHandover.swift.
+            if let player = player as? MPVMediaPlayer {
+                player.gratisStopForNextStream()
+            } else {
+                player.stop()
+            }
             timeline.reset(position: item.baseItem.startSeconds ?? .zero)
             publishTimeline()
 
@@ -734,11 +739,16 @@ final class MediaSession {
     }
 
     /// Gratis: Smart Maximum's step down. The same path as a quality pick in the player, at the current position,
-    /// but the user's setting is not changed: the cap comes from the ceiling just stored.
-    func gratisStepDown() {
-        guard canControlPlayback else { return }
+    /// but the user's setting is not changed: the cap comes from the ceiling just stored. The extra step comes while the
+    /// stream it replaces is still held back, before there is an item. False when there is nothing to step down.
+    @discardableResult
+    func gratisStepDown() -> Bool {
+        guard canControlPlayback || (state == .loadingItem && playbackItem == nil) else { return false }
 
         resolve(currentIntent())
+        // The last stream's connection closes now, so the link is free while the new stream's first segment is held.
+        (player as? MPVMediaPlayer)?.gratisStopForNextStream()
+        return true
     }
 
     /// Gratis: loads the stream again at `position`, which is before the start of the list MPV plays.

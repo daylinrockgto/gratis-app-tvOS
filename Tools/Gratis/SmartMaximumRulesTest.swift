@@ -55,6 +55,8 @@ enum SmartMaximumRulesTest {
         storage()
         recovery()
         speedTests()
+        firstSegments()
+        heldStarts()
         reloadChecks()
 
         print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
@@ -403,6 +405,187 @@ enum SmartMaximumRulesTest {
         return verdict
     }
 
+    /// The first segment, timed by the app. Bytes come every 20 ms at `bitsPerSecond` from 100 s on until `bytes` are in,
+    /// with a look between them as the app's deadline makes. Returns the verdict and when it came.
+    static func arrive(film: Double, bytes: Int64, bitsPerSecond: Double) -> (GratisFirstSegment.Verdict, at: TimeInterval) {
+        var segment = GratisFirstSegment(film: film)!
+        var now = 100.0
+        var sent: Int64 = 0
+
+        while sent < bytes {
+            let chunk = min(bytes - sent, max(1, Int64(bitsPerSecond / 8 * 0.02)))
+            sent += chunk
+            let verdict = segment.received(chunk, at: now)
+            if verdict != .waiting {
+                return (verdict, now)
+            }
+            if sent == bytes {
+                return (segment.finished(at: now), now)
+            }
+            now += 0.02
+        }
+
+        return (segment.verdict, now)
+    }
+
+    /// A held stream that plays from `playsAt`, each segment in at the time given. Looks every 0.2 s for `seconds`.
+    static func heldStart(playsAt: TimeInterval, segments: [(at: TimeInterval, end: Double)], from: Double, seconds: Double)
+    -> (GratisHeldStart.End, at: TimeInterval, ahead: Double)? {
+        let start = GratisHeldStart(film: 3, playsAt: playsAt)
+        var now = playsAt
+
+        while now < playsAt + seconds {
+            let end = segments.last { $0.at <= now }?.end
+            // The picture stands still when the film has run out.
+            let position = min(from + now - playsAt, end ?? from)
+            if let over = start.look(at: now, position: position, bufferedEnd: end) {
+                return (over, now, (end ?? position) - position)
+            }
+            now += 0.2
+        }
+
+        return nil
+    }
+
+    static func heldStarts() {
+        // slow5 on the Apple TV on 2026-12-23, after the extra step: segment 315 in before MPV opened the stream, the
+        // next ones at these times after the stall. MPV stopped for its cache at 17.6, 19.4 and 22.3 s with film in hand.
+        let slow: [(at: TimeInterval, end: Double)] = [
+            (13.28, 948.95),
+            (15.65, 951.95),
+            (18.05, 954.95),
+            (20.64, 957.95),
+            (22.85, 960.95),
+            (25.27, 963.95),
+            (27.58, 966.95),
+        ]
+        var over = heldStart(playsAt: 13.30, segments: slow, from: 945.95, seconds: 40)
+        check(
+            over?.0 == .ready && (over?.at ?? 0) > 22.8 && (over?.at ?? 99) < 25.5,
+            "held start: the TV slow5 plays through until enough is in hand (\(String(describing: over)))"
+        )
+
+        // t2x the same day: 2.28 s for the first segment, then the link recovers.
+        over = heldStart(
+            playsAt: 0,
+            segments: [(0, 948.95), (2.2, 951.95), (3.1, 954.95), (4, 957.95)],
+            from: 945.95,
+            seconds: 40
+        )
+        check(
+            over?.0 == .ready && (over?.at ?? 99) < 3.4,
+            "held start: t2x has enough after its third segment (\(String(describing: over)))"
+        )
+
+        // The link dies after the second segment: MPV stops when the film is at its end, not before.
+        over = heldStart(playsAt: 0, segments: [(0, 948.95), (2.2, 951.95)], from: 945.95, seconds: 40)
+        check(
+            over?.0 == .ranOut && abs((over?.at ?? 0) - 5.9) < 0.3,
+            "held start: the film runs out at 6 s of play (\(String(describing: over)))"
+        )
+
+        // Each segment only just in time, so never enough in hand: MPV stops for its cache again after 30 s.
+        over = heldStart(playsAt: 0, segments: (0 ..< 20).map { (Double($0) * 2.95, 948.95 + Double($0) * 3) }, from: 945.95, seconds: 40)
+        check(over?.0 == .limit && abs((over?.at ?? 0) - 30) < 0.3, "held start: 30 s at most (\(String(describing: over)))")
+
+        check(
+            GratisHeldStart(film: 3, playsAt: 5).look(at: 5.2, position: 948.9, bufferedEnd: 948.95) == nil,
+            "held start: nothing has run out before it plays"
+        )
+    }
+
+    static func firstSegments() {
+        let film = 3.003
+
+        for (seconds, wait) in [(0.1, 0.0), (2.2, 0.0), (2.59, 0.19), (2.7, 0.3), (3.4, 1.4), (9.0, 3.0)] {
+            let delay = GratisFirstSegment.startDelay(seconds: seconds, film: 3)
+            check(
+                abs(delay - wait) < 0.01,
+                "first segment: in after \(seconds) s, the stream plays \(wait) s after MPV opens it (\(delay))"
+            )
+        }
+
+        check(GratisFirstSegment(film: 0) == nil, "first segment: 0 s of film, nothing to time")
+
+        // Tuesday's slow5 on the Apple TV: segment 315, 1,614,742 bytes, took 5.19 s from its first byte at 2.5 Mbps.
+        // MPV's report came with the whole segment, so the extra step came late. Now it is decided at 2.70 s.
+        var (v, at) = arrive(film: film, bytes: 1_614_742, bitsPerSecond: 1_614_742 * 8 / 5.19)
+        if case let .tooSlow(seconds, rate, ceiling) = v {
+            check(
+                seconds >= 0.9 * film && seconds < 0.9 * film + 0.03 && abs(at - 100 - seconds) < 0.001,
+                "first segment: the TV slow5 is too slow at its deadline (\(seconds) s)"
+            )
+            check(abs(rate - 2_489_000) < 30000, "first segment: the TV slow5 at 2.5 Mbps (\(rate))")
+            check(abs(ceiling - 1_867_000) < 25000, "first segment: the TV slow5's next ceiling, 1.87 Mbps (\(ceiling))")
+        } else {
+            check(false, "first segment: the TV slow5 is too slow (got \(v))")
+        }
+
+        // The stream after that step: segment 314, 686,834 bytes in 2.13 s. It holds.
+        (v, at) = arrive(film: film, bytes: 686_834, bitsPerSecond: 686_834 * 8 / 2.13)
+        if case let .holds(seconds, rate) = v {
+            check(
+                abs(seconds - 2.13) < 0.05 && abs(rate - 2_580_000) < 50000,
+                "first segment: after the extra step it holds (\(seconds) s, \(rate))"
+            )
+        } else {
+            check(false, "first segment: after the extra step it holds (got \(v))")
+        }
+
+        // t2x: 6 Mbps after the step down. 2.15 s for 3 s of film: it holds.
+        (v, at) = arrive(film: film, bytes: 1_614_742, bitsPerSecond: 6_000_000)
+        if case let .holds(seconds, rate) = v {
+            check(abs(seconds - 2.15) < 0.05 && abs(rate - 6_000_000) < 100_000, "first segment: t2x holds (\(seconds) s, \(rate))")
+        } else {
+            check(false, "first segment: t2x holds (got \(v))")
+        }
+
+        // Blip: full speed after the step down.
+        (v, at) = arrive(film: film, bytes: 1_614_742, bitsPerSecond: 200_000_000)
+        if case let .holds(seconds, _) = v {
+            check(seconds < 0.1, "first segment: blip holds (\(seconds) s)")
+        } else {
+            check(false, "first segment: blip holds (got \(v))")
+        }
+
+        // In one piece: it holds, at a rate that is not zero.
+        var one = GratisFirstSegment(film: film)!
+        _ = one.received(1_614_742, at: 100)
+        if case let .holds(_, rate) = one.finished(at: 100.05) {
+            check(rate > 100_000_000, "first segment: in one piece, holds (\(rate))")
+        } else {
+            check(false, "first segment: in one piece, holds")
+        }
+
+        // The server's start does not count: no first byte for 20 s, then a fast segment.
+        var late = GratisFirstSegment(film: film)!
+        check(late.deadline == nil && late.look(at: 120) == .waiting, "first segment: no byte yet, no deadline, however long")
+        _ = late.received(1000, at: 120)
+        check(abs(late.deadline! - 122.7027) < 0.001, "first segment: the deadline is 90 percent of the film after its first byte")
+        _ = late.received(1_600_000, at: 120.4)
+        if case .holds = late.finished(at: 120.5) {
+            check(true, "first segment: timed from its first byte")
+        } else {
+            check(false, "first segment: timed from its first byte")
+        }
+
+        // It stops after its first bytes: too slow at the deadline with no more data, at the floor.
+        var stopped = GratisFirstSegment(film: film)!
+        _ = stopped.received(20000, at: 100)
+        check(stopped.look(at: 102.6) == .waiting, "first segment: 2.6 s with nothing more, waiting")
+        if case let .tooSlow(seconds, rate, ceiling) = stopped.look(at: 102.71) {
+            check(
+                seconds < 2.72 && rate == 0 && ceiling == 1_500_000,
+                "first segment: nothing after the first bytes, the floor (\(ceiling))"
+            )
+        } else {
+            check(false, "first segment: nothing after the first bytes is too slow")
+        }
+        let kept = stopped.verdict
+        _ = stopped.received(5_000_000, at: 103)
+        check(stopped.finished(at: 103) == kept, "first segment: a verdict is kept")
+    }
+
     static func reloadChecks() {
         let start = 945.945
         let three = [3.003, 3.003, 3.003]
@@ -640,6 +823,43 @@ enum SmartMaximumRulesTest {
             )
         } else {
             check(false, "reload check: the TV slow5 is too slow (got \(v))")
+        }
+
+        // The same with the new stream known to be open and its first segment timed by the app: segment 2 is too slow at
+        // its deadline, 2.7 s after segment 1, not when its bytes are reported 4.9 s after. Nothing of it has been
+        // reported, so the rate is no more than the first segment's.
+        c = GratisReloadCheck(listStart: tvStart, segments: three, bitsPerSecond: 4_200_000, firstRate: 4_600_000)!
+        t = 57.249
+        v = c.observe(at: t, bufferedEnd: 948.82, totalBytes: 1_305_312, isOpen: true)
+        while t < 62, v == .waiting {
+            t += 0.05
+            v = c.observe(at: t, bufferedEnd: 948.82, totalBytes: 1_305_312, isOpen: true)
+        }
+        if case let .tooSlow(segment, seconds, film, rate, ceiling) = v {
+            check(
+                segment == 2 && seconds > 0.9 * film && seconds < 0.9 * film + 0.06 && t < 60.2,
+                "reload check: an open stream's segment 2 is too slow at its deadline (\(seconds) s for \(film) s)"
+            )
+            check(
+                rate <= 4_600_000 && ceiling < 3_600_000 && ceiling >= 1_500_000,
+                "reload check: with nothing of segment 2 reported, the rate is no more than segment 1's (\(rate), \(ceiling))"
+            )
+        } else {
+            check(false, "reload check: an open stream's segment 2 is too slow at its deadline (got \(v))")
+        }
+
+        // Open, and segment 2 reported in time: it holds.
+        c = GratisReloadCheck(listStart: tvStart, segments: three, bitsPerSecond: 1_870_000, firstRate: 2_580_000)!
+        _ = c.observe(at: 20, bufferedEnd: 945.9, totalBytes: 686_834, isOpen: true)
+        _ = c.observe(at: 20.1, bufferedEnd: 948.95, totalBytes: 686_834, isOpen: true)
+        check(
+            c.observe(at: 21.9, bufferedEnd: 948.95, totalBytes: 686_834, isOpen: true) == .waiting,
+            "reload check: open, 1.8 s into segment 2, waiting"
+        )
+        if case .holds = c.observe(at: 22.0, bufferedEnd: 951.95, totalBytes: 1_310_551, isOpen: true) {
+            check(true, "reload check: open, segment 2 in after 1.9 s, holds")
+        } else {
+            check(false, "reload check: open, segment 2 in after 1.9 s, holds")
         }
 
         // The counter's own spacing: after the extra step, the next step down waits 30 s from it.

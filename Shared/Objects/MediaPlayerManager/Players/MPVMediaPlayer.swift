@@ -39,6 +39,9 @@ final class MPVMediaPlayer {
     // Gratis: where the list MPV plays starts on the title's clock, for a transcode started past the beginning.
     @ObservationIgnored
     private var gratisListStart: Duration?
+    // Gratis: MPV waits here between two streams, so the TV keeps its display mode. See GratisReloadHandover.swift.
+    @ObservationIgnored
+    private var gratisWaiting: GratisWaitingAddress?
 
     @ObservationIgnored
     private var eventObservation: AnyCancellable?
@@ -122,6 +125,12 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         clearItem()
         loadedItem = item
 
+        // Gratis: MPV stops waiting in the same turn as it loads, so the TV keeps its display mode.
+        if gratisWaiting != nil {
+            player.stop()
+            gratisWaiting = nil
+        }
+
         // Gratis: every title starts with its subtitles shown. The player library keeps a hidden track hidden across files.
         GratisSubtitleHide.reset(player)
 
@@ -136,7 +145,7 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         // its transcode once. See GratisTranscodeStart.swift.
         let source = GratisTranscodeStart.source(for: item, player: player)
         gratisListStart = source.listStart
-        mediaSession?.gratisSmartMaximum.streamList(start: source.listStart, segments: source.segments)
+        mediaSession?.gratisSmartMaximum.streamList(start: source.listStart, segments: source.segments, held: source.held)
 
         player.load(
             source.url,
@@ -181,9 +190,24 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         player.pause()
     }
 
+    /// Gratis: stops the last stream and waits for the next, which is about to load.
+    func gratisStopForNextStream() {
+        guard gratisWaiting == nil else { return }
+        guard loadedItem != nil, let waiting = GratisWaitingAddress() else {
+            stop()
+            return
+        }
+
+        clearItem()
+        player.stop()
+        player.load(waiting.url, playAutomatically: false)
+        gratisWaiting = waiting
+    }
+
     func stop() {
         clearItem()
         player.stop()
+        gratisWaiting = nil
         // Gratis: takes back the early display request if the player never made its own.
         GratisDisplayRequestFirst.stopped()
     }
