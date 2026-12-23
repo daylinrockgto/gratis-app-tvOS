@@ -417,9 +417,9 @@ final class MediaSession {
                 return
             }
 
-            // Gratis: MPV stops the last stream as it loads this one. See GratisReloadHandover.swift.
+            // Gratis: MPV waits between the last stream and this one. See GratisReloadHandover.swift.
             if let player = player as? MPVMediaPlayer {
-                player.gratisStopAtLoad()
+                player.gratisStopForNextStream()
             } else {
                 player.stop()
             }
@@ -746,6 +746,8 @@ final class MediaSession {
         guard canControlPlayback || (state == .loadingItem && playbackItem == nil) else { return false }
 
         resolve(currentIntent())
+        // The last stream's connection closes now, so the link is free while the new stream's first segment is held.
+        (player as? MPVMediaPlayer)?.gratisStopForNextStream()
         return true
     }
 

@@ -471,11 +471,9 @@ final class GratisSmartMaximum {
 
         stepDowns += 1
         startAdjusting(stallBegan: stallBegan)
-        // The new stream's first segments are timed: one extra step for this stall if they come too slowly. The link is
-        // theirs: MPV reads no further ahead in the stream they replace.
+        // The new stream's first segments are timed: one extra step for this stall if they come too slowly.
         reloadCheckDue = stallBegan
         isHoldDue = true
-        (session.player as? MPVMediaPlayer)?.gratisStopReadingAhead()
         session.gratisStepDown()
     }
 
@@ -583,7 +581,6 @@ final class GratisSmartMaximum {
         stepDowns += 1
         startAdjusting(stallBegan: stallBegan)
         isHoldDue = true
-        (session.player as? MPVMediaPlayer)?.gratisStopReadingAhead()
 
         return session.gratisStepDown()
     }
