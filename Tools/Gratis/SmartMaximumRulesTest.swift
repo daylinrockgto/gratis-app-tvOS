@@ -430,6 +430,14 @@ enum SmartMaximumRulesTest {
     static func firstSegments() {
         let film = 3.003
 
+        for (seconds, wait) in [(0.1, 0.0), (1.96, 0.0), (2.13, 0.16), (2.7, 1.3), (9.0, 3.0)] {
+            let delay = GratisFirstSegment.startDelay(seconds: seconds, film: 3)
+            check(
+                abs(delay - wait) < 0.01,
+                "first segment: in after \(seconds) s, the stream plays \(wait) s after MPV opens it (\(delay))"
+            )
+        }
+
         check(GratisFirstSegment(film: 0) == nil, "first segment: 0 s of film, nothing to time")
 
         // Tuesday's slow5 on the Apple TV: segment 315, 1,614,742 bytes, took 5.19 s from its first byte at 2.5 Mbps.

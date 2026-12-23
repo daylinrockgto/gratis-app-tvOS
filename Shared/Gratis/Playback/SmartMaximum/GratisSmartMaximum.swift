@@ -73,6 +73,16 @@ final class GratisSmartMaximum {
     private var reloadCheck: (check: GratisReloadCheck, stallBegan: TimeInterval)?
     @ObservationIgnored
     private var reloadTick: Task<Void, Never>?
+    /// A held stream has begun, and MPV does not stop for its cache until the second segment is in: the cache's end that
+    /// says so, on the title's clock.
+    @ObservationIgnored
+    private var heldStart: Double?
+    @ObservationIgnored
+    private var heldStartTimer: Task<Void, Never>?
+    #if DEBUG
+    @ObservationIgnored
+    private var loggedCache = ""
+    #endif
     /// A step down is about to load its new stream, which is held.
     @ObservationIgnored
     private var isHoldDue = false
@@ -129,6 +139,7 @@ final class GratisSmartMaximum {
         reloadTick?.cancel()
         reloadTick = nil
         lastCache = (nil, nil)
+        endHeldStart()
         GratisTranscodeStart.hold = isHoldDue ? hold(stallBegan: reloadCheckPending) : nil
         isHoldDue = false
     }
@@ -163,6 +174,10 @@ final class GratisSmartMaximum {
     /// when a step down waits on one.
     func streamList(start: Duration?, segments: [Double], held: GratisHeldSegment.Arrived?) {
         var firstRate: Int?
+
+        if let start, let held {
+            beginHeldStart(start: start / .seconds(1), held: held)
+        }
 
         if case let .holds(seconds, bitsPerSecond) = held?.verdict {
             firstRate = bitsPerSecond
@@ -200,6 +215,46 @@ final class GratisSmartMaximum {
         )
     }
 
+    /// The first segment is in and MPV is about to open the stream. It plays at once, or after a short wait when the next
+    /// segments would come too late for it, and does not stop until the second one is in.
+    private func beginHeldStart(start: Double, held: GratisHeldSegment.Arrived) {
+        guard let player = session?.player as? MPVMediaPlayer else { return }
+
+        let delay = GratisFirstSegment.startDelay(seconds: held.seconds, film: held.film)
+        heldStart = start + held.film + 0.5
+
+        if delay == 0 {
+            player.gratisStopsForCache(false)
+        }
+
+        logger.info("Smart Maximum: the new stream plays \(String(format: "%.2f", delay)) s after MPV opens it")
+
+        heldStartTimer = Task { [weak self, weak player] in
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled, self?.heldStart != nil else { return }
+
+                player?.gratisStopsForCache(false)
+            }
+
+            // The first segment has been played by then. With no second one MPV stops, as it does for any other stream.
+            try? await Task.sleep(for: .seconds(held.film + 0.5))
+            guard !Task.isCancelled else { return }
+
+            self?.endHeldStart()
+        }
+    }
+
+    private func endHeldStart() {
+        guard heldStart != nil else { return }
+
+        heldStart = nil
+        heldStartTimer?.cancel()
+        heldStartTimer = nil
+        (session?.player as? MPVMediaPlayer)?.gratisStopsForCache(true)
+        logger.info("Smart Maximum: MPV stops for its cache again, \(lastCache.end.map { String(format: "%.2f", $0) } ?? "none") s cached")
+    }
+
     func seekBegan() {
         counter.seekBegan(at: now)
         avStalled = false
@@ -225,11 +280,17 @@ final class GratisSmartMaximum {
 
         lastCache = (bufferedEnd, totalBytes)
 
+        if let heldStart, let bufferedEnd, bufferedEnd >= heldStart {
+            endHeldStart()
+        }
+
         #if DEBUG
-        if reloadCheck != nil {
-            logger.debug(
-                "Smart Maximum: cache report \(bufferedEnd.map { String(format: "%.2f", $0) } ?? "none") s, \(totalBytes ?? 0) bytes, input \(bytesPerSecond * 8) bps"
-            )
+        let report = "\(bufferedEnd.map { String(format: "%.2f", $0) } ?? "none") s, \(totalBytes ?? 0) bytes"
+
+        // For the length of the note, once for each change.
+        if adjusting != nil, report != loggedCache {
+            loggedCache = report
+            logger.debug("Smart Maximum: cache report \(report), input \(bytesPerSecond * 8) bps")
         }
         #endif
 
@@ -359,8 +420,6 @@ final class GratisSmartMaximum {
         noteTick = nil
         adjusting = nil
         isAdjusting = false
-        // MPV waits for film after a seek again.
-        (session?.player as? MPVMediaPlayer)?.gratisWaitsForFilm(true)
         logger.notice("\(line)")
     }
 

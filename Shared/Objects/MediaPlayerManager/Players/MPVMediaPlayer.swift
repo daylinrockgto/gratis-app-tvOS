@@ -145,7 +145,6 @@ extension MPVMediaPlayer: VideoMediaPlayer {
         // its transcode once. See GratisTranscodeStart.swift.
         let source = GratisTranscodeStart.source(for: item, player: player)
         gratisListStart = source.listStart
-        gratisWaitsForFilm(source.held == nil)
         mediaSession?.gratisSmartMaximum.streamList(start: source.listStart, segments: source.segments, held: source.held)
 
         player.load(

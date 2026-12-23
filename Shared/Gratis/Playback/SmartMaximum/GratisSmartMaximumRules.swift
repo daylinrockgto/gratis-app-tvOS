@@ -262,6 +262,22 @@ struct GratisFirstSegment: Equatable {
         firstByteAt.map { $0 + GratisReloadCheck.arrivalShare * film }
     }
 
+    /// How far ahead MPV's sound output takes film, so how early MPV stops for the next segment.
+    static let playerLead = 1.6
+
+    /// How long to wait, from the moment MPV opens the stream, before it plays: 0 when the next segments come fast
+    /// enough. They are taken to be as long and to come as fast as the first, which took `seconds`. The second may come
+    /// as late as the first one's end, since MPV does not stop for it. The third has to be in `playerLead` before it is
+    /// due. 0.3 s to spare, and never longer than one segment.
+    static func startDelay(seconds: Double, film: Double) -> Double {
+        guard seconds.isFinite, film.isFinite, film > 0 else { return 0 }
+
+        let third = 2 * seconds - (2 * film - playerLead)
+        let second = seconds - film
+
+        return min(max(0, max(second, third) + 0.3), film)
+    }
+
     /// `count` more bytes arrived.
     mutating func received(_ count: Int64, at now: TimeInterval) -> Verdict {
         guard count > 0 else { return look(at: now) }
