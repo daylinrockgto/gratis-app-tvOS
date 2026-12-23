@@ -43,6 +43,7 @@ enum GratisDebugRemote {
         "status",
     ] + GratisDebugMeasure.commands + GratisDebugHome.commands + GratisDebugFocusLog.commands + GratisDebugSubtitleLog.commands
         + GratisDebugDisplayTry.commands + GratisDebugLibrary.commands + GratisDebugPlayerBuild.commands
+        + GratisDebugDisplayLog.commands
     private static var isListening = false
 
     static func listen() {
@@ -52,6 +53,7 @@ enum GratisDebugRemote {
 
         GratisDebugMeasure.start()
         GratisDebugFocusLog.start()
+        GratisDebugDisplayLog.start()
 
         for command in commands {
             CFNotificationCenterAddObserver(
@@ -107,6 +109,8 @@ enum GratisDebugRemote {
             GratisDebugDisplayTry.handle(command)
         case _ where GratisDebugLibrary.commands.contains(command):
             GratisDebugLibrary.handle(command)
+        case _ where GratisDebugDisplayLog.commands.contains(command):
+            GratisDebugDisplayLog.handle(command)
         case _ where GratisDebugPlayerBuild.commands.contains(command):
             GratisDebugPlayerBuild.handle(command)
         default:
