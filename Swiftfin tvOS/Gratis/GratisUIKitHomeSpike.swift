@@ -617,6 +617,8 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             let rowID = self?.dataSource?.sectionIdentifier(for: sectionIndex)
             let row = rowID.flatMap { self?.rows[$0] }
             let shape = row?.shape ?? .portrait
+            // Nothing follows the last row, so it has no space under it but the screen's own margin, as on the SwiftUI page.
+            let isLast = sectionIndex + 1 == self?.dataSource?.snapshot().numberOfSections
             // A card row's cards keep room under the picture for the title and the line under it.
             let size = shape == .banner ? shape.cardSize : CGSize(
                 width: shape.cardSize.width,
@@ -639,7 +641,7 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             section.contentInsets = .init(
                 top: shape.topInset,
                 leading: GratisBannerLayout.pageMargin,
-                bottom: shape.bottomInset,
+                bottom: isLast ? 0 : shape.bottomInset,
                 trailing: GratisBannerLayout.pageMargin
             )
 
