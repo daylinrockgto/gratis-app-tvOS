@@ -33,6 +33,13 @@ import MPVUI
 ///
 /// Only for MPV, only for a Jellyfin HLS transcode, and only for a start past the first segment. Direct play and
 /// starts from the beginning are unchanged. If any step fails, MPV gets the server's master playlist as before.
+///
+/// After a step down that a stall caused, the app keeps the answer to that one request instead of dropping it
+/// (`hold`, `GratisHeldSegment`): it times the segment as it arrives, and MPV opens the copy only once the segment is in,
+/// from a file beside the copy.
+///
+/// MPV reads the copy with its cache on. A local playlist does not count as a network stream, so with the cache on
+/// automatic MPV read only 1 s ahead (seen on the Apple TV on 2026-12-22), too little for a link only just fast enough.
 @MainActor
 enum GratisTranscodeStart {
 
@@ -45,6 +52,8 @@ enum GratisTranscodeStart {
         let start: Duration
         /// The play time of the copy's first two segments, in seconds, for Smart Maximum's reload check.
         let segments: [Double]
+        /// The first segment, when the app held the stream until it was in.
+        let held: GratisHeldSegment.Arrived?
     }
 
     /// What MPV opens for an item.
@@ -56,7 +65,12 @@ enum GratisTranscodeStart {
         let listStart: Duration?
         /// The play time of the copy's first two segments, in seconds; empty without a copy.
         let segments: [Double]
+        /// The first segment, when the app held the stream until it was in.
+        let held: GratisHeldSegment.Arrived?
     }
+
+    /// Set by Smart Maximum for the load that follows a stall's step down, and used by that load only.
+    static var hold: GratisHeldSegment.Hold?
 
     private static var lists: [URL: List] = [:]
     private static var playersWithListOptions: Set<ObjectIdentifier> = []
@@ -72,6 +86,12 @@ enum GratisTranscodeStart {
     /// Prepares a copy for an MPV transcode at `url` that starts at `start`. Logs what it did, and never throws: when it
     /// does nothing, MPV opens `url` as before.
     static func prepare(_ url: URL, start: Duration?) async {
+        // A load that another one replaced leaves the hold to that one.
+        guard !Task.isCancelled else { return }
+
+        let hold = hold
+        self.hold = nil
+
         guard isOn, url.lastPathComponent == "master.m3u8", let start, start > .zero else { return }
 
         let logger = Logger.swiftfin()
@@ -79,9 +99,14 @@ enum GratisTranscodeStart {
 
         do {
             let directory = try directory()
-            let built = try await Task.detached(priority: .userInitiated) {
-                try await build(master: url, start: start / .seconds(1), directory: directory)
-            }.value
+            let work = Task.detached(priority: .userInitiated) {
+                try await build(master: url, start: start / .seconds(1), directory: directory, hold: hold)
+            }
+            let built = try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            }
 
             guard let built else {
                 logger.notice("Transcode start: \(seconds(start)) s is in the first segment, MPV opens the server's playlist")
@@ -89,11 +114,26 @@ enum GratisTranscodeStart {
             }
 
             try Task.checkCancellation()
-            lists[url] = List(file: built.file, start: .seconds(built.listStart), segments: built.firstSegments)
+            lists[url] = List(
+                file: built.file,
+                start: .seconds(built.listStart),
+                segments: built.firstSegments,
+                held: built.held
+            )
 
             logger.notice(
                 "Transcode start: list from segment \(built.segment) at \(seconds(.seconds(built.listStart))) s for a start at \(seconds(start)) s. Playlists read in \(seconds(built.playlists)) s, the server answered segment \(built.segment) in \(seconds(built.answer)) s (asked while the playlist was read), \(seconds(began.duration(to: .now))) s in all"
             )
+
+            if let held = built.held {
+                logger.notice(
+                    "Transcode start: held until segment \(built.segment) was in: \(held.bytes) bytes, \(String(format: "%.2f", held.seconds)) s from its first byte for \(String(format: "%.2f", held.film)) s of film"
+                )
+            } else if hold != nil {
+                logger.notice("Transcode start: segment \(built.segment) could not be held, MPV reads it itself")
+            }
+        } catch is GratisHeldSegment.Superseded {
+            logger.notice("Transcode start: given up after \(seconds(began.duration(to: .now))) s, a lower quality takes its place")
         } catch {
             logger.notice(
                 "Transcode start: not prepared (\(describe(error))) after \(seconds(began.duration(to: .now))) s, MPV opens the server's playlist"
@@ -110,21 +150,24 @@ enum GratisTranscodeStart {
             if playersWithListOptions.remove(id) != nil {
                 player.setProperty("rebase-start-time", to: "yes")
                 player.setProperty("demuxer-lavf-o", to: "")
+                player.setProperty("cache", to: player.configuration.cache.mode.rawValue)
             }
 
             return Source(
                 url: item.url,
                 startTime: item.baseItem.isLiveStream ? nil : item.baseItem.startSeconds,
                 listStart: nil,
-                segments: []
+                segments: [],
+                held: nil
             )
         }
 
         playersWithListOptions.insert(id)
         player.setProperty("rebase-start-time", to: "no")
         player.setProperty("demuxer-lavf-o", to: "protocol_whitelist=[\(protocols)]")
+        player.setProperty("cache", to: "yes")
 
-        return Source(url: list.file, startTime: nil, listStart: list.start, segments: list.segments)
+        return Source(url: list.file, startTime: nil, listStart: list.start, segments: list.segments, held: list.held)
     }
 
     // MARK: - The copy
@@ -137,6 +180,15 @@ enum GratisTranscodeStart {
         let playlists: Duration
         let answer: Duration
         let firstSegments: [Double]
+        let held: GratisHeldSegment.Arrived?
+    }
+
+    /// The server's answer to the request that starts the transcode, and the segment itself when the stream is held.
+    private struct Answer: Sendable {
+
+        let after: Duration
+        var file: String?
+        var held: GratisHeldSegment.Arrived?
     }
 
     private struct Segment {
@@ -159,7 +211,12 @@ enum GratisTranscodeStart {
     /// The media playlist lists every segment of the title with its full query, about 1.2 MB for a film, and the
     /// server takes 2 to 3 s to start a transcode and write a segment. So the playlist is read as it arrives, and the
     /// start's segment is asked for as soon as its line is in, while the rest of the playlist is still on its way.
-    private nonisolated static func build(master: URL, start: Double, directory: URL) async throws -> Built? {
+    private nonisolated static func build(
+        master: URL,
+        start: Double,
+        directory: URL,
+        hold: GratisHeldSegment.Hold?
+    ) async throws -> Built? {
         let began = ContinuousClock.now
         let masterText = try await text(master)
 
@@ -182,7 +239,7 @@ enum GratisTranscodeStart {
         var pendingInfo: (line: String, duration: Double)?
         var index: Int?
         var listStart = 0.0
-        var answer: Task<Duration, Error>?
+        var answer: Task<Answer, Error>?
         defer { answer?.cancel() }
 
         for try await raw in stream.lines {
@@ -213,7 +270,7 @@ enum GratisTranscodeStart {
                     }
                     guard let segmentURL = URL(string: absolute(segment.uri, base: base)) else { throw Failure.noSegments }
 
-                    answer = Task { try await ask(segmentURL) }
+                    answer = Task { try await ask(segmentURL, film: segment.duration, directory: directory, hold: hold) }
                 } else {
                     listStart += segment.duration
                 }
@@ -231,13 +288,17 @@ enum GratisTranscodeStart {
 
             guard segments.count > 1, let segmentURL = URL(string: absolute(last.uri, base: base)) else { return nil }
 
-            answer = Task { try await ask(segmentURL) }
+            answer = Task { try await ask(segmentURL, film: last.duration, directory: directory, hold: hold) }
         }
 
         guard let index, let answer else { throw Failure.noSegments }
 
         // The one request that starts the transcode, at the start's segment, made while the playlist was read.
-        let answered = try await answer.value
+        let answered = try await withTaskCancellationHandler {
+            try await answer.value
+        } onCancel: {
+            answer.cancel()
+        }
 
         var copy: [String] = []
         copy.reserveCapacity(header.count + 2 * (segments.count - index) + 1)
@@ -252,9 +313,14 @@ enum GratisTranscodeStart {
             }
         }
 
-        for segment in segments[index...] {
+        for (offset, segment) in segments[index...].enumerated() {
             copy.append(segment.info)
-            copy.append(absolute(segment.uri, base: base))
+
+            if offset == 0, let file = answered.file {
+                copy.append(file)
+            } else {
+                copy.append(absolute(segment.uri, base: base))
+            }
         }
 
         copy.append("#EXT-X-ENDLIST")
@@ -267,14 +333,40 @@ enum GratisTranscodeStart {
             segment: index,
             listStart: listStart,
             playlists: playlists,
-            answer: answered,
-            firstSegments: segments[index...].prefix(2).map(\.duration)
+            answer: answered.after,
+            firstSegments: segments[index...].prefix(2).map(\.duration),
+            held: answered.held
         )
     }
 
     /// Asks for the segment at `url`, which starts the transcode there. Jellyfin answers once the segment is written,
-    /// and its init with it. The body is not needed: MPV reads the segment itself. Returns how long the answer took.
-    private nonisolated static func ask(_ url: URL) async throws -> Duration {
+    /// and its init with it. The body is not needed: MPV reads the segment itself. With `hold`, the body is kept in a
+    /// file in `directory` and timed. A download that fails leaves the segment to MPV, as without a hold.
+    private nonisolated static func ask(
+        _ url: URL,
+        film: Double,
+        directory: URL,
+        hold: GratisHeldSegment.Hold?
+    ) async throws -> Answer {
+        if let hold {
+            // The file keeps the segment's extension, which FFmpeg checks.
+            let name = "\(UUID().uuidString).\(url.pathExtension.isEmpty ? "mp4" : url.pathExtension)"
+
+            do {
+                let held = try await GratisHeldSegment.download(
+                    request(url),
+                    film: film,
+                    to: directory.appendingPathComponent(name),
+                    hold: hold
+                )
+                return Answer(after: held.answer, file: name, held: held)
+            } catch let error as GratisHeldSegment.Superseded {
+                throw error
+            } catch {
+                try Task.checkCancellation()
+            }
+        }
+
         let asked = ContinuousClock.now
         let (bytes, response) = try await URLSession.shared.bytes(for: request(url))
         bytes.task.cancel()
@@ -283,7 +375,7 @@ enum GratisTranscodeStart {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200 ..< 300).contains(status) else { throw Failure.status(status) }
 
-        return answer
+        return Answer(after: answer)
     }
 
     private nonisolated static func text(_ url: URL) async throws -> String {

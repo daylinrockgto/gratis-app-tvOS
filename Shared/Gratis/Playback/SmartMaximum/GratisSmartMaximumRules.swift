@@ -221,6 +221,102 @@ struct GratisRebufferCounter {
     }
 }
 
+/// The first segment of the new stream after a stall's step down, timed while the player waits (Daylin's decision of
+/// 2026-12-22). The app downloads that segment itself and the player opens nothing until it is in, so no frame of a
+/// stream the link cannot carry is ever shown.
+///
+/// Timed from the segment's first byte, so the time the server takes to start its transcode does not count. If it is not
+/// in once 90 percent of its play time has passed, it is too slow at that moment, without waiting for the rest: the
+/// next step is 75 percent of the rate it was arriving at, never below 1.5 Mbps.
+///
+/// The player reports its cache only a whole segment at a time, so from its reports a slow first segment could be
+/// judged only once it was in: 5.2 s for 3 s of film on the Apple TV on 2026-12-22, where this decides at 2.7 s.
+struct GratisFirstSegment: Equatable {
+
+    enum Verdict: Equatable {
+
+        case waiting
+        /// It arrived in time: how long it took from its first byte, and the rate it came at.
+        case holds(seconds: Double, bitsPerSecond: Int)
+        /// 90 percent of its play time passed without it, or it took longer than that.
+        case tooSlow(seconds: Double, bitsPerSecond: Int, ceiling: Int)
+    }
+
+    /// The segment's play time.
+    let film: Double
+
+    private(set) var firstByteAt: TimeInterval?
+    private(set) var bytes: Int64 = 0
+    private(set) var verdict = Verdict.waiting
+    /// The bytes that came with the first byte. They took no time that was measured, so the rate leaves them out.
+    private var firstBytes: Int64 = 0
+
+    init?(film: Double) {
+        guard film.isFinite, film > 0 else { return nil }
+
+        self.film = film
+    }
+
+    /// When the segment is too slow if it is not in by then. Nil until its first byte.
+    var deadline: TimeInterval? {
+        firstByteAt.map { $0 + GratisReloadCheck.arrivalShare * film }
+    }
+
+    /// `count` more bytes arrived.
+    mutating func received(_ count: Int64, at now: TimeInterval) -> Verdict {
+        guard count > 0 else { return look(at: now) }
+
+        bytes += count
+
+        guard firstByteAt != nil else {
+            firstByteAt = now
+            firstBytes = count
+            return verdict
+        }
+
+        return look(at: now)
+    }
+
+    /// The whole segment is in.
+    mutating func finished(at now: TimeInterval) -> Verdict {
+        guard verdict == .waiting, let firstByteAt, let deadline else { return verdict }
+
+        let seconds = now - firstByteAt
+        verdict = now > deadline ? tooSlow(at: now) : .holds(seconds: seconds, bitsPerSecond: rate(at: now))
+
+        return verdict
+    }
+
+    /// One look as time passes. A decided segment keeps its verdict.
+    mutating func look(at now: TimeInterval) -> Verdict {
+        guard verdict == .waiting, let deadline, now >= deadline else { return verdict }
+
+        verdict = tooSlow(at: now)
+
+        return verdict
+    }
+
+    private func tooSlow(at now: TimeInterval) -> Verdict {
+        let rate = rate(at: now)
+
+        return .tooSlow(
+            seconds: now - (firstByteAt ?? now),
+            bitsPerSecond: rate,
+            ceiling: max(GratisSmartMaximumRules.floor, Int(Double(rate) * GratisReloadCheck.rateShare))
+        )
+    }
+
+    private func rate(at now: TimeInterval) -> Int {
+        guard let firstByteAt else { return 0 }
+
+        // A segment that came in one piece has no later bytes to time, so all of it counts.
+        let counted = bytes > firstBytes ? bytes - firstBytes : (verdict == .waiting && now >= (deadline ?? .infinity) ? 0 : bytes)
+        let rate = Double(counted) * 8 / max(now - firstByteAt, 0.001)
+
+        return rate.isFinite ? Int(min(rate, Double(Int32.max))) : 0
+    }
+}
+
 /// The step down checked during the reload (Daylin's decision of 2026-12-21). After a step down that a stall caused,
 /// the new stream's first segments are timed as they arrive. If one takes longer to arrive than 90 percent of the time
 /// it plays, the link cannot carry the new ceiling, so the next step is taken at once, without waiting for another
@@ -236,9 +332,14 @@ struct GratisRebufferCounter {
 /// span still not in once 90 percent of that film's play time has gone is already too slow.
 ///
 /// The first reports of a load can be the old stream's cache. The timing starts again when the cache reports nothing
-/// (a new stream is opening), when its end goes back, or when its bytes fall before they have grown; nothing is decided
-/// until they have grown. Once playing, the cache drops what is behind the play position, so its bytes can fall while
-/// data arrives: the rate counts only the bytes added from one report to the next.
+/// (a new stream is opening), when its end goes back, or when its bytes fall before they have grown. Until they have
+/// grown nothing is decided, unless the player says the new stream is open (`isOpen`): then the reports can only be the
+/// new stream's, and a segment of which nothing has been reported by its deadline is too slow. Once playing, the cache
+/// drops what is behind the play position, so its bytes can fall while data arrives: the rate counts only the bytes
+/// added from one report to the next.
+///
+/// When the app has already timed the first segment (`GratisFirstSegment`), it is in before the player opens anything,
+/// so this times the second.
 struct GratisReloadCheck {
 
     /// A segment that takes longer than this share of its play time to arrive is too slow.
@@ -271,6 +372,8 @@ struct GratisReloadCheck {
     let segments: [Double]
     /// The new stream's bit rate, when known: the lower of the cap sent and the source's.
     let bitsPerSecond: Int?
+    /// The rate the first segment came at, when the app timed it.
+    let firstRate: Int?
 
     private(set) var verdict = Verdict.waiting
     /// The ends of the timed segments on the title's clock.
@@ -295,7 +398,7 @@ struct GratisReloadCheck {
     private var film: [Double] = []
 
     /// Nil without a segment to time.
-    init?(listStart: Double, segments: [Double], bitsPerSecond: Int? = nil) {
+    init?(listStart: Double, segments: [Double], bitsPerSecond: Int? = nil, firstRate: Int? = nil) {
         let timed = Array(segments.prefix(Self.segmentsTimed))
 
         guard listStart.isFinite, !timed.isEmpty, timed.allSatisfy({ $0 > 0 && $0.isFinite }) else { return nil }
@@ -303,6 +406,7 @@ struct GratisReloadCheck {
         self.listStart = listStart
         self.segments = timed
         self.bitsPerSecond = bitsPerSecond.flatMap { $0 > 0 ? $0 : nil }
+        self.firstRate = firstRate.flatMap { $0 > 0 ? $0 : nil }
 
         var ends: [Double] = []
         var end = listStart
@@ -314,8 +418,9 @@ struct GratisReloadCheck {
     }
 
     /// One look at the new stream's cache: the end of the cached media on the title's clock and the bytes in the cache.
-    /// Call on every cache report, and again as time passes; a decided check keeps its verdict.
-    mutating func observe(at now: TimeInterval, bufferedEnd: Double?, totalBytes: Int64?) -> Verdict {
+    /// Call on every cache report, and again as time passes; a decided check keeps its verdict. `isOpen`: the player has
+    /// the new stream open, so the reports are its own.
+    mutating func observe(at now: TimeInterval, bufferedEnd: Double?, totalBytes: Int64?, isOpen: Bool = false) -> Verdict {
         guard verdict == .waiting else { return verdict }
         guard let totalBytes, totalBytes > 0, let bufferedEnd, bufferedEnd.isFinite else {
             // No cache: a stream is opening, so any report before this one was another stream's.
@@ -343,9 +448,9 @@ struct GratisReloadCheck {
         received += max(0, totalBytes - last.bytes)
         last = (totalBytes, bufferedEnd)
 
-        guard flowing else { return verdict }
+        guard flowing || isOpen else { return verdict }
 
-        let rate = rate(now: now, origin: origin)
+        let rate = flowing ? rate(now: now, origin: origin) : unreportedRate(at: now)
 
         // Spans whose end the cache has reached, or whose bytes are in, have arrived.
         while next < ends.count, arrived(next, bufferedEnd: bufferedEnd) {
@@ -413,6 +518,18 @@ struct GratisReloadCheck {
         let rate = Double(received) * 8 / elapsed
 
         return rate.isFinite ? Int(min(rate, Double(Int32.max))) : 0
+    }
+
+    /// The rate when nothing has been added since the origin. The player reports a segment only once it is whole, so the
+    /// bytes on their way are not known. They are fewer than the segment holds, and the link was no faster than it was
+    /// for the first segment: the lower of the two.
+    private func unreportedRate(at now: TimeInterval) -> Int {
+        guard next < ends.count else { return firstRate ?? 0 }
+
+        let waited = max(now - mark.at, 0.001)
+        let most = bitsPerSecond.map { Int(min(Double($0) * (ends[next] - mark.end) / waited, Double(Int32.max))) }
+
+        return [firstRate, most].compactMap(\.self).min() ?? 0
     }
 
     private func tooSlow(segment index: Int, seconds: Double, film: Double, rate: Int) -> Verdict {

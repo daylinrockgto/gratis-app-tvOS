@@ -24,25 +24,37 @@ import Observation
 ///
 /// A step down stores a ceiling for this device (12 hours), then resolves the current item again at the current
 /// position, the same path a quality pick in the player takes, without changing the user's setting. The player shows
-/// a note from the step down until the new stream plays, 20 s at most.
+/// a note from the step down until the new stream plays without waiting and has passed its check, 20 s at most from the
+/// last step.
 ///
-/// After a step down that a stall caused, the new stream's first two segments are timed as they arrive (MPV only,
-/// from the playlist copy `GratisTranscodeStart` wrote). One that takes longer than 90 percent of its play time to
-/// arrive takes the next step at once, once per stall. The rule is `GratisReloadCheck`.
+/// After a step down that a stall caused, the new stream is held (MPV only): the app downloads its first segment and
+/// MPV opens nothing until that is in, so no frame shows before the check (`GratisHeldSegment`, `GratisFirstSegment`).
+/// The second segment is timed from MPV's cache (`GratisReloadCheck`). One that is not in once 90 percent of its play
+/// time has passed takes the next step at that moment, once per stall. The stream after the extra step is held too, and
+/// is the one that plays.
 @MainActor
 @Observable
 final class GratisSmartMaximum {
 
     /// Goes up by one at each step down.
     private(set) var stepDowns = 0
-    /// True from a step down until the new stream plays, 20 s at most. The player shows its note while it is true.
+    /// True from a step down until the final stream plays, 20 s at most from the last step.
     private(set) var isAdjusting = false
+    /// The step the note is up for. The player shows its note while it is not nil, and again when it changes.
+    var adjustingStep: Int? {
+        isAdjusting ? stepDowns : nil
+    }
 
     /// The step down being waited on: when its stall began and when it stepped down, for the log.
     @ObservationIgnored
-    private var adjusting: (stallBegan: TimeInterval, steppedAt: TimeInterval, newLoad: Bool)?
+    private var adjusting: (stallBegan: TimeInterval, steppedAt: TimeInterval, newLoad: Bool, hasPlayed: Bool)?
     @ObservationIgnored
     private var noteLimit: Task<Void, Never>?
+    /// Looks whether the final stream is playing, from its first frame until the note comes down.
+    @ObservationIgnored
+    private var noteTick: Task<Void, Never>?
+    @ObservationIgnored
+    private var steadyLooks = 0
 
     /// When the current load began, for the first frame's log line.
     @ObservationIgnored
@@ -61,6 +73,9 @@ final class GratisSmartMaximum {
     private var reloadCheck: (check: GratisReloadCheck, stallBegan: TimeInterval)?
     @ObservationIgnored
     private var reloadTick: Task<Void, Never>?
+    /// A step down is about to load its new stream, which is held.
+    @ObservationIgnored
+    private var isHoldDue = false
     /// MPV's last cache report: the end of the cached media on the title's clock, and the bytes in the cache.
     @ObservationIgnored
     private var lastCache: (end: Double?, bytes: Int64?) = (nil, nil)
@@ -114,11 +129,48 @@ final class GratisSmartMaximum {
         reloadTick?.cancel()
         reloadTick = nil
         lastCache = (nil, nil)
+        GratisTranscodeStart.hold = isHoldDue ? hold(stallBegan: reloadCheckPending) : nil
+        isHoldDue = false
     }
 
-    /// What MPV opened for the load that just began: where its list starts on the title's clock, and its first
-    /// segments' play time, from `GratisTranscodeStart`'s copy. Starts the reload check when a step down waits on one.
-    func streamList(start: Duration?, segments: [Double]) {
+    /// Holds the load that just began until its first segment is in. With `stallBegan`, a segment that is too slow takes
+    /// the extra step. Without, the extra step has been taken for this stall and this stream is the one that plays.
+    private func hold(stallBegan: TimeInterval?) -> GratisHeldSegment.Hold {
+        GratisHeldSegment.Hold { [weak self] film, verdict in
+            guard let self, let session, case let .tooSlow(seconds, bitsPerSecond, ceiling) = verdict else { return false }
+
+            let detail = """
+            segment 1 of the new stream was not in \(String(format: "%.2f", seconds)) s after its first byte, \
+            90 percent of its \(String(format: "%.2f", film)) s of film
+            """
+
+            guard let stallBegan else {
+                logger.notice(
+                    "Smart Maximum: \(detail), at \(GratisQualityCap.mbps(bitsPerSecond)); the extra step has been taken, so it plays"
+                )
+                return false
+            }
+
+            // Whatever comes of it, this stall's extra step has been decided.
+            reloadCheckPending = nil
+
+            return extraStep(detail: detail, arrival: bitsPerSecond, ceiling: ceiling, stallBegan: stallBegan, in: session)
+        }
+    }
+
+    /// What MPV opened for the load that just began: where its list starts on the title's clock, its first segments'
+    /// play time, from `GratisTranscodeStart`'s copy, and the first segment when it was held. Starts the reload check
+    /// when a step down waits on one.
+    func streamList(start: Duration?, segments: [Double], held: GratisHeldSegment.Arrived?) {
+        var firstRate: Int?
+
+        if case let .holds(seconds, bitsPerSecond) = held?.verdict {
+            firstRate = bitsPerSecond
+            logger.notice(
+                "Smart Maximum: segment 1 was in before MPV opened the stream: \(String(format: "%.2f", seconds)) s for \(String(format: "%.2f", held?.film ?? 0)) s of film, at \(GratisQualityCap.mbps(bitsPerSecond))"
+            )
+        }
+
         guard let stallBegan = reloadCheckPending else { return }
 
         reloadCheckPending = nil
@@ -129,7 +181,12 @@ final class GratisSmartMaximum {
         )
 
         guard let start,
-              let check = GratisReloadCheck(listStart: start / .seconds(1), segments: segments, bitsPerSecond: playing)
+              let check = GratisReloadCheck(
+                  listStart: start / .seconds(1),
+                  segments: segments,
+                  bitsPerSecond: playing,
+                  firstRate: firstRate
+              )
         else {
             logger.notice("Smart Maximum: the new stream is not timed (no playlist copy to read its segments from)")
             return
@@ -249,13 +306,15 @@ final class GratisSmartMaximum {
             )
         }
 
-        if let adjusting, adjusting.newLoad, counter.hasStarted {
-            endAdjusting(
+        if let adjusting, adjusting.newLoad, !adjusting.hasPlayed, counter.hasStarted {
+            self.adjusting?.hasPlayed = true
+            logger.notice(
                 """
                 Smart Maximum: new stream playing \(String(format: "%.1f", now - adjusting.steppedAt)) s after the step down, \
                 \(String(format: "%.1f", now - adjusting.stallBegan)) s after the stall began (\(engine))
                 """
             )
+            startNoteTick()
         }
 
         if let finished = result.finished {
@@ -296,15 +355,49 @@ final class GratisSmartMaximum {
     private func endAdjusting(_ line: String) {
         noteLimit?.cancel()
         noteLimit = nil
+        noteTick?.cancel()
+        noteTick = nil
         adjusting = nil
         isAdjusting = false
+        // MPV waits for film after a seek again.
+        (session?.player as? MPVMediaPlayer)?.gratisWaitsForFilm(true)
         logger.notice("\(line)")
     }
 
+    /// The new stream has shown a frame. The note comes down once it plays without waiting, twice in a row a quarter of
+    /// a second apart, and its check is over: until then the extra step can still replace it.
+    private func startNoteTick() {
+        noteTick?.cancel()
+        steadyLooks = 0
+        noteTick = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, let self, let adjusting else { return }
+
+                let isSteady = lastState.isPlaying && !lastState.isBuffering && !lastState.isWaitingForDisplay
+                    && counter.current == nil && reloadCheck == nil && reloadCheckPending == nil
+                steadyLooks = isSteady ? steadyLooks + 1 : 0
+
+                if steadyLooks >= 2 {
+                    endAdjusting(
+                        """
+                        Smart Maximum: note taken down, the final stream plays: \
+                        \(String(format: "%.1f", now - adjusting.steppedAt)) s after the last step down, \
+                        \(String(format: "%.1f", now - adjusting.stallBegan)) s after the stall began (\(engine))
+                        """
+                    )
+                    return
+                }
+            }
+        }
+    }
+
     private func startAdjusting(stallBegan: TimeInterval) {
-        adjusting = (stallBegan, now, false)
+        adjusting = (stallBegan, now, false, false)
         isAdjusting = true
 
+        noteTick?.cancel()
+        noteTick = nil
         noteLimit?.cancel()
         noteLimit = Task { [weak self] in
             try? await Task.sleep(for: .seconds(GratisSmartMaximumRules.noteLimit))
@@ -378,18 +471,22 @@ final class GratisSmartMaximum {
 
         stepDowns += 1
         startAdjusting(stallBegan: stallBegan)
-        // The new stream's first segments are timed: one extra step for this stall if they come too slowly.
+        // The new stream's first segments are timed: one extra step for this stall if they come too slowly. The link is
+        // theirs: MPV reads no further ahead in the stream they replace.
         reloadCheckDue = stallBegan
+        isHoldDue = true
+        (session.player as? MPVMediaPlayer)?.gratisStopReadingAhead()
         session.gratisStepDown()
     }
 
     // MARK: - The reload check
 
     private func runReloadCheck() {
-        guard let running = reloadCheck, let session else { return }
+        // Once MPV says the new stream is open, its cache reports can only be that stream's.
+        guard let running = reloadCheck, let session, lastState.isReady else { return }
 
         var check = running.check
-        let verdict = check.observe(at: now, bufferedEnd: lastCache.end, totalBytes: lastCache.bytes)
+        let verdict = check.observe(at: now, bufferedEnd: lastCache.end, totalBytes: lastCache.bytes, isOpen: true)
         reloadCheck = (check, running.stallBegan)
 
         if check.restarts != running.check.restarts || check.flowing != running.check.flowing {
@@ -440,13 +537,24 @@ final class GratisSmartMaximum {
         }
     }
 
-    private func extraStep(detail: String, arrival: Int, ceiling: Int, stallBegan: TimeInterval, in session: MediaSession) {
+    /// True when the extra step was taken and its stream is loading.
+    @discardableResult
+    private func extraStep(
+        detail: String,
+        arrival: Int,
+        ceiling: Int,
+        stallBegan: TimeInterval,
+        in session: MediaSession
+    ) -> Bool {
         let requested = session.playbackBitrate
-        let position = session.seconds.seconds
+        // A held stream has no item yet, and its position is where it will start.
+        let position = session.playbackItem == nil
+            ? (session.intent.configuration.startSeconds ?? .zero).seconds
+            : session.seconds.seconds
 
         guard requested == .max || requested == .auto else {
             logger.notice("Smart Maximum: \(detail), but \(requested.displayTitle) was picked, so no extra step")
-            return
+            return false
         }
 
         let capSent = GratisQualityCap.lastSent
@@ -455,7 +563,7 @@ final class GratisSmartMaximum {
             logger.notice(
                 "Smart Maximum: \(detail), arrived at \(GratisQualityCap.mbps(arrival)), but 75 percent of that is not under \(GratisQualityCap.mbps(capSent)); no extra step"
             )
-            return
+            return false
         }
 
         let playing = GratisSmartMaximumRules.playing(capSent: capSent, sourceBitrate: session.playbackItem?.mediaSource.bitrate)
@@ -474,6 +582,9 @@ final class GratisSmartMaximum {
         counter.stepTaken(at: now)
         stepDowns += 1
         startAdjusting(stallBegan: stallBegan)
-        session.gratisStepDown()
+        isHoldDue = true
+        (session.player as? MPVMediaPlayer)?.gratisStopReadingAhead()
+
+        return session.gratisStepDown()
     }
 }

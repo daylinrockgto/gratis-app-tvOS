@@ -76,9 +76,10 @@ struct VideoPlayer: View {
 
             viewState.toastProxy.present(message, systemName: "exclamationmark.triangle")
         }
-        // Gratis: Smart Maximum says when it lowers the quality, until the new stream plays. See GratisSmartMaximum.swift.
-        .onChange(of: mediaSession.gratisSmartMaximum.isAdjusting) { _, isAdjusting in
-            if isAdjusting {
+        // Gratis: Smart Maximum says when it lowers the quality, until the new stream plays. A second step shows the
+        // note again, for its own 20 s. See GratisSmartMaximum.swift.
+        .onChange(of: mediaSession.gratisSmartMaximum.adjustingStep) { _, step in
+            if step != nil {
                 viewState.toastProxy.present(L10n.gratisAdjustingQuality, systemName: "dial.low", for: GratisSmartMaximumRules.noteLimit)
             } else {
                 viewState.toastProxy.dismiss()
