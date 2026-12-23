@@ -125,6 +125,10 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
     private let placeholderView = UIView()
     private let imageView = UIImageView()
     private let marks = GratisUIKitCardMarks()
+    /// The SwiftUI card's hairline (`posterBorder`), which shows the edge of a dark picture.
+    private let edge = CAShapeLayer()
+    /// The corner tvOS draws a card's picture with, as measured in captures of both pages.
+    private static let drawnCorner: CGFloat = 21
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let picture = GratisUIKitCardPicture()
@@ -169,6 +173,11 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
         marks.frame = overlay.bounds
         marks.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlay.addSubview(marks)
+
+        edge.fillColor = nil
+        edge.strokeColor = UIColor.white.withAlphaComponent(0.1).cgColor
+        edge.lineWidth = 1
+        overlay.layer.addSublayer(edge)
 
         // The page is always dark, so the words take the dark look's primary and secondary colours.
         let dark = UITraitCollection(userInterfaceStyle: .dark)
@@ -219,8 +228,12 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
         shadowView.frame = frame
         shadowView.layer.shadowPath = UIBezierPath(roundedRect: shadowView.bounds, cornerRadius: radius).cgPath
 
-        // The words under the picture. Placed by bounds and centre, so the move down with focus is kept.
-        let width = bounds.width
+        edge.frame = imageView.overlayContentView.bounds
+        edge.path = UIBezierPath(roundedRect: CGRect(origin: .zero, size: frame.size), cornerRadius: Self.drawnCorner).cgPath
+
+        // The words under the picture. Placed by bounds and centre, so the move down with focus is kept. The width is
+        // rounded up: a title that just fits the SwiftUI card was cut short by a part of a point.
+        let width = bounds.width.rounded(.up)
         let titleHeight = min(
             titleLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height,
             Self.titleFont.lineHeight * CGFloat(titleLabel.numberOfLines) + 1
