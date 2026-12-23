@@ -1582,7 +1582,7 @@ Checked in the Simulator on a Release build of the same code, ten opens with a c
 
 Debug builds only, behind `-GratisDebugHomeUIKit YES`. Every build still shows the SwiftUI page, and that stays true
 until the UIKit page passes on the Apple TV. The day by day order is `REBUILD-ORDER.md` of 2026-12-21 in the device
-tools. No upstream file is touched.
+tools. One upstream file is touched, `BaseItemDto+Poster.swift`, for day 3's debug switch.
 
 ### Day 1, the foundation (2026-12-21 and 2026-12-22)
 
@@ -1609,6 +1609,8 @@ page alternating in one boot, Hitches and Display recordings only. App hitch tim
 | UIKit page | 0.2 ms | 0.0 ms | 0.0 to 1.2 ms |
 
 The UIKit page is under the bar of 5 ms a second. Offscreen passes a frame, means: 4.8 and 1.6.
+
+The window of this test was put wrong until 2026-12-23. See Day 3, S1 measured again.
 
 ### Day 2, the card's look (2026-12-22)
 
@@ -1664,6 +1666,8 @@ tvOS's own focused look, which draws the sheen, is most of the cost: about 2 off
 a frame. Without it the page is at day 1's level, 1.2 passes in every run. The marks cost about one pass. The other
 pieces are within the spread of the runs, and so are the hitch numbers at 3 runs. Every run was under 5 ms a second.
 
+The window of this test was put wrong until 2026-12-23. See Day 3, S1 measured again.
+
 ### Day 3, focus, the menu and the marks (2026-12-23)
 
 Focus moves as on the SwiftUI page. The rule was read off the SwiftUI page first, with the same real presses on both
@@ -1677,6 +1681,7 @@ pages from launch (the press runner, the Simulator):
   Up goes to the row's own heading, then to the card the row above left. `GratisUIKitHomeFocus` holds the rule: the page
   refuses tvOS's pick for a press that enters a row and gives focus to the row's own card on the next turn.
 - Back from a title goes to the card it left. The UIKit page answers `GratisHomeFocusReturn`, as the SwiftUI cards do.
+  Back from a library that a heading opened goes to the row's card, not to the heading, on both pages.
 
 The long press menu (`GratisUIKitHomeMenu`) has the SwiftUI card's actions in its order, and lifts the card's picture
 without the words, as the SwiftUI menu does on Apple TV.
@@ -1692,6 +1697,51 @@ alone. Both pages draw the same five.
 
 The banner's picture is decoded for 1600 points across, as the SwiftUI banner asks for it (day 4's first step). At the
 screen's own pixels each picture took four times the memory.
+
+Two small things the comparison on the Apple TV found, both fixed: the hairline edge around a card's picture (white at
+10 percent, as on the SwiftUI card) was missing, and a title that just fits lost its last letters to a rounded down width.
+
+Checked on the Apple TV on 2026-12-23, tvOS 27.3, as the test account, one Release build with debug code, real presses
+from the press runner through the focus engine:
+
+- Focus read at launch and after each of the same 19 presses on both pages: the same card 16 times of 20. The other 4
+  were in the banner, whose titles come in a new random order at each launch.
+- The marks, compared by capture: all five are in the same places on both pages. The titles are the same to the pixel,
+  the marks sit about 1 pixel off and the focused card's tray 3 pixels lower.
+- The long press menu shows the same four entries, and Menu closes it back to its card, on both pages.
+- Back from a title gives focus to its card, on both pages.
+- The place rule: an episode in Next Up played to its end, the next episode took its place in the row and had focus. A
+  title in Continue Watching played to its end and left the row, and the card that took its place had focus. Focus was
+  read for 25 seconds each time and did not move.
+
+- Down held to the end of the page: the last row rests at the same height on both pages. It was 60 points higher on the
+  UIKit page until this check.
+- The stock rows (`-GratisDebugHomePluginOff YES`): the same rows and card shapes in the same order. There, Down from the
+  first row stops on the Next Up heading on the SwiftUI page and on its card on the UIKit page.
+
+**S1 measured again.** Down held 12 s from launch, 7 runs a page alternating in one boot, on the day's last code. App hitch
+time:
+
+| page | a second, mean | median | range | a second of movement, mean | range |
+|---|---|---|---|---|---|
+| SwiftUI page | 244.0 ms | 242.5 ms | 228.7 to 266.7 ms | 642 ms | 587 to 688 ms |
+| UIKit page | 2.6 ms | 2.5 ms | 0.0 to 4.9 ms | 11.2 ms | 0.0 to 21.2 ms |
+
+Every UIKit run is under the bar of 5 ms a second. Offscreen passes a frame, means: 5.6 and 2.4. Render time a frame: 8.9
+and 7.8 ms. App updates: 39.5 and 2.4 ms.
+
+The first column is the test as it has always been counted, over the 12 s of the press and 1.5 s after it. But the page
+reaches its end long before that: after 3.2 s on the UIKit page and 5.2 s on the SwiftUI page. Then nothing is drawn. The
+second measure counts only the time in which frames came. The UIKit page had 0 to 3 late
+frames in each run of about 180, none later than 33 ms.
+
+Until 2026-12-23 the script also put the window about 10 s too early, because it took the last frame drawn for the end of the
+recording. So it counted the page standing still before the press and missed the last 0.7 s of the movement. The numbers of
+days 1 and 2 are therefore off by a few ms a second, up to about 11 in the one worst run whose tables were kept, and the UIKit
+page's are too low. The difference between the two pages stands.
+
+Still different from the SwiftUI page, for the banner's day: the banner has no logo, text or acid outline, and its
+focused card stops 192 points from the left edge after a press right, where the SwiftUI page's stops at 36.
 
 ## Release readiness
 
