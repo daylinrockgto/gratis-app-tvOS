@@ -57,9 +57,11 @@ struct GratisHomeCardLook: Hashable {
 
 extension GratisHomeCardLook {
 
-    /// - Parameter isInResume: the card is in Continue Watching, where a watched mark is not shown.
+    /// - Parameters:
+    ///   - isInResume: the card is in Continue Watching, where a watched mark is not shown.
+    ///   - row: the id of the card's row.
     @MainActor
-    init(_ element: some Poster, configuration: PosterConfiguration, isInResume: Bool) {
+    init(_ element: some Poster, configuration: PosterConfiguration, isInResume: Bool, row: String) {
         let accessibility = element.posterAccessibility(configuration: configuration)
         accessibilityLabel = accessibility.label
         accessibilityValue = accessibility.value
@@ -73,6 +75,17 @@ extension GratisHomeCardLook {
         title = Self.isTitleShown(item, configuration: configuration) ? item.displayTitle : nil
         subtitle = Self.subtitle(item, configuration: configuration)
 
+        #if DEBUG
+        if let marked = GratisDebugCardMarks.shared.marked(item, row: row) {
+            setMarks(marked.item, configuration: marked.configuration, isInResume: isInResume)
+            return
+        }
+        #endif
+
+        setMarks(item, configuration: configuration, isInResume: isInResume)
+    }
+
+    private mutating func setMarks(_ item: BaseItemDto, configuration: PosterConfiguration, isInResume: Bool) {
         let indicators = configuration.indicators
         let position = item.userData?.playbackPositionTicks ?? 0
         let isPlayable = item.canBePlayed && !item.isLiveStream

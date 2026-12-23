@@ -8,6 +8,7 @@
 
 import Combine
 import Defaults
+import JellyfinAPI
 import SwiftUI
 
 extension EnvironmentValues {
@@ -59,6 +60,9 @@ final class GratisRowStaging {
     @MainActor
     func didDraw(_ groups: [any ContentGroup]) {
         self.groups = groups
+        #if DEBUG
+        GratisDebugCardMarks.shared.pick(from: groups)
+        #endif
 
         if rows != groups.count {
             rows = groups.count
@@ -111,6 +115,12 @@ protocol GratisHomeCardRow {
     func gratisSelectCard(at index: Int, router: Router.Wrapper, namespace: Namespace.ID)
 
     func gratisOpenLibrary(router: Router.Wrapper)
+
+    /// The title a card stands for, as it is now, for the card's menu. Nil for a card that is not a Jellyfin title.
+    func gratisItem(at index: Int) -> BaseItemDto?
+
+    /// The row's own context, which its cards choose their pictures and marks from.
+    var gratisViewContext: ViewContext { get }
 }
 
 /// A card of a home row, as a page that draws its own cards needs it.
@@ -125,12 +135,14 @@ struct GratisHomeRowCard: Hashable {
     ///
     /// - Parameter viewContext: the row's own context. The SwiftUI row adds `isThumb` to it
     ///   (`PosterHStackLibrarySection`) and its cards choose their pictures and marks from both, so these do too.
+    /// - Parameter row: the row's id.
     @MainActor
     static func cards(
         _ elements: [some Poster],
         displayType: PosterDisplayType,
         pixelWidth: Int,
-        viewContext: ViewContext
+        viewContext: ViewContext,
+        row: String
     ) -> [GratisHomeRowCard] {
         let configuration = Defaults[.Customization.Poster.configuration]
         var values = EnvironmentValues()
@@ -150,7 +162,7 @@ struct GratisHomeRowCard: Hashable {
                     )
                     .compactMap(\.url)
                     .first,
-                look: GratisHomeCardLook(element, configuration: configuration, isInResume: isInResume)
+                look: GratisHomeCardLook(element, configuration: configuration, isInResume: isInResume, row: row)
             )
         }
     }
@@ -187,8 +199,21 @@ extension PosterGroup: GratisHomeCardRow {
             viewModel.elements.elements,
             displayType: posterDisplayType,
             pixelWidth: pixelWidth,
-            viewContext: environment.viewContext
+            viewContext: environment.viewContext,
+            row: id
         )
+    }
+
+    func gratisItem(at index: Int) -> BaseItemDto? {
+        let elements = viewModel.elements.elements
+
+        guard elements.indices.contains(index) else { return nil }
+
+        return (elements[index] as? ItemEntry)?.snapshot ?? (elements[index] as? BaseItemDto)
+    }
+
+    var gratisViewContext: ViewContext {
+        environment.viewContext
     }
 
     func gratisSelectCard(at index: Int, router: Router.Wrapper, namespace: Namespace.ID) {

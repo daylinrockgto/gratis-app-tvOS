@@ -20,11 +20,14 @@ import UIKit
 /// row view models, so the stock rows of a server without the home screen plugin are drawn too. Each row is a
 /// horizontal section of a compositional layout. A row of cards is read through `GratisHomeCardRow`, the same
 /// protocol focus return reads, so both know a card by one id. A card is a picture, decoded at the card's own
-/// size in pixels, that grows a little when it has focus. There is no glass, badge, progress bar, title,
-/// trailer or shadow yet, and no row staging. A row's heading is a supplementary view that opens the row's
-/// library, and it follows the heading rule: it takes focus only once a card has had focus. The page's other
-/// duties (the ink background, the speed test, focus return's hooks and the heading rule) run through
-/// `GratisHomePageDuties`, as on the SwiftUI page.
+/// size in pixels, that grows a little when it has focus. There is no glass or trailer yet, and no row staging. A
+/// row's heading is a supplementary view that opens the row's library, and it follows the heading rule: it takes
+/// focus only once a card has had focus. The page's other duties (the ink background, the speed test, focus return's
+/// hooks and the heading rule) run through `GratisHomePageDuties`, as on the SwiftUI page.
+///
+/// Focus moves as on the SwiftUI page: a spinner holds it while the rows load and gives it to the first card, a row
+/// that has had focus takes it back on the card it left (`GratisUIKitHomeFocus`), and Back from a title or the player
+/// goes to the card `GratisHomeFocusReturn` asks for.
 ///
 /// The data source is a diffable one keyed by row and card, and a row's change is applied without reloading the
 /// cards that stayed, so focus stays on its card when the rows update.
@@ -56,13 +59,20 @@ struct GratisUIKitHomeSpikePage: View {
         _viewModel = StateObject(wrappedValue: ContentGroupViewModel(provider: provider))
     }
 
+    /// The rows, or none while they load.
+    private var groups: [any ContentGroup] {
+        viewModel.state == .content ? viewModel.groups : []
+    }
+
     @ContentBuilder
     var body: some View {
         ZStack {
             switch viewModel.state {
-            case .content:
+            // The page is there while its rows load too: its spinner holds focus for them.
+            case .content, .initial, .refreshing:
                 GratisUIKitHomeSpikeView(
-                    groups: viewModel.groups,
+                    groups: groups,
+                    isWaiting: viewModel.state != .content,
                     headingsTakeFocus: headingsTakeFocus,
                     select: { source, index in
                         source.select(index, router: router, namespace: namespace)
@@ -70,20 +80,19 @@ struct GratisUIKitHomeSpikePage: View {
                     openLibrary: { source in
                         source.openLibrary(router: router)
                     },
+                    menu: { source, index, shape in
+                        source.menu(index, shape: shape, router: router)
+                    },
                     focus: { onCard, onPage in
                         isFocusOnCard = onCard
                         isFocusOnPage = onPage
                     }
                 )
                 .ignoresSafeArea()
-                .gratisRowsDrawn(viewModel.groups, staging: staging)
+                .gratisRowsDrawn(groups, staging: staging)
 
             case .error:
                 viewModel.error.map(ErrorView.init)
-
-            case .initial, .refreshing:
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .gratisHomePageDuties(
@@ -146,9 +155,15 @@ struct GratisSpikeRow {
             self == .banner ? GratisBannerLayout.focusScale : 1.08
         }
 
-        /// A card at its focused size, in pixels on a screen of `scale`.
+        /// A card at its focused size, in pixels on a screen of `scale`. The banner's picture is decoded at 1600 pixels
+        /// across, as the SwiftUI banner asks for it: the server's backdrops hold little more, and at the screen's own
+        /// pixels each one was four times the memory.
         func pixelSize(scale: CGFloat) -> CGSize {
-            CGSize(
+            if self == .banner {
+                return cardSize
+            }
+
+            return CGSize(
                 width: (cardSize.width * focusScale * scale).rounded(.up),
                 height: (cardSize.height * focusScale * scale).rounded(.up)
             )
@@ -268,7 +283,8 @@ struct GratisUIKitHomeRowSource {
                 elements,
                 displayType: .landscape,
                 pixelWidth: Int(size.width),
-                viewContext: isResume ? .isInResume : .init()
+                viewContext: isResume ? .isInResume : .init(),
+                row: id
             )
             .enumerated()
             .compactMap { index, card -> GratisSpikeCard? in
@@ -310,6 +326,37 @@ struct GratisUIKitHomeRowSource {
         }
     }
 
+    /// A card's long press menu. The banner has none, as on the SwiftUI page.
+    func menu(_ index: Int, shape: GratisSpikeRow.Shape, router: Router.Wrapper) -> UIContextMenuConfiguration? {
+        let item: BaseItemDto?
+        var viewContext = ViewContext()
+
+        switch kind {
+        case .banner:
+            item = nil
+
+        case let .cards(row):
+            item = row.gratisItem(at: index)
+            viewContext = row.gratisViewContext
+
+        case let .selection(selection):
+            let elements = selection.hasResumeItems
+                ? selection.resumeViewModel.elements.elements
+                : selection.recentlyAddedViewModel.elements.elements
+            item = elements.indices.contains(index) ? elements[index].snapshot : nil
+        }
+
+        return item.map {
+            GratisUIKitHomeMenu.configuration(
+                for: $0,
+                landscape: shape == .landscape,
+                width: shape.cardSize.width,
+                viewContext: viewContext,
+                router: router
+            )
+        }
+    }
+
     func openLibrary(router: Router.Wrapper) {
         guard case let .cards(row) = kind, row.gratisHeadingOpensLibrary else { return }
 
@@ -322,9 +369,11 @@ struct GratisUIKitHomeRowSource {
 private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
 
     let groups: [any ContentGroup]
+    let isWaiting: Bool
     let headingsTakeFocus: Bool
     let select: (GratisUIKitHomeRowSource, Int) -> Void
     let openLibrary: (GratisUIKitHomeRowSource) -> Void
+    let menu: (GratisUIKitHomeRowSource, Int, GratisSpikeRow.Shape) -> UIContextMenuConfiguration?
     let focus: (_ onCard: Bool, _ onPage: Bool) -> Void
 
     func makeUIViewController(context: Context) -> GratisUIKitHomeSpikeController {
@@ -334,9 +383,10 @@ private struct GratisUIKitHomeSpikeView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: GratisUIKitHomeSpikeController, context: Context) {
         controller.select = select
         controller.openLibrary = openLibrary
+        controller.menu = menu
         controller.focus = focus
         controller.setHeadingsTakeFocus(headingsTakeFocus)
-        controller.show(groups)
+        controller.show(groups, isWaiting: isWaiting)
     }
 }
 
@@ -344,6 +394,7 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
 
     var select: ((GratisUIKitHomeRowSource, Int) -> Void)?
     var openLibrary: ((GratisUIKitHomeRowSource) -> Void)?
+    var menu: ((GratisUIKitHomeRowSource, Int, GratisSpikeRow.Shape) -> UIContextMenuConfiguration?)?
 
     /// Told when focus moves onto or off the cards, and onto or off the page (a card or a heading).
     var focus: ((_ onCard: Bool, _ onPage: Bool) -> Void)?
@@ -361,6 +412,17 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     private var changes = Set<AnyCancellable>()
     private var isReloadQueued = false
 
+    private let spinner = GratisUIKitHomeSpinner()
+    private let focusRules = GratisUIKitHomeFocus()
+    private var isWaiting = true
+    private var hasAskedForSpinner = false
+    /// The card a focus update made by this page goes to.
+    private var wanted: GratisSpikeCard.ID?
+    /// Counts focus updates, so a card asked for on the next turn is dropped when focus has moved since.
+    private var focusUpdates = 0
+    private var focusRequests: AnyCancellable?
+    private var focusedCard: GratisSpikeCard.ID?
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -373,6 +435,17 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         collectionView.delegate = self
         collectionView.accessibilityIdentifier = "gratis-uikit-home"
         view.addSubview(collectionView)
+
+        spinner.frame = view.bounds
+        spinner.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(spinner)
+
+        // Back from a title or the player, focus goes to the card it left from.
+        focusRequests = GratisHomeFocusReturn.shared.$request.sink { [weak self] request in
+            guard let request else { return }
+
+            self?.answer(request.card)
+        }
 
         let cardCell = UICollectionView.CellRegistration<GratisUIKitHomeCardCell, GratisSpikeCard.ID> { [weak self] cell, indexPath, id in
             guard let card = self?.cards[id] else { return }
@@ -396,6 +469,7 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
                 title: row?.title ?? "",
                 opensLibrary: row?.opensLibrary ?? false,
                 takesFocus: self.headingsTakeFocus,
+                rowID: rowID,
                 row: indexPath.section
             ) { [weak self] in
                 guard let source = self?.sources.first(where: { $0.id == rowID }) else { return }
@@ -414,6 +488,12 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
             collectionView.dequeueConfiguredReusableSupplementary(using: header, for: indexPath)
         }
+
+        // Rows handed over before the view was there.
+        if !sources.isEmpty {
+            reload()
+            updateSpinner()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -428,6 +508,12 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             current.tabBarObservedScrollView = collectionView
             current.setContentScrollView(collectionView)
             controller = current.parent
+        }
+
+        // The SwiftUI page's spinner asks for focus once, when the page first shows.
+        if !hasAskedForSpinner, spinner.isWaiting {
+            hasAskedForSpinner = true
+            UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: spinner)
         }
     }
 
@@ -451,7 +537,14 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     }
 
     /// Takes the page's rows. Each row's own changes are watched, as each SwiftUI row watches its view model.
-    func show(_ groups: [any ContentGroup]) {
+    func show(_ groups: [any ContentGroup], isWaiting: Bool) {
+        self.isWaiting = isWaiting
+        defer { updateSpinner() }
+
+        #if DEBUG
+        GratisDebugCardMarks.shared.pick(from: groups)
+        #endif
+
         let sources = groups.compactMap(GratisUIKitHomeRowSource.init)
         let identity = sources.map { "\($0.id) \($0.model)" }
 
@@ -504,6 +597,19 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         cards = newCards
 
         dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
+    /// The spinner shows while the page has no rows to draw yet. When the rows are here and it still has focus, the
+    /// first card takes it. The viewer can have gone up to the tabs meanwhile, and then focus stays there.
+    private func updateSpinner() {
+        guard isViewLoaded, isWaiting != spinner.isWaiting else { return }
+        guard !isWaiting, spinner.isFocused, let first = rows.isEmpty ? nil : dataSource.snapshot().itemIdentifiers.first else {
+            spinner.isWaiting = isWaiting
+            return
+        }
+
+        moveFocus(to: first)
+        spinner.isWaiting = false
     }
 
     private func makeLayout() -> UICollectionViewCompositionalLayout {
@@ -562,12 +668,137 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         select?(source, card.index)
     }
 
+    func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first,
+              let id = dataSource.itemIdentifier(for: indexPath),
+              let card = cards[id],
+              let shape = rows[id.row]?.shape,
+              let source = sources.first(where: { $0.id == id.row })
+        else { return nil }
+
+        return menu?(source, card.index, shape)
+    }
+
+    // MARK: Focus
+
+    override var preferredFocusEnvironments: [any UIFocusEnvironment] {
+        if let wanted, let path = dataSource.indexPath(for: wanted), let cell = collectionView.cellForItem(at: path) {
+            return [cell]
+        }
+
+        return spinner.isWaiting ? [spinner] : [collectionView]
+    }
+
+    /// Where a view of the page sits: a card, or a row's heading.
+    private func place(of view: UIView?) -> GratisUIKitHomeFocus.Place? {
+        if let cell = view as? UICollectionViewCell {
+            return collectionView.indexPath(for: cell).flatMap(dataSource.itemIdentifier).map { .card($0) }
+        }
+
+        return (view as? GratisSpikeHeader)?.rowID.map { .heading(row: $0) }
+    }
+
+    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
+        guard super.shouldUpdateFocus(in: context) else { return false }
+        guard !context.focusHeading.isEmpty,
+              let previous = place(of: context.previouslyFocusedView),
+              let next = place(of: context.nextFocusedView),
+              let card = focusRules.card(
+                  for: context.focusHeading,
+                  from: previous,
+                  to: next,
+                  cards: rows[next.row]?.cards.map(\.id) ?? []
+              )
+        else { return true }
+
+        // tvOS's pick is refused before it shows, and the page gives focus to the row's own card on the next turn.
+        let before = focusUpdates
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.focusUpdates == before else { return }
+
+            self.moveFocus(to: card)
+        }
+
+        return false
+    }
+
+    /// Gives focus to a card, scrolled to first when it is not on the screen.
+    private func moveFocus(to id: GratisSpikeCard.ID) {
+        guard let path = dataSource.indexPath(for: id) else { return }
+
+        collectionView.layoutIfNeeded()
+
+        if collectionView.cellForItem(at: path) == nil {
+            collectionView.scrollToItem(at: path, at: [.centeredVertically, .centeredHorizontally], animated: false)
+            collectionView.layoutIfNeeded()
+        }
+
+        guard let cell = collectionView.cellForItem(at: path), !cell.isFocused else { return }
+
+        wanted = id
+        defer { wanted = nil }
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+
+        // The page can move focus itself only while focus is on it.
+        if !cell.isFocused {
+            UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: cell)
+        }
+    }
+
+    private func answer(_ card: GratisHomeFocusReturn.Card) {
+        let id: GratisSpikeCard.ID? = switch card {
+        case let .banner(item):
+            cards.keys.first { rows[$0.row]?.shape == .banner && $0.item == AnyHashable(item) }
+        case let .poster(item, row):
+            cards.keys.first { rows[$0.row]?.shape != .banner && $0.item == AnyHashable(item) && (row == nil || $0.row == row) }
+        }
+
+        guard let id else { return }
+
+        moveFocus(to: id)
+    }
+
+    /// The card as focus return knows it.
+    private func returnCard(for id: GratisSpikeCard.ID) -> GratisHomeFocusReturn.Card? {
+        if let item = id.item.base as? AnyPoster.ID {
+            .poster(item, row: id.row)
+        } else if let item = id.item.base as? String {
+            .banner(item)
+        } else {
+            nil
+        }
+    }
+
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
 
+        focusUpdates += 1
+
+        // The card left can be gone from the page by now, so it is remembered, not looked up.
+        if let card = focusedCard.flatMap(returnCard) {
+            GratisHomeFocusReturn.shared.lost(card)
+        }
+
+        focusedCard = nil
+
+        if case let .card(id) = place(of: context.nextFocusedView) {
+            focusedCard = id
+            focusRules.took(id)
+
+            if let card = returnCard(for: id) {
+                GratisHomeFocusReturn.shared.took(card, title: cards[id]?.title ?? "")
+            }
+        }
+
         let next = context.nextFocusedView
-        let onPage = next?.isDescendant(of: collectionView) ?? false
-        let onCard = onPage && next is UICollectionViewCell
+        let onCard = next is UICollectionViewCell && next?.isDescendant(of: collectionView) == true
+        let onPage = next?.isDescendant(of: view) ?? false
 
         guard onCard != isFocusOnCard || onPage != isFocusOnPage else { return }
 
@@ -593,6 +824,7 @@ private final class GratisSpikeHeader: UICollectionReusableView {
     private let capsule = UIView()
     private var opensLibrary = false
     private var open: (() -> Void)?
+    private(set) var rowID: String?
 
     /// Whether the heading can take focus now: the heading rule.
     var takesFocus = false {
@@ -627,8 +859,9 @@ private final class GratisSpikeHeader: UICollectionReusableView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func show(title: String, opensLibrary: Bool, takesFocus: Bool, row: Int, open: @escaping () -> Void) {
+    func show(title: String, opensLibrary: Bool, takesFocus: Bool, rowID: String, row: Int, open: @escaping () -> Void) {
         label.text = title
+        self.rowID = rowID
         self.opensLibrary = opensLibrary
         self.takesFocus = takesFocus
         self.open = open

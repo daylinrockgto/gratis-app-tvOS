@@ -92,6 +92,8 @@ extension BaseItemDto: Poster {
                 item: self,
                 posterDisplayType: displayType
             )
+            // Gratis: a debug switch shows every mark. See GratisDebugCardMarks.swift.
+            .gratisDebugMarks(for: self, displayType: displayType)
 
             PosterSelectionOverlay()
         }
