@@ -8,6 +8,7 @@
 
 #if DEBUG
 
+import BlurHashKit
 import Nuke
 import UIKit
 
@@ -27,6 +28,10 @@ final class GratisUIKitCardPicture {
 
     /// Told when the picture could not be loaded. Not told for a load that was cancelled.
     var failed: (() -> Void)?
+
+    /// How long a picture that had to be loaded takes to fade in, at a constant speed. Zero shows it at once. A
+    /// picture already in memory is shown at once whatever this is, as the SwiftUI page shows it.
+    var fadeIn: TimeInterval = 0
 
     /// Shows the picture in `imageView`. Nothing happens when that picture is already shown or loading.
     ///
@@ -77,7 +82,17 @@ final class GratisUIKitCardPicture {
                 return
             }
 
-            imageView?.image = image
+            if self.fadeIn > 0, let imageView {
+                UIView.transition(
+                    with: imageView,
+                    duration: self.fadeIn,
+                    options: [.transitionCrossDissolve, .curveLinear, .allowUserInteraction],
+                    animations: { imageView.image = image }
+                )
+            } else {
+                imageView?.image = image
+            }
+
             self.isThere?(true)
             Self.noteDecode(image, for: pixelSize)
         }
@@ -620,22 +635,24 @@ private final class MarkItem: UIView {
 
 // MARK: - Banner
 
-/// A banner card, drawn as the SwiftUI banner card (`GratisBannerCard`): the picture on ink, an ink fade on the left,
-/// the title's logo or its name, the facts in acid capitals and the start of the synopsis. With focus it grows a
-/// little, takes an acid outline and casts a shadow, as the SwiftUI card does. It plays no trailer yet.
+/// A banner card, drawn as the SwiftUI banner card (`GratisBannerCard`): the picture on ink, an ink fade on its
+/// leading side, the title's logo or its name, the facts in acid capitals and the start of the synopsis. With focus it
+/// grows a little, takes an acid outline and casts a shadow, as the SwiftUI card does. It plays no trailer yet.
+///
+/// The fade, the logo and the words are on the card's left, or on its right in a right to left language.
 ///
 /// Each piece can be left out to measure it on its own, with `-GratisDebugCardOff`: `bannerLogo`, `bannerText`,
 /// `bannerFade`, `bannerOutline` and `bannerShadow`.
 final class GratisUIKitBannerCell: UICollectionViewCell {
 
-    /// Where the words sit in the SwiftUI card: 56 points in from its left edge and 44 up from its bottom, with 20
+    /// Where the words sit in the SwiftUI card: 56 points in from its leading edge and 44 up from its bottom, with 20
     /// points above the facts and 12 above the synopsis.
     private static let textLeading: CGFloat = 56
     private static let textBottom: CGFloat = 44
     private static let factsGap: CGFloat = 20
     private static let overviewGap: CGFloat = 12
 
-    /// The ink fade covers this much of the card's width, from its left edge.
+    /// The ink fade covers this much of the card's width, from its leading edge.
     private static let fadeWidth: CGFloat = 0.7
 
     /// The SwiftUI card's words: the name in title 2, bold; the facts in caption, bold, spaced by 2; the synopsis in
@@ -650,9 +667,18 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
     /// The SwiftUI card's focus animation: 0.2 s, easing out.
     private static let focusDuration: TimeInterval = 0.2
 
+    /// The SwiftUI card fades a loaded picture and a loaded logo in at a constant speed (`ImageView`'s `.linear`).
+    /// 0.35 s is SwiftUI's own length for that animation, not a number from this app.
+    private static let pictureFade: TimeInterval = 0.35
+
+    /// The size the blur hash is drawn at, as the SwiftUI page's placeholder draws it (`DefaultPlaceholderView`).
+    private static let blurSize = CGSize(width: 8, height: 8)
+
     private let shadowView = UIView()
     /// The card itself, cut to its rounded shape. The shadow sits behind it, outside the cut.
     private let cardView = UIView()
+    /// What fills the card while the picture loads: the backdrop's blur hash, as in the SwiftUI card.
+    private let blurView = UIImageView()
     private let imageView = UIImageView()
     private let fade = CAGradientLayer()
     private let logoView = UIImageView()
@@ -663,9 +689,12 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
     private let picture = GratisUIKitCardPicture()
     private let logo = GratisUIKitCardPicture()
 
-    /// The logo the card asks for, and whether it could not be loaded.
+    /// The logo the card asks for, and whether it could not be loaded or drawn.
     private var logoURL: URL?
     private var hasLogoFailed = false
+
+    /// The blur hash `blurView` shows.
+    private var blurHash: String?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -674,18 +703,19 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
         let radius = GratisBannerLayout.cornerRadius
 
         // The SwiftUI card's focused shadow: black at a half, 30 points of blur, 20 down. From one path, so it needs no
-        // buffer of its own, and shown by its view's alpha.
+        // buffer of its own, and shown by its view's alpha. The SwiftUI card's numbers are in screen points, and this
+        // layer grows with the focused card, the only time the shadow shows, so each is divided by that growth.
         shadowView.frame = contentView.bounds
         shadowView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         shadowView.layer.shadowColor = UIColor.black.cgColor
         shadowView.layer.shadowOpacity = 0.5
-        shadowView.layer.shadowRadius = 30
-        shadowView.layer.shadowOffset = CGSize(width: 0, height: 20)
+        shadowView.layer.shadowRadius = 30 / GratisBannerLayout.focusScale
+        shadowView.layer.shadowOffset = CGSize(width: 0, height: 20 / GratisBannerLayout.focusScale)
         shadowView.alpha = 0
         shadowView.isHidden = piecesOff.contains("bannerShadow")
         contentView.addSubview(shadowView)
 
-        // Ink shows while the picture loads and when it cannot be loaded.
+        // Ink shows when the picture cannot be loaded, and while it loads when the server sent no blur hash for it.
         cardView.frame = contentView.bounds
         cardView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         cardView.backgroundColor = .gratisInk
@@ -694,13 +724,28 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
         cardView.clipsToBounds = true
         contentView.addSubview(cardView)
 
+        // The blur hash fills the card under the picture, which fades in over it. A picture that cannot be loaded
+        // leaves plain ink, as in the SwiftUI card.
+        blurView.frame = cardView.bounds
+        blurView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        blurView.contentMode = .scaleAspectFill
+        cardView.addSubview(blurView)
+
+        picture.fadeIn = Self.pictureFade
+        picture.isThere = { [weak self] isThere in
+            if !isThere {
+                self?.blurView.isHidden = false
+            }
+        }
+        picture.failed = { [weak self] in self?.blurView.isHidden = true }
+
         imageView.frame = cardView.bounds
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         imageView.contentMode = .scaleAspectFill
         cardView.addSubview(imageView)
 
-        // Ink on the left so the logo and the words read on any picture: 95 percent at the card's edge, 70 percent
-        // half way along, clear at its end.
+        // Ink under the logo and the words so they read on any picture: 95 percent at the card's leading edge, 70
+        // percent half way along, clear at its end. Its side and its direction are set when the card is laid out.
         let ink = UIColor.gratisInk
         fade.colors = [
             ink.withAlphaComponent(0.95).cgColor,
@@ -708,8 +753,6 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
             ink.withAlphaComponent(0).cgColor,
         ]
         fade.locations = [0, 0.5, 1]
-        fade.startPoint = CGPoint(x: 0, y: 0.5)
-        fade.endPoint = CGPoint(x: 1, y: 0.5)
         fade.isHidden = piecesOff.contains("bannerFade")
         cardView.layer.addSublayer(fade)
 
@@ -719,7 +762,19 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
 
         // The logo's place follows its shape, so the card is laid out again when it arrives. The name takes the place
         // of a logo that could not be loaded.
-        logo.isThere = { [weak self] _ in self?.setNeedsLayout() }
+        logo.fadeIn = Self.pictureFade
+        logo.isThere = { [weak self] isThere in
+            guard let self else { return }
+
+            // An SVG logo comes out of the app's decoder as a picture with no size, which an image view cannot draw.
+            // The name takes its place, as for a logo that could not be loaded.
+            if isThere, let size = self.logoView.image?.size, size.width <= 0 || size.height <= 0 {
+                self.hasLogoFailed = true
+                self.showWords()
+            }
+
+            self.setNeedsLayout()
+        }
         logo.failed = { [weak self] in
             self?.hasLogoFailed = true
             self?.showWords()
@@ -773,25 +828,38 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
 
         shadowView.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: GratisBannerLayout.cornerRadius).cgPath
 
+        // The SwiftUI card puts the fade, the logo and the words on its leading side. Every frame below is worked out
+        // from the left and turned to the right in a right to left language. The words need no more than that: a
+        // label's own alignment follows the language.
+        let isRightToLeft = effectiveUserInterfaceLayoutDirection == .rightToLeft
+
+        func placed(_ frame: CGRect) -> CGRect {
+            guard isRightToLeft else { return frame }
+
+            return CGRect(x: bounds.width - frame.maxX, y: frame.minY, width: frame.width, height: frame.height)
+        }
+
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        fade.frame = CGRect(x: 0, y: 0, width: bounds.width * Self.fadeWidth, height: bounds.height)
+        fade.frame = placed(CGRect(x: 0, y: 0, width: bounds.width * Self.fadeWidth, height: bounds.height))
+        fade.startPoint = CGPoint(x: isRightToLeft ? 1 : 0, y: 0.5)
+        fade.endPoint = CGPoint(x: isRightToLeft ? 0 : 1, y: 0.5)
         CATransaction.commit()
 
-        // The words are placed from the bottom up, as the SwiftUI card's column is pinned to the card's bottom left
-        // and grows upward: the synopsis, the facts above it, and the logo or the name on top.
+        // The words are placed from the bottom up, as the SwiftUI card's column is pinned to the card's bottom
+        // leading corner and grows upward: the synopsis, the facts above it, and the logo or the name on top.
         let left = Self.textLeading
         let width = GratisBannerLayout.textWidth
         var bottom = bounds.height - Self.textBottom
 
         if overviewLabel.text?.isEmpty == false {
             let overviewHeight = Self.height(of: overviewLabel, width: width)
-            overviewLabel.frame = CGRect(x: left, y: bottom - overviewHeight, width: width, height: overviewHeight)
+            overviewLabel.frame = placed(CGRect(x: left, y: bottom - overviewHeight, width: width, height: overviewHeight))
             bottom -= overviewHeight + Self.overviewGap
         }
 
         let factsHeight = Self.height(of: factsLabel, width: width)
-        factsLabel.frame = CGRect(x: left, y: bottom - factsHeight, width: width, height: factsHeight)
+        factsLabel.frame = placed(CGRect(x: left, y: bottom - factsHeight, width: width, height: factsHeight))
         bottom -= factsHeight + Self.factsGap
 
         // A title without a logo has its name across the column. The name that stands in for a logo keeps to the
@@ -799,22 +867,28 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
         let box = GratisBannerLayout.logoSize
         let nameWidth = logoURL == nil ? width : box.width
         let nameHeight = Self.height(of: nameLabel, width: nameWidth)
-        nameLabel.frame = CGRect(x: left, y: bottom - nameHeight, width: nameWidth, height: nameHeight)
+        nameLabel.frame = placed(CGRect(x: left, y: bottom - nameHeight, width: nameWidth, height: nameHeight))
 
-        // The logo is as large as fits its box, and sits on the box's bottom left.
+        // The logo is as large as fits its box, and sits on the box's bottom leading corner.
         if let size = logoView.image?.size, size.width > 0, size.height > 0 {
             let scale = min(box.width / size.width, box.height / size.height)
             let fitted = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
-            logoView.frame = CGRect(x: left, y: bottom - fitted.height, width: fitted.width, height: fitted.height)
+            logoView.frame = placed(CGRect(x: left, y: bottom - fitted.height, width: fitted.width, height: fitted.height))
         }
     }
 
     func show(_ card: GratisSpikeCard, row: Int) {
         accessibilityLabel = card.title
         accessibilityIdentifier = "gratis-uikit-card-\(row)"
-        picture.show(card.imageURL, pixelSize: card.pixelSize, in: imageView)
 
         let banner = card.banner
+
+        if banner?.blurHash != blurHash {
+            blurHash = banner?.blurHash
+            blurView.image = blurHash.flatMap { UIImage(blurHash: $0, size: Self.blurSize) }
+        }
+
+        picture.show(card.imageURL, pixelSize: card.pixelSize, in: imageView)
 
         if banner?.logoURL != logoURL {
             logoURL = banner?.logoURL
@@ -841,7 +915,8 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
         setNeedsLayout()
     }
 
-    /// Which words show. The name is there for a title without a logo, and for a logo that could not be loaded.
+    /// Which words show. The name is there for a title without a logo, and for a logo that could not be loaded or
+    /// drawn.
     private func showWords() {
         let isOff = GratisUIKitHomeCardCell.piecesOff.contains("bannerText")
 
@@ -855,14 +930,26 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
 
         picture.reset()
         imageView.image = nil
+        blurView.image = nil
+        blurHash = nil
         logo.reset()
         logoView.image = nil
         logoURL = nil
         hasLogoFailed = false
+        nameLabel.text = nil
+        factsLabel.attributedText = nil
+        overviewLabel.text = nil
 
         transform = .identity
         outline.alpha = 0
         shadowView.alpha = 0
+    }
+
+    /// The SwiftUI card's pressed look: 85 percent while Select is down, the shadow with the card, with no animation.
+    override var isHighlighted: Bool {
+        didSet {
+            contentView.alpha = isHighlighted ? 0.85 : 1
+        }
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {

@@ -149,6 +149,8 @@ struct GratisSpikeCard: Hashable {
         let facts: String
         /// The synopsis. Nil when the title has none.
         let overview: String?
+        /// The backdrop's blur hash, which fills the card while the picture loads. Nil when the server sent none.
+        let blurHash: String?
     }
 
     let id: ID
@@ -297,11 +299,19 @@ struct GratisUIKitHomeRowSource {
             let cards = banner.viewModel.items.enumerated().compactMap { index, item -> GratisSpikeCard? in
                 guard let itemID = item.id, seen.insert(itemID).inserted else { return nil }
 
+                // The picture is the backdrop and nothing else, asked for as the SwiftUI banner asks for it. A title
+                // without a backdrop shows ink, not its poster made large.
+                let backdrop = item.imageSource(
+                    .backdrop,
+                    itemID: item.id,
+                    environment: ImageSourceOptions(maxWidth: size.width)
+                )
+
                 return GratisSpikeCard(
                     id: .init(row: id, item: AnyHashable(itemID)),
                     index: index,
                     title: item.displayTitle,
-                    imageURL: item.imageSources(for: .landscape, size: .custom(width: size.width)).compactMap(\.url).first,
+                    imageURL: backdrop?.url,
                     pixelSize: size,
                     look: nil,
                     banner: GratisSpikeCard.Banner(
@@ -312,7 +322,8 @@ struct GratisUIKitHomeRowSource {
                         )?.url,
                         logoPixelSize: logoPixelSize,
                         facts: GratisBannerCard.factsLine(for: item),
-                        overview: item.overview.flatMap { $0.isEmpty ? nil : $0 }
+                        overview: item.overview.flatMap { $0.isEmpty ? nil : $0 },
+                        blurHash: backdrop?.blurHash
                     )
                 )
             }
@@ -811,8 +822,11 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         collectionView.layoutIfNeeded()
 
         if collectionView.cellForItem(at: path) == nil {
-            // A banner card rests at the left of its row, not in the middle of the screen.
-            let across: UICollectionView.ScrollPosition = rows[id.row]?.shape == .banner ? .left : .centeredHorizontally
+            // A banner card rests at the leading side of its row, not in the middle of the screen: the left, or the
+            // right in a right to left language.
+            let leading: UICollectionView.ScrollPosition =
+                collectionView.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
+            let across: UICollectionView.ScrollPosition = rows[id.row]?.shape == .banner ? leading : .centeredHorizontally
 
             collectionView.scrollToItem(at: path, at: [.centeredVertically, across], animated: false)
             collectionView.layoutIfNeeded()

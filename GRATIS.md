@@ -1768,9 +1768,26 @@ result. Each line says what the code is meant to do, and each needs a build, a c
 - Each new piece can be left out to measure it, with `-GratisDebugCardOff`: `bannerLogo`, `bannerText`, `bannerFade`,
   `bannerOutline` and `bannerShadow`.
 
-Not in the UIKit banner yet: the trailer, the pressed look, focus going to the banner when it joins late, and the debug
-remote's banner moves. Its picture still comes from the landscape picture rule, where the SwiftUI banner asks for the
-backdrop itself.
+Changed after two readings of this code against the SwiftUI card. Not built and not run either:
+
+- The picture is the backdrop alone, asked for as the SwiftUI banner asks for it. It came from the landscape picture
+  rule, which gave a title without a backdrop its upright poster made large, and a title with a wide poster that
+  poster. Such a title now shows ink, as on the SwiftUI card.
+- While the picture loads the card shows the backdrop's blur hash, and the picture and the logo fade in over 0.35 s at a
+  constant speed, as `ImageView` does. A picture already in memory shows at once. The 0.35 s is SwiftUI's own length
+  for `.linear`, from memory and not from a file here. The blur hash stays under the loaded picture.
+- A logo the server sends as SVG comes out of the app's decoder as a picture with no size, which an image view cannot
+  draw. The name takes its place. The SwiftUI card draws the SVG, so this one still differs.
+- In a right to left language the fade, the logo and the words are on the card's right, its leading side, and focus
+  return scrolls a banner card to the right of its row. That the row itself turns round is UIKit's own doing and is not
+  checked.
+- The pressed look: the card and its shadow are at 85 percent while Select is down. It depends on tvOS highlighting a
+  collection view's cell while Select is held.
+- The focused shadow's 30 and 20 points are divided by the card's growth of 1.03, so they are 30 and 20 on the screen.
+- A card taken for reuse clears its words and its blur hash as well as its pictures.
+
+Not in the UIKit banner yet: the trailer, focus going to the banner when it joins late, and the debug remote's banner
+moves.
 
 The stock rows' first row, upstream's cinematic selection on a server without the home screen plugin. Not built and not
 run either:
