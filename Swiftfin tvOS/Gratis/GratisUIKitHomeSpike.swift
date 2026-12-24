@@ -458,6 +458,10 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
 
     private let floorGuide = UIFocusGuide()
 
+    /// Room under the last row for the trial guide. A guide that touches the card in focus is switched off by UIKit, so
+    /// it sits under the cards, and the content inset takes the room back so the page rests where it did.
+    private static let floorRoom: CGFloat = fixes.contains("floor") ? 4 : 0
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -479,6 +483,8 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
                 floorGuide.bottomAnchor.constraint(equalTo: collectionView.contentLayoutGuide.bottomAnchor),
                 floorGuide.heightAnchor.constraint(equalToConstant: 2),
             ])
+            floorGuide.isEnabled = false
+            collectionView.contentInset.bottom = -Self.floorRoom
         }
 
         // Back from a title or the player, focus goes to the card it left from.
@@ -661,7 +667,7 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             section.contentInsets = .init(
                 top: shape.topInset,
                 leading: GratisBannerLayout.pageMargin,
-                bottom: isLast ? 0 : shape.bottomInset,
+                bottom: isLast ? Self.floorRoom : shape.bottomInset,
                 trailing: GratisBannerLayout.pageMargin
             )
 
@@ -816,13 +822,34 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
 
         focusedCard = nil
 
+        // The trial guide is live only while a card of the last row has focus, and points at that card.
+        if Self.fixes.contains("floor") {
+            var floorCell: UICollectionViewCell?
+
+            if let cell = context.nextFocusedView as? UICollectionViewCell,
+               let path = collectionView.indexPath(for: cell),
+               path.section + 1 == collectionView.numberOfSections {
+                floorCell = cell
+            }
+
+            if floorCell != nil, !floorGuide.isEnabled {
+                GratisDebugFocusLog.note(
+                    "floor guide \(floorGuide.layoutFrame), content height \(collectionView.contentSize.height)"
+                )
+            }
+
+            floorGuide.isEnabled = floorCell != nil
+
+            if let floorCell {
+                floorGuide.preferredFocusEnvironments = [floorCell]
+            } else {
+                floorGuide.preferredFocusEnvironments = []
+            }
+        }
+
         if case let .card(id) = place(of: context.nextFocusedView) {
             focusedCard = id
             focusRules.took(id)
-
-            if Self.fixes.contains("floor"), let cell = context.nextFocusedView {
-                floorGuide.preferredFocusEnvironments = [cell]
-            }
 
             if let card = returnCard(for: id) {
                 GratisHomeFocusReturn.shared.took(card, title: cards[id]?.title ?? "")
