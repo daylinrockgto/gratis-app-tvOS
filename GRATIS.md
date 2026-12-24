@@ -1743,7 +1743,7 @@ page's are too low. The difference between the two pages stands.
 Still different from the SwiftUI page, for the banner's day: the banner has no logo, text or acid outline, and its
 focused card stops 192 points from the left edge after a press right, where the SwiftUI page's stops at 36.
 
-### Day 4, the banner (2026-12-24)
+### Day 4, the banner and the stock rows' first row (2026-12-24)
 
 **Not built and not run.** At this commit day 4's code has NOT been built, has NOT run in the Simulator and has NOT
 been checked on the Apple TV. Builds were locked while another job recorded on the Apple TV, so the code was written by
@@ -1771,6 +1771,22 @@ result. Each line says what the code is meant to do, and each needs a build, a c
 Not in the UIKit banner yet: the trailer, the pressed look, focus going to the banner when it joins late, and the debug
 remote's banner moves. Its picture still comes from the landscape picture rule, where the SwiftUI banner asks for the
 backdrop itself.
+
+The stock rows' first row, upstream's cinematic selection on a server without the home screen plugin. Not built and not
+run either:
+
+- Down from it is meant to stop on the next row's heading, as day 3 found on the SwiftUI page. `GratisUIKitHomeFocus`
+  leaves tvOS's pick alone for that one press, where every other Down is sent past a heading to the row's card. It
+  holds only if tvOS itself picks the heading. If tvOS picks a card there, the page has to hand focus to the heading,
+  which it cannot do yet: it can only ask for a card.
+- Its backdrop and logo are not done. They are more than this step and need two decisions first. What they take: one
+  view of the page's own under the collection view, with two pictures to cross-fade (0.35 s, after focus has rested
+  0.5 s), the darkening from half way down and the fade out at the bottom, and the logo at 100 points high or the title
+  in its place, moved with the page's scroll and told the card in focus. Each card of the row needs its backdrop, its
+  logo (an episode's is its series') and its title, and upstream's rule for the logo is private to its file. The row
+  needs insets of its own, so its cards sit low on the first screen with the next heading just on it. To decide: the
+  size the backdrop is decoded at (the SwiftUI page takes the picture at full size, the UIKit banner at 1600 across),
+  and what Down does once the row is that tall.
 
 ## Release readiness
 

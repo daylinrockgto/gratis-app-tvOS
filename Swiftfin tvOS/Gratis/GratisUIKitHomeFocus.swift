@@ -52,7 +52,15 @@ final class GratisUIKitHomeFocus {
     ///
     /// - Parameters:
     ///   - cards: the cards of the row being entered, in order.
-    func card(for heading: UIFocusHeading, from previous: Place, to next: Place, cards: [GratisSpikeCard.ID]) -> GratisSpikeCard.ID? {
+    ///   - fromSelection: the press leaves upstream's cinematic selection, the first row of a server without the home
+    ///     screen plugin.
+    func card(
+        for heading: UIFocusHeading,
+        from previous: Place,
+        to next: Place,
+        cards: [GratisSpikeCard.ID],
+        fromSelection: Bool
+    ) -> GratisSpikeCard.ID? {
         guard heading.contains(.up) || heading.contains(.down) else { return nil }
 
         // Within a row: a card to its neighbour, or up from a card to the row's own heading.
@@ -62,6 +70,13 @@ final class GratisUIKitHomeFocus {
 
         // Going up, a row's heading comes after its cards, and tvOS finds it by itself.
         if next.isHeading, heading.contains(.up) {
+            return nil
+        }
+
+        // Down from upstream's cinematic selection stops on the next row's heading, where every other Down goes past
+        // one. Read from the SwiftUI page's focus report on the Apple TV on 2026-12-23, with the stock rows. This
+        // leaves tvOS's pick alone, so it holds only when tvOS itself picks the heading.
+        if next.isHeading, heading.contains(.down), fromSelection {
             return nil
         }
 

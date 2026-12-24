@@ -230,6 +230,8 @@ struct GratisSpikeRow {
     let opensLibrary: Bool
     let shape: Shape
     let cards: [GratisSpikeCard]
+    /// Upstream's cinematic selection. Down from it stops on the next row's heading (`GratisUIKitHomeFocus`).
+    var isSelection = false
 }
 
 /// A row the UIKit page draws: the banner, or a row of cards read through `GratisHomeCardRow`.
@@ -242,7 +244,7 @@ struct GratisUIKitHomeRowSource {
         case cards(any GratisHomeCardRow)
         /// Upstream's cinematic selection, the first group of a server without the home screen plugin: the resume
         /// items, or the latest when nothing is resumed. Drawn as a row of landscape cards for now, without its
-        /// backdrop and logo.
+        /// backdrop and logo. Down from it stops on the next row's heading, as on the SwiftUI page.
         case selection(CinematicSelectionContentGroupViewModel)
     }
 
@@ -368,7 +370,7 @@ struct GratisUIKitHomeRowSource {
                 )
             }
 
-            return GratisSpikeRow(id: id, title: nil, opensLibrary: false, shape: .landscape, cards: cards)
+            return GratisSpikeRow(id: id, title: nil, opensLibrary: false, shape: .landscape, cards: cards, isSelection: true)
         }
     }
 
@@ -785,7 +787,8 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
                   for: context.focusHeading,
                   from: previous,
                   to: next,
-                  cards: rows[next.row]?.cards.map(\.id) ?? []
+                  cards: rows[next.row]?.cards.map(\.id) ?? [],
+                  fromSelection: rows[previous.row]?.isSelection ?? false
               )
         else { return true }
 
