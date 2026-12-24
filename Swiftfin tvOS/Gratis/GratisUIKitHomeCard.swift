@@ -136,7 +136,8 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
     private var isLandscape = true
 
     /// Pieces of the look left out, to measure each on its own: `-GratisDebugCardOff` with a comma list of
-    /// `shadow`, `focus` (tvOS's focused look), `clip` (the overlay's rounded clip), `marks` and `labels`.
+    /// `shadow`, `focus` (tvOS's focused look), `mask` (that look cut to the picture's own shape), `clip` (the
+    /// overlay's rounded clip), `edge` (the hairline), `marks` and `labels`.
     private static let piecesOff = Set(
         (UserDefaults.standard.string(forKey: "GratisDebugCardOff") ?? "")
             .split(separator: ",")
@@ -192,7 +193,9 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
 
         shadowView.isHidden = Self.piecesOff.contains("shadow")
         imageView.adjustsImageWhenAncestorFocused = !Self.piecesOff.contains("focus")
+        imageView.masksFocusEffectToContents = !Self.piecesOff.contains("mask")
         overlay.layer.masksToBounds = !Self.piecesOff.contains("clip")
+        edge.isHidden = Self.piecesOff.contains("edge")
         marks.isHidden = Self.piecesOff.contains("marks")
         titleLabel.isHidden = Self.piecesOff.contains("labels")
 
