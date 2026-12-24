@@ -1755,7 +1755,9 @@ does. What was checked on the Apple TV, and what was not, is listed after them.
   (`GratisBannerLayout`): ink behind the picture, the 20 point corner, the ink fade over the left 70 percent, the
   title's logo in its 600 by 190 box or its name, the facts in acid capitals and three lines of synopsis, in a column
   800 points wide that sits 56 points in and 44 up. The facts line is the SwiftUI card's own
-  (`GratisBannerCard.factsLine`).
+  (`GratisBannerCard.factsLine`). That is day 4's one change outside the debug only files: 6 lines of
+  `GratisBannerContentGroup.swift`, which ships, where the SwiftUI card's facts line moved into a static function
+  that both cards call, with the same body.
 - With focus the card grows to 1.03, takes the 6 point acid outline inside its edge and casts the SwiftUI card's shadow
   (black at a half, 30 points of blur, 20 down), together in 0.2 s, easing out. The shadow is one layer with a path.
 - The logo loads the way the cells load pictures (`GratisUIKitCardPicture`), decoded to fit its box and cancelled on
@@ -1835,8 +1837,9 @@ range of the runs.
 | S2 | 68.4 (36.7 to 89.4) | 13.9 (0.0 to 27.3) |
 
 The UIKit page is over Apple's warning level of 5 in both, and over the critical level of 10 taken all together. Its
-hitches are single late refreshes of 16.7 ms, 8 in the three S1 runs, so one hitch more or less moves a three run
-figure by about 5.
+hitches are late refreshes of 16.7 ms: 8 hitches in the three S1 runs, seven of one refresh and one of two. One hitch
+more or less moves a single run's figure by about 5 and S1's three run figure by 1.6, so the range of the runs says
+more than the mean. The figures sum whole milliseconds a second, so they read up to 0.3 high.
 
 Where they are: 21 runs with Down held have 39 hitches, 9 of them 0.54 to 1.04 s after the press (one at 1.56 s) and
 30 in the last 0.45 s of the scroll. None between.
@@ -1845,11 +1848,13 @@ Where they are: 21 runs with Down held have 39 hitches, 9 of them 0.54 to 1.04 s
   `-GratisDebugCardOff focus` three runs have no hitch at the end and 1.8 ms a moving second in all, and offscreen
   passes stay at 1 where they otherwise go to 3 as focus settles and to 4 or 5 by the end. These hitches come with
   Down released as well (a 2.2 s hold), so they are not the focus search.
-- The start, 9 of 39: the main thread stalls at the second and third focus move, most of it in tvOS's focus search.
+- The start, 9 of 39: 6 follow a main thread stall, most of it in tvOS's focus search (5 at the second and third
+  focus move, one at 1.56 s), and 3 are one heavy frame about a second in (render 26 to 28 ms, 5 offscreen passes).
   One Time Profiler run puts the focus engine at 45.6 percent of the main thread while the page moves, pictures set
-  on the main thread at 19.4 and new cells at 11.0. Counted alone these hitches are 2.1 ms a moving second.
-- A reading of the code had ranked new rows arriving first. The profile does not bear that out: making cells is
-  under 2 percent of the main thread.
+  on the main thread at 19.4 and the work for new cells (reuse, configure, layout) at 11.0. Counted alone these
+  hitches are 2.1 ms a moving second.
+- A reading of the code had ranked new rows arriving first. The profile does not bear that out: the work for new
+  cells is third, and creating the cells themselves (their init) is under 2 percent of the main thread.
 
 Trials, none of them kept:
 
@@ -1859,18 +1864,20 @@ Trials, none of them kept:
   scroll's tail from about 15 to 9 ms a repeat, but the hitches did not change: 9 in 3 runs, 6 at the end. It is
   removed.
 - The picture without its transparent corners (`-GratisDebugCardOff corners`, alone and with `mask`): no change in
-  passes or hitches (10 and 8 in 3 runs), and a capture of the card is the same with it and without, since tvOS
-  rounds its layered picture itself. Whether tvOS took the picture as opaque was not checked. The switch stays for
-  measuring.
+  passes or hitches (10 and 8 in 3 runs), and a capture of the card is the same with it and without. That fits
+  tvOS rounding its layered picture itself, and it also fits the switch not reaching tvOS: whether tvOS took the
+  picture as opaque was not checked. The switch stays for measuring.
 - Day 4's banner did not change S1: 15.3 (4.8 to 21.3).
 
 One thing that does help, measured with two pieces switched off and not built as a fix: with the card's shadow and
 the overlay's rounded clip both off (`-GratisDebugCardOff shadow,clip`), 7 runs give 3.7 ms a moving second (0.0 to
 13.6, 5 of the 7 with no hitch), against 15.2 (5.1 to 25.9) in 4 runs as built alternating with them. Over all 10
 runs with both off it is 4.0, and 7 of the 10 have no hitch. The offscreen passes at the end are the same as built.
-What differs is the render time, 7.0 to 7.7 ms a frame against 7.9 to 8.4. So the frames at the end miss by about a
-millisecond, and taking that much off elsewhere keeps most of them under a refresh. Neither piece does it alone: the
-shadow off alone is 22.3 and the clip off alone 16.9 in 3 runs each, every run with a hitch at the end. With both
+The mean render time is lower, 7.0 to 7.7 ms a frame in six of the seven runs against 7.9 to 8.4 as built (the
+seventh reads 3.7, not explained). Neither piece does it alone: the shadow off alone is 22.3 and the clip off alone
+16.9 in 3 runs each, every run with a hitch at the end. Why it takes both is not shown: the mean render time does
+not separate the runs that hitch from the ones that do not, so that the frames at the end miss by a small margin is
+a reading, not a measurement. With both
 off the cards have no shadow and the marks are not cut to the picture's corners, so this is not a look to ship.
 
 Not explained: on the day 4 builds the runs with the shadow and clip on have 14 hitches at the start in 16 runs,
@@ -1879,7 +1886,8 @@ banner's new layers.
 
 To decide, for the hitches at the end: draw the card's shadow once as a picture and cut the marks to shape in place
 of the overlay's clip, which keeps tvOS's focused look, or give the card a look of the page's own, a scale and a
-shadow, which ends them (1.8) and loses the tilt and the sheen.
+shadow, which loses the tilt and the sheen. With tvOS's look off and nothing in its place the hitches at the end
+were gone (1.8). The page's own look is not built or measured.
 
 ## Release readiness
 
