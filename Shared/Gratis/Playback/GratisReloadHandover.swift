@@ -25,7 +25,9 @@ import MPVUI
 /// stream is ready, MPV stops waiting and loads it, again in one turn.
 ///
 /// The address is a port on this device that takes the connection and never answers. MPV gives up on it after its
-/// network timeout, 60 s, and the library then drops its request as it did before.
+/// network timeout, 60 s, and the library then drops its request as it did before. A held stream is released to MPV
+/// 15 s after its hold began (`GratisHoldLimit`), so MPV waits here for 30 s at most across a step down and its extra
+/// step, unless the server has not answered the request for the stream itself.
 final class GratisWaitingAddress {
 
     let url: URL

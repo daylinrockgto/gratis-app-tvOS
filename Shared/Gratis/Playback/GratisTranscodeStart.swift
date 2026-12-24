@@ -38,6 +38,10 @@ import MPVUI
 /// (`hold`, `GratisHeldSegment`): it times the segment as it arrives, and MPV opens the copy only once the segment is in,
 /// from a file beside the copy.
 ///
+/// A hold has a limit (`GratisHoldLimit`). At the limit Smart Maximum calls `releaseHold`, and MPV is given the stream
+/// at once, as it is given any other: the copy with the segment at the server when the playlists are read, and the
+/// server's own playlist when they are not.
+///
 /// MPV reads the copy with its cache on. A local playlist does not count as a network stream, so with the cache on
 /// automatic MPV read only 1 s ahead (seen on the Apple TV on 2026-12-22), too little for a link only just fast enough.
 @MainActor
@@ -72,6 +76,27 @@ enum GratisTranscodeStart {
     /// Set by Smart Maximum for the load that follows a stall's step down, and used by that load only.
     static var hold: GratisHeldSegment.Hold?
 
+    /// What a hold was waiting for when it was released.
+    enum Released {
+
+        /// The stream's address: the server has not answered the request for the stream yet. That load goes on without
+        /// a hold, and MPV is given the stream when the address is in.
+        case address
+        /// The playlists or the first segment. They are given up, and MPV is given the stream at once.
+        case stream
+    }
+
+    /// The held load being prepared.
+    private struct Held {
+
+        let id: UUID
+        /// Reads the playlists, waits for the first segment and writes the copy.
+        let work: Task<Built?, Error>
+        var isReleased = false
+    }
+
+    private static var held: Held?
+
     private static var lists: [URL: List] = [:]
     private static var playersWithListOptions: Set<ObjectIdentifier> = []
 
@@ -96,12 +121,24 @@ enum GratisTranscodeStart {
 
         let logger = Logger.swiftfin()
         let began = ContinuousClock.now
+        let load = UUID()
+
+        defer {
+            if held?.id == load {
+                held = nil
+            }
+        }
 
         do {
             let directory = try directory()
             let work = Task.detached(priority: .userInitiated) {
-                try await build(master: url, start: start / .seconds(1), directory: directory, hold: hold)
+                try await build(master: url, start: start / .seconds(1), directory: directory, hold: hold, load: load)
             }
+
+            if hold != nil {
+                held = Held(id: load, work: work)
+            }
+
             let built = try await withTaskCancellationHandler {
                 try await work.value
             } onCancel: {
@@ -121,6 +158,13 @@ enum GratisTranscodeStart {
                 held: built.held
             )
 
+            if built.wasReleased {
+                logger.notice(
+                    "Transcode start: list from segment \(built.segment) at \(seconds(.seconds(built.listStart))) s for a start at \(seconds(start)) s. The hold was released before segment \(built.segment) was in, so MPV reads it from the server. Playlists read in \(seconds(built.playlists)) s, \(seconds(began.duration(to: .now))) s in all"
+                )
+                return
+            }
+
             logger.notice(
                 "Transcode start: list from segment \(built.segment) at \(seconds(.seconds(built.listStart))) s for a start at \(seconds(start)) s. Playlists read in \(seconds(built.playlists)) s, the server answered segment \(built.segment) in \(seconds(built.answer)) s (asked while the playlist was read), \(seconds(began.duration(to: .now))) s in all"
             )
@@ -135,10 +179,49 @@ enum GratisTranscodeStart {
         } catch is GratisHeldSegment.Superseded {
             logger.notice("Transcode start: given up after \(seconds(began.duration(to: .now))) s, a lower quality takes its place")
         } catch {
-            logger.notice(
-                "Transcode start: not prepared (\(describe(error))) after \(seconds(began.duration(to: .now))) s, MPV opens the server's playlist"
-            )
+            if !Task.isCancelled, wasReleased(load) {
+                logger.notice(
+                    "Transcode start: the hold was released after \(seconds(began.duration(to: .now))) s, before the playlists were read. MPV opens the server's playlist"
+                )
+            } else {
+                logger.notice(
+                    "Transcode start: not prepared (\(describe(error))) after \(seconds(began.duration(to: .now))) s, MPV opens the server's playlist"
+                )
+            }
         }
+    }
+
+    /// A load is held: its hold waits for the stream's address, or its playlists or first segment are on their way.
+    static var isHolding: Bool {
+        hold != nil || held?.isReleased == false
+    }
+
+    /// Ends the hold of the load in hand at its limit (`GratisHoldLimit`), and says what it was waiting for. Nil when
+    /// nothing is held: the first segment is in, or the load was never held.
+    ///
+    /// A load that is being prepared gives up what it waits for, so `prepare` returns at once and MPV is given the
+    /// stream in the same way as any other. With the playlists read, that is the copy with its first segment at the
+    /// server, as for a segment that could not be held. When the server has answered the app's request for that
+    /// segment, its transcode runs there and its init is written, so nothing starts again. When it has not, MPV's
+    /// request for the init can start the transcode at the beginning, and its request for the segment then starts it
+    /// again there. While the playlists are still on their way MPV gets the server's own playlist, as for a copy that
+    /// could not be prepared, which starts the server's transcode twice.
+    static func releaseHold() -> Released? {
+        if hold != nil {
+            hold = nil
+            return .address
+        }
+
+        guard let load = held, !load.isReleased else { return nil }
+
+        held?.isReleased = true
+        load.work.cancel()
+
+        return .stream
+    }
+
+    private static func wasReleased(_ load: UUID) -> Bool {
+        held?.id == load && held?.isReleased == true
     }
 
     /// What MPV opens for `item`: the copy prepared for it, or the server's address. Sets the two MPV options the copy
@@ -181,6 +264,8 @@ enum GratisTranscodeStart {
         let answer: Duration
         let firstSegments: [Double]
         let held: GratisHeldSegment.Arrived?
+        /// The hold's limit came before the first segment was in. The copy lists it at the server.
+        let wasReleased: Bool
     }
 
     /// The server's answer to the request that starts the transcode, and the segment itself when the stream is held.
@@ -189,6 +274,8 @@ enum GratisTranscodeStart {
         let after: Duration
         var file: String?
         var held: GratisHeldSegment.Arrived?
+        /// The hold's limit ended the wait for the answer.
+        var wasReleased = false
     }
 
     private struct Segment {
@@ -215,7 +302,8 @@ enum GratisTranscodeStart {
         master: URL,
         start: Double,
         directory: URL,
-        hold: GratisHeldSegment.Hold?
+        hold: GratisHeldSegment.Hold?,
+        load: UUID
     ) async throws -> Built? {
         let began = ContinuousClock.now
         let masterText = try await text(master)
@@ -294,11 +382,7 @@ enum GratisTranscodeStart {
         guard let index, let answer else { throw Failure.noSegments }
 
         // The one request that starts the transcode, at the start's segment, made while the playlist was read.
-        let answered = try await withTaskCancellationHandler {
-            try await answer.value
-        } onCancel: {
-            answer.cancel()
-        }
+        let answered = try await answerOrRelease(answer, load: load)
 
         var copy: [String] = []
         copy.reserveCapacity(header.count + 2 * (segments.count - index) + 1)
@@ -335,8 +419,27 @@ enum GratisTranscodeStart {
             playlists: playlists,
             answer: answered.after,
             firstSegments: segments[index...].prefix(2).map(\.duration),
-            held: answered.held
+            held: answered.held,
+            wasReleased: answered.wasReleased
         )
+    }
+
+    /// Waits for the server's answer to the request that starts the transcode. When the hold's limit ends the wait
+    /// (`releaseHold`), the copy is written all the same, with the segment at the server: MPV reads it itself.
+    private nonisolated static func answerOrRelease(_ answer: Task<Answer, Error>, load: UUID) async throws -> Answer {
+        do {
+            return try await withTaskCancellationHandler {
+                try await answer.value
+            } onCancel: {
+                answer.cancel()
+            }
+        } catch let error as GratisHeldSegment.Superseded {
+            throw error
+        } catch {
+            guard await wasReleased(load) else { throw error }
+
+            return Answer(after: .zero, wasReleased: true)
+        }
     }
 
     /// Asks for the segment at `url`, which starts the transcode there. Jellyfin answers once the segment is written,

@@ -10,6 +10,9 @@ import Foundation
 
 /// Downloads the first segment of the stream that follows a stall's step down, while MPV opens nothing yet, and times it
 /// as it arrives. The rule is `GratisFirstSegment`; `GratisTranscodeStart` gives MPV the file.
+///
+/// The download has no limit on how long it takes, only the request's 30 s without data. The hold has one
+/// (`GratisHoldLimit`): when it comes, `GratisTranscodeStart` cancels the download and MPV reads the segment itself.
 enum GratisHeldSegment {
 
     /// What to do when the segment is too slow. Called once, at the segment's deadline. True when another load takes

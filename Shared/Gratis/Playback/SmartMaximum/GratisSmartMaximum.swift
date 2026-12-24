@@ -32,13 +32,17 @@ import Observation
 /// The second segment is timed from MPV's cache (`GratisReloadCheck`). One that is not in once 90 percent of its play
 /// time has passed takes the next step at that moment, once per stall. The stream after the extra step is held too, and
 /// is the one that plays.
+///
+/// A hold has a limit (`GratisHoldLimit`). A stream whose first segment is not in 15 s after its hold began is released:
+/// MPV is given the stream as it is given any other, the note comes down, and the player's own loading state and its own
+/// error take over. No step is taken for a released stream.
 @MainActor
 @Observable
 final class GratisSmartMaximum {
 
     /// Goes up by one at each step down.
     private(set) var stepDowns = 0
-    /// True from a step down until the final stream plays, 20 s at most from the last step.
+    /// True from a step down until the final stream plays, 20 s at most from the last step, or until a hold is released.
     private(set) var isAdjusting = false
     /// The step the note is up for. The player shows its note while it is not nil, and again when it changes.
     var adjustingStep: Int? {
@@ -85,6 +89,15 @@ final class GratisSmartMaximum {
     /// A step down is about to load its new stream, which is held.
     @ObservationIgnored
     private var isHoldDue = false
+    /// The limit on the hold of the load in hand, from the hold's start until the next hold. See `GratisHoldLimit`.
+    @ObservationIgnored
+    private var holdLimit: GratisHoldLimit?
+    /// Looks at the limit when it is due.
+    @ObservationIgnored
+    private var holdLimitTimer: Task<Void, Never>?
+    /// When this stall's first hold began, for the hold of the stream after its extra step.
+    @ObservationIgnored
+    private var stallHoldBegan: TimeInterval?
     /// MPV's last cache report: the end of the cached media on the title's clock, and the bytes in the cache.
     @ObservationIgnored
     private var lastCache: (end: Double?, bytes: Int64?) = (nil, nil)
@@ -139,15 +152,29 @@ final class GratisSmartMaximum {
         reloadTick = nil
         lastCache = (nil, nil)
         endHeldStart()
-        GratisTranscodeStart.hold = isHoldDue ? hold(stallBegan: reloadCheckPending) : nil
+        // The last load's hold is over, whatever came of it.
+        endHoldLimit()
+
+        // Only MPV's load is held (the resolver prepares a held start for MPV alone), so only MPV's gets the limit.
+        if isHoldDue, session.player is MPVMediaPlayer {
+            let began = beginHoldLimit(isFirstOfStall: reloadCheckPending != nil)
+            GratisTranscodeStart.hold = hold(stallBegan: reloadCheckPending, began: began)
+        } else {
+            GratisTranscodeStart.hold = nil
+        }
+
         isHoldDue = false
     }
 
     /// Holds the load that just began until its first segment is in. With `stallBegan`, a segment that is too slow takes
     /// the extra step. Without, the extra step has been taken for this stall and this stream is the one that plays.
-    private func hold(stallBegan: TimeInterval?) -> GratisHeldSegment.Hold {
+    /// `began` is when the hold began, which names it.
+    private func hold(stallBegan: TimeInterval?, began: TimeInterval) -> GratisHeldSegment.Hold {
         GratisHeldSegment.Hold { [weak self] film, verdict in
             guard let self, let session, case let .tooSlow(seconds, bitsPerSecond, ceiling) = verdict else { return false }
+
+            // A hold that was released at its limit, or that another load ended, takes no step.
+            guard holdLimit?.streamHoldBegan == began, holdLimit?.verdict == .held else { return false }
 
             let detail = """
             segment 1 of the new stream was not in \(String(format: "%.2f", seconds)) s after its first byte, \
@@ -173,6 +200,9 @@ final class GratisSmartMaximum {
     /// when a step down waits on one.
     func streamList(start: Duration?, segments: [Double], held: GratisHeldSegment.Arrived?) {
         var firstRate: Int?
+
+        // MPV has the stream: nothing is held any more.
+        endHoldLimit()
 
         if start != nil, let held {
             beginHeldStart(held: held)
@@ -274,6 +304,111 @@ final class GratisSmartMaximum {
         (session?.player as? MPVMediaPlayer)?.gratisStopsForCache(true)
     }
 
+    // MARK: - The hold's limit
+
+    /// A stream's hold begins now. Returns when, which names the hold.
+    private func beginHoldLimit(isFirstOfStall: Bool) -> TimeInterval {
+        let began = now
+
+        if isFirstOfStall || stallHoldBegan == nil {
+            stallHoldBegan = began
+        }
+
+        holdLimit = GratisHoldLimit(beganAt: began, stallHoldBegan: stallHoldBegan)
+        armHoldLimit()
+
+        return began
+    }
+
+    /// Looks at the limit when it is due.
+    private func armHoldLimit() {
+        holdLimitTimer?.cancel()
+        holdLimitTimer = nil
+
+        guard let holdLimit, holdLimit.verdict == .held else { return }
+
+        let wait = holdLimit.remaining(at: now)
+
+        holdLimitTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+
+            self.lookAtHoldLimit()
+        }
+    }
+
+    private func lookAtHoldLimit() {
+        guard var limit = holdLimit else { return }
+
+        // The segment is in and MPV is about to open the stream: nothing is held any more.
+        guard GratisTranscodeStart.isHolding else {
+            endHoldLimit()
+            return
+        }
+
+        let verdict = limit.look(at: now)
+        holdLimit = limit
+
+        switch verdict {
+        case .held:
+            // The timer woke a moment early.
+            armHoldLimit()
+
+        case let .released(seconds):
+            holdLimitTimer = nil
+            releaseHold(after: seconds)
+
+        case .ended:
+            break
+        }
+    }
+
+    /// The held stream's first segment is not in at the hold's limit. MPV is given the stream as it is given any other,
+    /// so the player's own loading state shows, and its own error if the stream never comes. The note comes down. No
+    /// step is taken, and the stream is not timed: from here it is a stream like any other.
+    private func releaseHold(after seconds: TimeInterval) {
+        guard let released = GratisTranscodeStart.releaseHold() else { return }
+
+        // The stall's extra step, if it was still to come, is not taken.
+        reloadCheckPending = nil
+
+        let next = switch released {
+        case .address: "the server has not given the stream's address yet, and the load goes on without a hold"
+        case .stream: "MPV opens the stream itself"
+        }
+        logger.notice(
+            "Smart Maximum: hold released after \(String(format: "%.1f", seconds)) s, the new stream's first segment was not in: \(next). No step down (\(engine), \(GratisNetworkLink.name))"
+        )
+
+        if holdLimit?.takesNoteDown == true, let adjusting {
+            endAdjusting(
+                """
+                Smart Maximum: note taken down at the release of the hold: \
+                \(String(format: "%.1f", now - adjusting.steppedAt)) s after the last step down, \
+                \(String(format: "%.1f", now - adjusting.stallBegan)) s after the stall began; the new stream was not playing yet
+                """
+            )
+        }
+    }
+
+    /// The hold is over before its limit: MPV has the stream, or another load took its place.
+    private func endHoldLimit() {
+        holdLimitTimer?.cancel()
+        holdLimitTimer = nil
+        holdLimit?.end()
+    }
+
+    /// The session stopped or failed: the player closes, or its error shows. Nothing is held from here, no note is up
+    /// and no timer is left running.
+    func playbackEnded() {
+        endHoldLimit()
+        endHeldStart()
+
+        if isAdjusting {
+            endAdjusting("Smart Maximum: note taken down, playback ended")
+        }
+    }
+
     func seekBegan() {
         counter.seekBegan(at: now)
         avStalled = false
@@ -318,6 +453,8 @@ final class GratisSmartMaximum {
     func observeAV(_ item: AVPlayerItem) {
         detachAV()
         avItem = item
+        // AVPlayer has the stream, and its streams are never held.
+        endHoldLimit()
 
         if reloadCheckPending != nil {
             reloadCheckPending = nil
