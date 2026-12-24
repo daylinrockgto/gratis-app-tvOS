@@ -1745,12 +1745,13 @@ focused card stops 192 points from the left edge after a press right, where the 
 
 ### Day 4, the banner and the stock rows' first row (2026-12-24)
 
-**Not built and not run.** At this commit day 4's code has NOT been built, has NOT run in the Simulator and has NOT
-been checked on the Apple TV. Builds were locked while another job recorded on the Apple TV, so the code was written by
-reading: each type it uses was read at its definition, and SwiftFormat and SwiftLint pass. Nothing in this section is a
-result. Each line says what the code is meant to do, and each needs a build, a capture and real presses before it counts.
+**Built, and looked at on the Apple TV on 2026-12-24.** The code was written by reading while builds were locked, then
+built at 194e5fd6: the Apple TV build (Release settings with DEBUG) and both Simulator schemes compiled on the first
+try. It was looked at on the Apple TV only, on the test account, with real arrow presses from the press runner through
+the focus engine, no Select and no play. The Simulator was not used to look at it. The lines below say what the code
+does. What was checked on the Apple TV, and what was not, is listed after them.
 
-- `GratisUIKitBannerCell` is meant to draw what the SwiftUI banner card draws, from the same numbers
+- `GratisUIKitBannerCell` draws what the SwiftUI banner card draws, from the same numbers
   (`GratisBannerLayout`): ink behind the picture, the 20 point corner, the ink fade over the left 70 percent, the
   title's logo in its 600 by 190 box or its name, the facts in acid capitals and three lines of synopsis, in a column
   800 points wide that sits 56 points in and 44 up. The facts line is the SwiftUI card's own
@@ -1761,14 +1762,14 @@ result. Each line says what the code is meant to do, and each needs a build, a c
   reuse. The loader now tells when a load fails, and the name takes the place of a logo that could not be loaded. The
   picture keeps its 1600 point decode.
 - The banner's row moves a card at a time (`.groupPaging`) and keeps 260 points after its last card, so that every
-  card, the first, a middle one and the last, rests with its left edge on the 60 point margin and is drawn at 36. This
-  is the part most in doubt: it depends on tvOS using the paging for a scroll that focus starts.
-  `-GratisDebugHomeFix bannerBoundary` tries UIKit's other way to stop on a card's edge. Focus return to a banner card
-  that is off the screen scrolls it to the left of its row, not to the middle.
+  card, the first, a middle one and the last, rests with its left edge on the 60 point margin and is drawn at 36. It
+  depends on tvOS using the paging for a scroll that focus starts, and on the Apple TV it does (see the checks).
+  `-GratisDebugHomeFix bannerBoundary` tries UIKit's other way to stop on a card's edge and was not needed. Focus
+  return to a banner card that is off the screen scrolls it to the left of its row, not to the middle.
 - Each new piece can be left out to measure it, with `-GratisDebugCardOff`: `bannerLogo`, `bannerText`, `bannerFade`,
   `bannerOutline` and `bannerShadow`.
 
-Changed after two readings of this code against the SwiftUI card. Not built and not run either:
+Changed after two readings of this code against the SwiftUI card. Built, and not checked one by one (see the list):
 
 - The picture is the backdrop alone, asked for as the SwiftUI banner asks for it. It came from the landscape picture
   rule, which gave a title without a backdrop its upright poster made large, and a title with a wide poster that
@@ -1789,13 +1790,13 @@ Changed after two readings of this code against the SwiftUI card. Not built and 
 Not in the UIKit banner yet: the trailer, focus going to the banner when it joins late, and the debug remote's banner
 moves.
 
-The stock rows' first row, upstream's cinematic selection on a server without the home screen plugin. Not built and not
-run either:
+The stock rows' first row, upstream's cinematic selection on a server without the home screen plugin
+(`-GratisDebugHomePluginOff YES`):
 
-- Down from it is meant to stop on the next row's heading, as day 3 found on the SwiftUI page. `GratisUIKitHomeFocus`
-  leaves tvOS's pick alone for that one press, where every other Down is sent past a heading to the row's card. It
-  holds only if tvOS itself picks the heading. If tvOS picks a card there, the page has to hand focus to the heading,
-  which it cannot do yet: it can only ask for a card.
+- Down from it stops on the next row's heading, as day 3 found on the SwiftUI page. `GratisUIKitHomeFocus` leaves
+  tvOS's pick alone for that one press, where every other Down is sent past a heading to the row's card. It holds
+  because tvOS itself picks the heading there, which it did on the Apple TV (see the checks). The page still cannot
+  hand focus to a heading itself: it can only ask for a card.
 - Its backdrop and logo are not done. They are more than this step and need two decisions first. What they take: one
   view of the page's own under the collection view, with two pictures to cross-fade (0.35 s, after focus has rested
   0.5 s), the darkening from half way down and the fade out at the bottom, and the logo at 100 points high or the title
@@ -1804,6 +1805,69 @@ run either:
   needs insets of its own, so its cards sit low on the first screen with the next heading just on it. To decide: the
   size the backdrop is decoded at (the SwiftUI page takes the picture at full size, the UIKit banner at 1600 across),
   and what Down does once the row is that tall.
+
+Checked on the Apple TV on 2026-12-24 (build 194e5fd6; focus from the accessibility tree, the look from screenshots):
+
+- The banner's resting place. At launch the first card is in focus at x 36, 1648 wide. After each of 14 presses right
+  the card in focus is at the same x 36. A fifteenth press does not move, with 15 cards. Down goes to the first row's
+  card and Up comes back to the same banner card at 36. So the first, every middle and the last card rest on the
+  margin.
+- The banner's look in three captures (first card, second, last): the logo, the facts line in acid, three lines of
+  synopsis, the ink fade and the acid outline on the card in focus, the card before as a strip at the left and the
+  next card's left part at the right, nothing after the last card. On the SwiftUI page the logo and the facts line
+  are in the same place. The SwiftUI card was playing its trailer at the time, so the synopsis was not compared.
+- The stock rows. Both pages give the same focus sequence: the first row's card at launch, Down to the heading "Next
+  Up", Down to a card of that row, Down to the row after, and three presses up end on the heading again. The UIKit
+  first row has no backdrop above it, as said above.
+
+Not checked: the look in the Simulator, a right to left language, the pressed look, a logo sent as SVG, the blur hash
+and the fade while a picture loads, and focus return scrolling a banner card back onto the screen.
+
+### Counted only while the page moves, and where the UIKit page's hitch time goes (2026-12-24)
+
+All from the Apple TV: light recordings (Hitches and Display) in one boot, real presses, the test account, 3 runs each
+unless said. The figure is the app's hitch time for each second the page is moving, all runs taken together, with the
+range of the runs.
+
+| scenario | SwiftUI page | UIKit page |
+|---|---|---|
+| S1, Down held 12 s | 694.8 ms a moving second (661.8 to 716.4) | 14.9 (9.0 to 26.3), and 13.2 over 6 runs |
+| S2 | 68.4 (36.7 to 89.4) | 13.9 (0.0 to 27.3) |
+
+The UIKit page is over Apple's warning level of 5 in both, and over the critical level of 10 taken all together. Its
+hitches are single late refreshes of 16.7 ms, 8 in the three S1 runs, so one hitch more or less moves a three run
+figure by about 5.
+
+Where they are: 21 runs with Down held have 39 hitches, 9 of them 0.54 to 1.04 s after the press (one at 1.56 s) and
+30 in the last 0.45 s of the scroll. None between.
+
+- The end, 30 of 39: tvOS's focused look, the layered picture, coming up on the card the page stops on. With
+  `-GratisDebugCardOff focus` three runs have no hitch at the end and 1.8 ms a moving second in all, and offscreen
+  passes stay at 1 where they otherwise go to 3 as focus settles and to 4 or 5 by the end. These hitches come with
+  Down released as well (a 2.2 s hold), so they are not the focus search.
+- The start, 9 of 39: the main thread stalls at the second and third focus move, most of it in tvOS's focus search.
+  One Time Profiler run puts the focus engine at 45.6 percent of the main thread while the page moves, pictures set
+  on the main thread at 19.4 and new cells at 11.0. Counted alone these hitches are 2.1 ms a moving second.
+- A reading of the code had ranked new rows arriving first. The profile does not bear that out: making cells is
+  under 2 percent of the main thread.
+
+Trials, none of them kept:
+
+- A focus guide under the last row that points at the card in focus, so that a held Down with nowhere to go ends its
+  search at once. Tied to the bottom of the content it sat at y 7,471 on a page 9,748 high and was never met. Placed
+  by hand under the card it engaged (37 focus updates onto the same card in a 6 s hold) and took the search in the
+  scroll's tail from about 15 to 9 ms a repeat, but the hitches did not change: 9 in 3 runs, 6 at the end. It is
+  removed.
+- The picture without its transparent corners (`-GratisDebugCardOff corners`, alone and with `mask`): no change in
+  passes or hitches (10 and 8 in 3 runs), and a capture of the card is the same with it and without, since tvOS
+  rounds its layered picture itself. Whether tvOS took the picture as opaque was not checked. The switch stays for
+  measuring.
+- Shadow and overlay clip off: 4.5 ms a moving second, and the lowest render time (6.9 ms a frame in all three
+  runs). Too few runs to call. Worth 7.
+- Day 4's banner did not change S1: 15.3 (4.8 to 21.3).
+
+To decide: tvOS's focused look is what costs the hitches at the end. A look of the page's own, a scale and a shadow,
+would end them and lose the tilt and the sheen.
 
 ## Release readiness
 
