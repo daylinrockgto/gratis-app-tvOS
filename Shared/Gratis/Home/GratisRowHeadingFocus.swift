@@ -6,6 +6,9 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+import Combine
+import Defaults
+import JellyfinAPI
 import SwiftUI
 
 extension EnvironmentValues {
@@ -57,6 +60,9 @@ final class GratisRowStaging {
     @MainActor
     func didDraw(_ groups: [any ContentGroup]) {
         self.groups = groups
+        #if DEBUG
+        GratisDebugCardMarks.shared.pick(from: groups)
+        #endif
 
         if rows != groups.count {
             rows = groups.count
@@ -79,6 +85,9 @@ extension View {
 }
 
 /// A row of cards on the home page, as its own model holds it now. The banner is not one.
+///
+/// Focus return reads the cards' ids from it, and the UIKit home page on Apple TV draws the row from it, so both
+/// know each card by the same id.
 @MainActor
 protocol GratisHomeCardRow {
 
@@ -87,6 +96,73 @@ protocol GratisHomeCardRow {
 
     /// The id each card is known by on the home page, in the row's order.
     var gratisCardIDs: [AnyPoster.ID] { get }
+
+    /// The row's heading.
+    var gratisRowTitle: String { get }
+
+    /// The heading is a button that opens the row's library.
+    var gratisHeadingOpensLibrary: Bool { get }
+
+    var gratisRowDisplayType: PosterDisplayType { get }
+
+    /// Tells just before the row's cards change.
+    var gratisRowChanges: AnyPublisher<Void, Never> { get }
+
+    /// The row's cards for a page that draws them itself, with each picture asked for `pixelWidth` pixels wide. In
+    /// the row's order, with the ids of `gratisCardIDs`.
+    func gratisCards(pixelWidth: Int) -> [GratisHomeRowCard]
+
+    func gratisSelectCard(at index: Int, router: Router.Wrapper, namespace: Namespace.ID)
+
+    func gratisOpenLibrary(router: Router.Wrapper)
+
+    /// The title a card stands for, as it is now, for the card's menu. Nil for a card that is not a Jellyfin title.
+    func gratisItem(at index: Int) -> BaseItemDto?
+}
+
+/// A card of a home row, as a page that draws its own cards needs it.
+struct GratisHomeRowCard: Hashable {
+
+    let id: AnyPoster.ID
+    let title: String
+    let imageURL: URL?
+    let look: GratisHomeCardLook
+
+    /// Cards for a row's elements, each picture asked for `pixelWidth` pixels wide.
+    ///
+    /// - Parameter viewContext: the row's own context. The SwiftUI row adds `isThumb` to it
+    ///   (`PosterHStackLibrarySection`) and its cards choose their pictures and marks from both, so these do too.
+    /// - Parameter row: the row's id.
+    @MainActor
+    static func cards(
+        _ elements: [some Poster],
+        displayType: PosterDisplayType,
+        pixelWidth: Int,
+        viewContext: ViewContext,
+        row: String
+    ) -> [GratisHomeRowCard] {
+        let configuration = Defaults[.Customization.Poster.configuration]
+        var values = EnvironmentValues()
+        values.viewContext = viewContext.union(.isThumb)
+        values.posterConfiguration = configuration
+        let isInResume = values.viewContext.contains(.isInResume)
+
+        return elements.map { element in
+            GratisHomeRowCard(
+                id: AnyPoster(element).id,
+                title: element.displayTitle,
+                imageURL: element
+                    .imageSources(
+                        for: displayType,
+                        size: .custom(width: CGFloat(pixelWidth)),
+                        environment: element.resolveEnvironment(values)
+                    )
+                    .compactMap(\.url)
+                    .first,
+                look: GratisHomeCardLook(element, configuration: configuration, isInResume: isInResume, row: row)
+            )
+        }
+    }
 }
 
 extension PosterGroup: GratisHomeCardRow {
@@ -97,6 +173,52 @@ extension PosterGroup: GratisHomeCardRow {
 
     var gratisCardIDs: [AnyPoster.ID] {
         viewModel.elements.map { AnyPoster($0).id }
+    }
+
+    var gratisRowTitle: String {
+        displayTitle
+    }
+
+    var gratisHeadingOpensLibrary: Bool {
+        environment.isHeaderButtonEnabled
+    }
+
+    var gratisRowDisplayType: PosterDisplayType {
+        posterDisplayType
+    }
+
+    var gratisRowChanges: AnyPublisher<Void, Never> {
+        viewModel.objectWillChange.map { _ in () }.eraseToAnyPublisher()
+    }
+
+    func gratisCards(pixelWidth: Int) -> [GratisHomeRowCard] {
+        GratisHomeRowCard.cards(
+            viewModel.elements.elements,
+            displayType: posterDisplayType,
+            pixelWidth: pixelWidth,
+            viewContext: environment.viewContext,
+            row: id
+        )
+    }
+
+    func gratisItem(at index: Int) -> BaseItemDto? {
+        let elements = viewModel.elements.elements
+
+        guard elements.indices.contains(index) else { return nil }
+
+        return (elements[index] as? ItemEntry)?.snapshot ?? (elements[index] as? BaseItemDto)
+    }
+
+    func gratisSelectCard(at index: Int, router: Router.Wrapper, namespace: Namespace.ID) {
+        let elements = viewModel.elements.elements
+
+        guard elements.indices.contains(index) else { return }
+
+        elements[index].libraryDidSelectElement(router: router, in: namespace)
+    }
+
+    func gratisOpenLibrary(router: Router.Wrapper) {
+        router.route(to: .library(library: viewModel.library, displayTitle: displayTitle))
     }
 }
 

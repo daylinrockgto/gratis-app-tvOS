@@ -35,14 +35,10 @@ extension TabItem {
 
 /// The home page on plain ink, with focus arriving on a card.
 ///
-/// The background is ink. No blurred picture is drawn behind the rows.
-///
-/// Focus that arrives on the page lands on a card, never on a row heading. A
-/// heading is a button, and tvOS picks the first row's heading when the page
-/// shows after a slow start and there is no banner. So headings cannot take
-/// focus until a card has it. From then on they can, and the remote reaches a
-/// heading by going up from its row. When focus leaves the page they are
-/// switched off again, so coming back lands on a card too.
+/// The ink background, the speed test, focus return and the heading rule are in
+/// `GratisHomePageDuties`, which the UIKit page uses too. A heading is a button,
+/// and tvOS picks the first row's heading when the page shows after a slow start
+/// and there is no banner, which is why headings take focus only once a card has it.
 ///
 /// The top rows are drawn first. With every row drawn at once, a card on an Apple TV 4K
 /// (2nd generation) first had focus about three seconds after the rows were handed to
@@ -53,9 +49,8 @@ extension TabItem {
 /// page. Only the first draw of the page is staged. If no card takes focus, the others
 /// are added four seconds after the rows arrive.
 ///
-/// A page opened from this one is the exception. Headings stay on while it covers
-/// the home page, so Back gives focus to the heading or the card it came from.
-/// With headings off, Back from a row's own page put focus on a card of the row above.
+/// Headings stay on while a page opened from this one covers the home page. With headings
+/// off, Back from a row's own page put focus on a card of the row above.
 private struct GratisHomePage: View {
 
     @EnvironmentObject
@@ -125,16 +120,6 @@ private struct GratisHomePage: View {
             .environment(\.gratisRowStaging, staging)
             .environment(\.gratisHomeRows, true)
             .focused($isFocusInside)
-            .background {
-                Color.gratisInk
-                    .ignoresSafeArea()
-            }
-            .onChange(of: isFocusOnCard, initial: true) { _, onCard in
-                guard onCard, !headingsTakeFocus else { return }
-
-                headingsTakeFocus = true
-                GratisHomeStore.shared.noteFocus("a card has focus, headings can take focus")
-            }
             .onChange(of: isFocusOnCard, initial: true) { _, onCard in
                 guard onCard else { return }
 
@@ -161,35 +146,13 @@ private struct GratisHomePage: View {
 
                 drawTheRest(because: "no card took focus")
             }
-            .onChange(of: isFocusOnPage) { _, onPage in
-                guard !onPage, headingsTakeFocus else { return }
-
-                // Focus went to a page opened from this one, not to the tabs.
-                guard !isCovered else {
-                    GratisHomeStore.shared.noteFocus("focus is on a page opened from here, headings stay on")
-                    return
-                }
-
-                headingsTakeFocus = false
-                GratisHomeStore.shared.noteFocus("focus is off the page, headings cannot take focus")
-            }
-            .onChange(of: isCovered) { _, isCovered in
-                // Back from a film or a title's page gives focus to the card it was opened from.
-                if isCovered {
-                    GratisHomeFocusReturn.shared.pageWasCovered()
-                } else {
-                    GratisHomeFocusReturn.shared.pageWasUncovered()
-                }
-            }
-            .onAppear {
-                // Focus coming back to a card that left its row goes to the card now in its place.
-                GratisHomeFocusReturn.shared.attach(staging)
-                // With Auto chosen, its speed test runs here rather than at Play. See GratisQualityCap.swift.
-                GratisQualityCap.refreshInBackground()
-            }
-            .onDisappear {
-                GratisHomeFocusReturn.shared.pageWentAway()
-            }
+            // The background, the speed test, focus return and the heading rule. See GratisHomePageDuties.swift.
+            .gratisHomePageDuties(
+                staging: staging,
+                isFocusOnCard: isFocusOnCard,
+                isFocusOnPage: isFocusOnPage,
+                headingsTakeFocus: $headingsTakeFocus
+            )
     }
 
     /// Adds the rows below the first ones, one at a time. Runs once, when a card first

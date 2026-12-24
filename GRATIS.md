@@ -55,6 +55,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Translations/en.lproj/Localizable.strings` | Adds `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`, and `gratisSignInExpired`, `gratisServerUnreachable` and `gratisServerError` for an ended sign-in and a server that cannot be reached or fails. `gratisServerAddress` and `gratisServerAddressHint` for the server screen at first launch, and `gratisWrongUsernameOrPassword`. English strings name Gratis where they named Swiftfin or the Jellyfin server. Since 2026-12-18 also `gratisAdjustingQuality`, the note Smart Maximum shows when it lowers the quality. Since 2026-12-21 `gratisBitrateAutoDescription` and `gratisBitrateMaxDescription`, new keys, so other languages keep upstream's text for upstream's keys. |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
 | `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art The tile's shadow is `gratisCardShadow()`, as on a card |
+| `Shared/Extensions/JellyfinAPI/BaseItemDto/BaseItemDto+Poster.swift` | One line on the card's marks (2026-12-23): `gratisDebugMarks` draws every mark on five cards of one row when a debug build is launched with `-GratisDebugCardMarks YES`. It does nothing in a Release build. See The UIKit home page |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
 | `Shared/Logging/Logging.swift`, `Shared/Logging/NetworkLogger.swift` | The logger's label and the redacted text, both shown on the Logs screen, name Gratis The network logger is also given `GratisLogPrivacy`'s headers, query items and field to redact, so no access token is stored. |
 | `Swiftfin.xcodeproj/project.pbxproj` | The Apple TV app's version on main is 1.1 and its build 11 (since 2026-12-21). Upstream's 1.4.1 and 70 meant nothing for Gratis. Build 1 went to TestFlight on 2026-12-05, build 2 on 2026-12-08, build 3 on 2026-12-10, build 4 on 2026-12-11, build 5 on 2026-12-14, build 6 on 2026-12-15, build 7 on 2026-12-16 and build 8 on 2026-12-17. Build 9, version 1.0, went up from `release/1.0` on 2026-12-18 for App Review, and build 10 is held for a 1.0 fix. Build 11, version 1.1, went to TestFlight internal testing only on 2026-12-21. The build number goes up by one for each upload. The player package MPVUI is Gratis's public fork, `https://github.com/daylinrockgto/gratis-mpvui` at exactly `0.10.0-gratis-lgpl.1`: MPVUI 0.10.0 built without GPL parts (mpv `-Dgpl=false`, FFmpeg without `--enable-gpl`, Samba or GnuTLS, on Apple's TLS), not LePips/MPVUI. SwiftPM downloads the framework from that tag's GitHub release, which also holds the source of every LGPL library in it |
@@ -76,7 +77,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Swiftfin tvOS/Views/VideoPlayer/PlaybackControls/PlaybackControls.swift` | Draws the copy of the Skip button that sits above the controls during a pause inside an intro, a recap or credits, and tells Gratis when such a pause starts, so the full controls come up if only the progress bar was showing |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackPreferences.swift` | The subtitle track is the server's choice. The Apple TV caption settings do not replace it |
 | `Shared/Objects/MediaPlayerManager/MediaPlaybackConfiguration.swift` | The next episode does not inherit the previous episode's subtitle track |
-| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. When it is handed a title, before the file opens, it asks `GratisDisplayRequestFirst` to make the display request from the frame rate the server reports for the video stream, and when it stops for good it lets that request be taken back if the player never made its own. When it has a title's media information it starts `GratisDisplayRequestAgain`, which reads the player's frame rate and makes tvOS look at the display request again when the player's own requests drifted and tvOS acted on none, and it tells it when the title is let go. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself. In debug builds each change of the subtitle text on screen is handed to `GratisDebugSubtitleLog`. Subtitles Off hides the selected track with `GratisSubtitleHide` instead of dropping it, and On shows it again, so the line due is on screen at once. Each load starts with both subtitle roles shown Since 2026-12-18 (Smart Maximum) one line passes the cache's input rate to `GratisSmartMaximum` as the throughput. Since 2026-12-21 the load asks `GratisTranscodeStart.source` what to open (a copy of the transcode's playlist that starts at the resume point, or the server's address), the duration adds where that copy starts, and a seek to before its start asks the session to load the stream again there. |
+| `Shared/Objects/MediaPlayerManager/Players/MPVMediaPlayer.swift` | The MPV player takes its extra options from `GratisPlayback.mpvOptions`. It also sets `isWaitingForDisplay` while tvOS switches display mode, which it asks `GratisDisplaySwitch` about. When it is handed a title, before the file opens, it asks `GratisDisplayRequestFirst` to make the display request from the frame rate the server reports for the video stream, and when it stops for good it lets that request be taken back if the player never made its own. When it has a title's media information it starts `GratisDisplayRequestAgain`, which reads the player's frame rate and makes tvOS look at the display request again when the player's own requests drifted and tvOS acted on none, and it tells it when the title is let go. On each load it calls `GratisAudioChannels.follow`, which asks tvOS for the track's channel count when MPV decodes the sound itself. In debug builds each change of the subtitle text on screen is handed to `GratisDebugSubtitleLog`. Subtitles Off hides the selected track with `GratisSubtitleHide` instead of dropping it, and On shows it again, so the line due is on screen at once. Each load starts with both subtitle roles shown Since 2026-12-18 (Smart Maximum) one line passes the cache's input rate to `GratisSmartMaximum` as the throughput. Since 2026-12-21 the load asks `GratisTranscodeStart.source` what to open (a copy of the transcode's playlist that starts at the resume point, or the server's address), the duration adds where that copy starts, and a seek to before its start asks the session to load the stream again there. Since 2026-12-22 the same line also passes the cache's end and bytes, and the load tells `GratisSmartMaximum` where the copy starts and how long its first segments play, for the step down checked during the reload. Since 2026-12-23 it can stop a stream and wait for the next one with the TV's display mode kept (`gratisStopForNextStream`, see `GratisReloadHandover.swift`), and stops waiting as it loads. |
 | `Shared/Objects/PagingLibrary/PagingLibraryView/PagingLibraryView.swift` | On Apple TV every card but the first gets `gratisReleasesInitialFocus`, so any card with focus ends the grid's wait for its first card and the filter column turns on. Entering Movies from the tab bar lands on the third card, and upstream kept the column out of reach until the first card had had focus |
 | `Shared/Objects/PlaybackBitrate/PlaybackBitrate.swift` | Maximum is listed before Auto. A list opens with focus on its first entry, so a stray Select picks Maximum |
 | `Shared/Views/ItemContentGroupView/ItemContentGroupProvider.swift` | A quality picked on a title's page is saved as the setting |
@@ -89,9 +90,9 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/SettingsView/CustomizeSettings/Components/ItemSection.swift` | The two pickers read and write the stored choice through `GratisItemManagement.offered(_:)`. A choice stored by an earlier build still holds the removed actions, and they are not shown or kept |
 | `Shared/Objects/PagingLibrary/PagingLibraryViewModel.swift` | A refresh in the background, such as the one a server scan's library change starts, asks for every row already loaded as one page. Upstream reloaded only the first page, so a grid scrolled past it was cut back under the focused card, focus jumped and paging stopped. See Grid paging after a library change |
 | `Shared/Objects/MediaPlayerManager/MediaPlayerItem/MediaPlayerItemResolver.swift` | Smart Maximum (2026-12-18). The cap sent to the server comes from `GratisQualityCap.maxBitrate`: the setting, or Auto's kept speed test, lowered to a live ceiling learned from rebuffering. Upstream's Auto test (one request of the chosen size at Play) is replaced. One more line passes the stream address through `GratisStreamCheck.route`, which logs the kind of stream and, in debug builds only, can send the stream through a test relay. Since 2026-12-21, for the MPV player only, one call to `GratisTranscodeStart.prepare` before the item is made, so a transcode started past the beginning starts on the server once. |
-| `Shared/Objects/MediaPlayerManager/MediaSession.swift` | Smart Maximum (2026-12-18). The session owns a `GratisSmartMaximum`, tells it when a stream loads, when a seek starts and every playback state, and has `gratisStepDown()`: the same resolve at the current position as a quality pick in the player, without changing the setting. Since 2026-12-21 also `gratisReload(at:)`, the same resolve at a given position, for a seek to before the start of `GratisTranscodeStart`'s copy. |
+| `Shared/Objects/MediaPlayerManager/MediaSession.swift` | Smart Maximum (2026-12-18). The session owns a `GratisSmartMaximum`, tells it when a stream loads, when a seek starts and every playback state, and has `gratisStepDown()`: the same resolve at the current position as a quality pick in the player, without changing the setting. Since 2026-12-21 also `gratisReload(at:)`, the same resolve at a given position, for a seek to before the start of `GratisTranscodeStart`'s copy. Since 2026-12-23 MPV is stopped between two streams through `gratisStopForNextStream`, at once in a step down, and `gratisStepDown()` also works while the stream it replaces is still held back. |
 | `Shared/Objects/MediaPlayerManager/Players/AVMediaPlayer.swift` | Smart Maximum (2026-12-18). One line hands each new `AVPlayerItem` to `GratisSmartMaximum`, which watches its stall notification, `isPlaybackLikelyToKeepUp` and access log. |
-| `Shared/Views/VideoPlayer/VideoPlayer.swift` | Smart Maximum (2026-12-18). When it lowers the quality the player shows the toast "Adjusting picture quality to keep playback smooth". Since 2026-12-21 it stays up until the new stream plays, 20 s at most. |
+| `Shared/Views/VideoPlayer/VideoPlayer.swift` | Smart Maximum (2026-12-18). When it lowers the quality the player shows the toast "Adjusting picture quality to keep playback smooth". Since 2026-12-21 it stays up until the new stream plays, 20 s at most. Since 2026-12-23 a second step shows it again for its own 20 s. |
 | `Shared/Objects/ToastProxy.swift` | Smart Maximum (2026-12-21). `present` takes an optional time to stay up, so the step down note can outlast upstream's 2 s. Without it nothing changes. |
 | `Shared/Objects/MediaPlayerType/MediaPlayerType+MPV.swift` | Smart Maximum (2026-12-21). The MPV transcoding profile takes its HEVC and H.264 order from `GratisTranscodeCodecs.mpv`: HEVC first, so a transcode played by MPV is HEVC, and H.264 as the fallback. Approved in the review of 2026-12-18. Debug builds launched with `-GratisDebugH264First YES` put H.264 first, to compare start times. |
 | `Shared/Views/SettingsView/PlaybackQualitySettingsView.swift` | Smart Maximum (2026-12-18). The Auto test size picker is not shown: Auto's test now has a fixed size (500 KB, then 8 MB timed). Since 2026-12-21 the Learn more text for Auto and Maximum is `gratisBitrateAutoDescription` and `gratisBitrateMaxDescription`, which say in plain words what they now do. |
@@ -740,6 +741,7 @@ What Gratis does now, for the MPV player and a Jellyfin HLS transcode that start
 2. The app's requests carry MPV's own User-Agent (`libmpv`). Jellyfin names a transcode's files from the media path, the User-Agent, the device and the play session (`StreamingHelpers.GetOutputFilePath`). The first try sent the app's own User-Agent and the server ran two separate transcodes.
 3. The app writes a copy of the media playlist that starts at that segment (`EXT-X-MEDIA-SEQUENCE` set to it, every address made absolute) and MPV opens the copy, with `rebase-start-time=no` so MPV keeps the title's clock and `demuxer-lavf-o=protocol_whitelist=[file,http,https,tcp,tls,crypto,data]` because FFmpeg limits a local playlist to local files otherwise. Both options go back to MPV's defaults before anything else is opened.
 4. MPV's first requests are the init, on disk from that transcode, and the segment the app asked for. Nothing starts twice.
+5. Since 2026-12-23 the copy is played with `cache=yes`. MPV takes a copy on disk for a local file and would otherwise read only a second ahead.
 
 What changes for the person watching: playback starts at the start of that segment, up to 3 s before the saved position. A seek to before the copy's first segment loads the stream again at that point (`MediaSession.gratisReload(at:)`), which starts the transcode there once, as such a seek did before. The duration MPV reports counts from the copy's start, so the player adds the copy's start to it. If any step fails, the app logs why and MPV opens the server's master playlist as before. Direct play and starts from the beginning are unchanged. The app logs one line per prepared copy: `Transcode start: list from segment N at T s for a start at S s`, with the playlist and answer times. A debug launch with `-GratisDebugTranscodeStartOff YES` turns it off, to compare the two in one build.
 
@@ -757,6 +759,50 @@ On the Apple TV on 2026-12-21 (a Release build with debug hooks of each commit, 
 - Tried and taken out the same day: holding the old stream's reads (its `demuxer-max-bytes` set to 1 byte). MPV stopped reading, but the TV's receive buffer, grown during the full-speed start, went on taking about 4 MB, so the playlist still took 4.5 to 5.1 s (13.02 and 12.44 s). Closing the old stream earlier would free the link, but closing it takes the display request back.
 - This version, the segment asked for while the playlist arrives: one start in every run, 9.79, 10.62 and 10.13 s. The app asked for segment 315 1.8 to 2.2 s into the playlist download, and the old stream closed 5.1 to 5.8 s after the step down.
 - For comparison, on the home link with no relay: Mission: Impossible at an 8 Mbps ceiling (an HEVC transcode) reached its first frame 3.7 to 3.9 s after the load began, three times from 0 and three times from 300 s.
+
+### The step down checked during the reload
+
+Added 2026-12-22 (Daylin's decision of 2026-12-21), changed 2026-12-23. The first step down after a stall keeps the half floor. On 2026-12-21 at 2.5 Mbps that first step, to 4.2 Mbps, did not hold: two more stops and a second step 30 s later. So the new stream's first two segments are timed, and a stream the link cannot carry is replaced at once. Since 2026-12-23 that is decided before any of it is shown.
+
+**The rule**
+
+1. After a stall's step down the new stream is held: MPV opens nothing until the stream's first segment is on the device (`GratisHeldSegment`). The app downloads that segment itself, with the request `GratisTranscodeStart` already made for it, and hands MPV the file in the playlist copy.
+2. The segment is timed from its first byte (`GratisFirstSegment`), so the server's transcode start does not count. If it is not in once 90 percent of its play time has passed, it has failed at that moment, without waiting for the rest.
+3. Then the extra step is taken: 75 percent of the rate it was arriving at, never below 1.5 Mbps, and only if that is under the cap just sent. The new stream takes the held one's place before a frame of it was shown.
+4. A segment that is in on time is played, and the second segment is timed from MPV's cache reports as before (`GratisReloadCheck`): too slow once 90 percent of its play time has passed without it. That too fails at its deadline.
+5. At most one extra step for each stall. The stream after the extra step is held as well, but it plays however slowly its first segment came. A later stall can step down again 30 s after the extra step. The half floor, the recovery test after an hour and the 12 hour expiry are unchanged.
+6. The note stays up until the final stream plays: MPV has shown a frame and plays without waiting, twice in a row a quarter of a second apart, with no check still running. Its 20 s limit starts again at the extra step.
+
+MPV's cache end can stay at a segment's end for seconds after the next segment's bytes are in (seen on the Apple TV on 2026-12-22 with the link at full speed), so for the second segment the bytes added to the cache count too. Once playing, MPV drops the packets behind the play position, so only the rises from one report to the next are counted. MPV's reports cannot time the first segment: they come a whole segment at a time.
+
+Only the MPV player is held and checked, and only when it opens the playlist copy (every step down past the first segment does). After a step down on Apple's player the log says the new stream is not timed. The rules are tested on the Mac by `Tools/Gratis/SmartMaximumRulesTest.swift`, with the Apple TV's own traces.
+
+**The start of a held stream**
+
+`GratisHeldStart`. MPV's sound output takes film ahead of the picture, 1.7 to 2 s of it. MPV calls its cache empty when that output has read it to the end, with 2 s of film still to play. It stops, drops the sound it had taken, which skips about 1.5 s of film, and starts again nearer the end of the cache. At 2.5 Mbps, with each 3 s segment in after 2.3 to 2.6 s, that made three stops in the first 12 s of a stream the link could carry. So at the start of a held stream MPV does not stop for its cache (`cache-pause`) until 5.5 s of film is in hand, the film has really run out, or 30 s have passed. If the first segment came so slowly that the next ones would be late, the stream waits a little before it plays (`GratisFirstSegment.startDelay`).
+
+**The stream before it**
+
+Two things went wrong between the old stream and the new one, both found on the Apple TV on 2026-12-23. `GratisReloadHandover.swift` has the fix for both: MPV is handed a waiting address, a port on this device that never answers, in the same turn of the main actor as it stops the old stream, and stops waiting in the same turn as it loads the new one.
+
+- The paused old stream kept its connection, and the network's own buffers went on filling for 8 s. That took half of a 6 Mbps link and made the new stream's first segment look too slow. Now the old connection closes at the step down.
+- The player library drops its display request when MPV is stopped, and the session waits a few turns between stopping one stream and loading the next. Gratis asked again 20 ms later. tvOS took the TV from 24 to 60 Hz and back to 24, two mode switches in a row and 6 s without a picture. In about half the runs tvOS also lost count of the two: its `isDisplayModeSwitchInProgress` stayed true. The library holds the picture while that is true, so **the film stood on its first frame, and so did every title after it, until Gratis was started again**. The library keeps its request while a stream loads, so with the waiting address there is no switch at all.
+
+That freeze is in `main` up to 550c556b (2026-12-22), with every step down reload, and in TestFlight 1.1 (11). It was in 10 of 18 earlier step down runs on the Apple TV when their logs were read again, and 1 of 5 on the morning of 2026-12-23. 1.0 has no step down reload of this kind, but the session's own hand over between two titles is the same code, so the next episode there drops and remakes the request too. That has not been seen to freeze and was not tested.
+
+This also corrects a result of 2026-12-22. The last slow link run of that day was reported as playing to the end. It did not: the position stood at 942.94 s for 299 s. The stop times of that day were measured to the first frame, and the picture moved only after the two mode switches.
+
+**On the Apple TV, 2026-12-23** (debug build of 69fa51c6, 4K SDR, a 4K film past the point where a transcode starts, the link slowed by a relay on the Mac). Times are from the player's own report and the app's log, not from a person watching.
+
+| Test | Stop | Extra steps | The note | After it |
+| --- | --- | --- | --- | --- |
+| Link falls to 2.5 Mbps and stays there | One, 13.60 s. On 2026-12-22 it was 24.8 s | One, 8.08 s after the stall began, before any frame | Up from 2.50 s to 14.11 s | No stop, 298.2 of 298.2 s of film |
+| Link falls to 2.5 Mbps, then full speed from the step down | One, 5.81 s | None. The half floor held | Up from 2.50 s to 6.31 s | No stop, 59.8 of 59.7 s |
+| Link falls to 2.5 Mbps, then 6 Mbps from the step down | One, 7.80 s | None | Up from 2.60 s to 10.10 s | No stop, 39.0 of 39.1 s |
+
+In all three the display request was never dropped and tvOS made no mode switch during the reload. An episode was then played to its end with real presses, and the next one started by itself and played on.
+
+A debug build logs each mode switch, and with `gratis.debug.displayLog` each change of the display request and the screen's rate (`GratisDebugDisplayLog.swift`).
 
 ### Segment data on the server
 
@@ -1531,6 +1577,317 @@ Not checked:
 - The iPhone and iPad app. It builds. The iPhone Simulator is not signed in, so the tiles were not looked at there.
 
 Checked in the Simulator on a Release build of the same code, ten opens with a capture of each. A Release build has no list of picks, so this is from the captures alone: on all ten, the Collections, Genres, Movies and Shows tiles show a landscape picture at its own shape under the library's name. None is stretched. Favorites is the plain tile.
+
+## The UIKit home page, the rebuild for 1.1
+
+Debug builds only, behind `-GratisDebugHomeUIKit YES`. Every build still shows the SwiftUI page, and that stays true
+until the UIKit page passes on the Apple TV. The day by day order is `REBUILD-ORDER.md` of 2026-12-21 in the device
+tools. One upstream file is touched, `BaseItemDto+Poster.swift`, for day 3's debug switch.
+
+### Day 1, the foundation (2026-12-21 and 2026-12-22)
+
+- `GratisHomePageDuties` holds what the home page does besides drawing its rows: the ink background, Auto's background
+  speed test with the ceiling's recovery test, focus return's hooks and the heading rule. Both pages use it.
+- `GratisHomeCardRow` is the one list of a row's cards. Focus return reads the cards' ids from it, and the UIKit page
+  draws the row from it: the title, whether the heading opens the library, the card shape, the cards and their
+  pictures, Select and the library.
+- Pictures are decoded at the card's focused size in pixels through Nuke's thumbnail option, never at the picture's
+  full size. On the Apple TV that is 482 x 723 for a portrait card and 709 x 399 for a landscape card.
+- Row headings are supplementary views. A heading that opens its row's library takes focus only once a card has had
+  focus, the same rule as the SwiftUI page. Select or the accessibility action opens the library.
+- Checked on the Apple TV on 2026-12-22 as the test account with real presses through the focus engine, with
+  `-GratisDebugHomePluginOff YES`: the stock rows of a server without the home screen plugin (Next Up, Latest Movies,
+  Latest Shows) are drawn, no heading has focus at launch, Down reaches a card, Up reaches the Next Up heading, Select
+  opens its library and Menu comes back to the heading.
+
+S1 on the Apple TV on 2026-12-22, tvOS 27.3: Down held 12 s from launch, one Release build with debug code, 7 runs a
+page alternating in one boot, Hitches and Display recordings only. App hitch time a second:
+
+| page | mean | median | range |
+|---|---|---|---|
+| SwiftUI page | 228.4 ms | 235.5 ms | 161.1 to 323.3 ms |
+| UIKit page | 0.2 ms | 0.0 ms | 0.0 to 1.2 ms |
+
+The UIKit page is under the bar of 5 ms a second. Offscreen passes a frame, means: 4.8 and 1.6.
+
+The window of this test was put wrong until 2026-12-23. See Day 3, S1 measured again.
+
+### Day 2, the card's look (2026-12-22)
+
+- `GratisHomeCardLook` works out what a card shows the way the SwiftUI card does: the title and the line under it
+  (`BaseItemDtoPosterLabel`), the marks (`PosterIndicatorsOverlay`) and the spoken label (`posterAccessibility`). The
+  settings for titles, marks and the unplayed style are read from the same defaults.
+- `GratisUIKitHomeCardCell` draws poster and landscape cards at today's sizes and corner radii: the title in footnote
+  and the line under it in caption, the acid corner or the count tab with ink on acid, the recording, favourite and
+  watched marks, the time left and the progress bar on a landscape card, and the thin bar on a poster.
+- The focus look is tvOS's own. `UIHoverStyle` and the hover effects are not available on tvOS 27.3, so the picture is
+  a `UIImageView` with `adjustsImageWhenAncestorFocused`, which draws the lift, the tilt, the sheen and the focused
+  shadow. The marks sit in its `overlayContentView` and move with it. `masksFocusEffectToContents` keeps the sheen and
+  the shadow inside the rounded picture, so the picture is decoded with its own rounded corners at the card's size in
+  pixels, and the cell does not clip. The resting shadow is one layer with a shadow path.
+- The title and the line under it move down with the focused picture, as on the SwiftUI page.
+- Found on day 2: day 1's check of the stock rows counted rows and missed two of upstream's groups, the cinematic
+  selection (Continue Watching, or Recently Added when nothing is in progress) and the cinematic Recently Added. The
+  UIKit page now draws both, the selection as a landscape row whose Select opens the item. Their backdrop and logo
+  come with the cinematic banner on day 4.
+- Checked in the Simulator against the SwiftUI page in the same states, with real presses from the press runner, as
+  the test account, with the stock rows and with the Gratis rows. The captures match in the card sizes, the margins,
+  the heading size, the titles and the lines under them, the time left and the progress bars, the acid corner, the
+  focused lift and its lit edge, and the titles moving down. No card in those states had a recording, favourite or
+  watched mark or a count tab, so those are built but not yet seen.
+- Left for day 3: the UIKit page starts with focus on the Home tab, and Down lands on the nearest card or heading.
+  The SwiftUI page starts on the banner or the first card, and Down lands on the next row's first card.
+
+S2 on the Apple TV on 2026-12-22, the same test as day 1's S1 on a build with day 2's cards, in the same boot. App
+hitch time a second:
+
+| page | mean | median | range |
+|---|---|---|---|
+| SwiftUI page | 203.1 ms | 204.9 ms | 160.0 to 284.4 ms |
+| UIKit page | 2.8 ms | 2.4 ms | 1.2 to 6.1 ms |
+
+The mean is under the bar of 5 ms a second, but one run of seven was over it, at 6.1 ms. The cards' look costs the
+UIKit page more than day 1's plain cards did: 0.2 to 2.8 ms of hitch a second, 1.6 to 3.7 offscreen passes a frame,
+and 4.5 to 7.7 ms of render time a frame, where the SwiftUI page takes 5.5 ms.
+
+S2 measured day 2's pieces together. Each piece was then left out in turn with `-GratisDebugCardOff` (debug builds
+only), the UIKit page alone, 3 runs a look, the same boot, means:
+
+| look | hitch a second | offscreen passes a frame | render ms a frame |
+|---|---|---|---|
+| everything | 2.0 ms | 3.3 | 7.8 |
+| no resting shadow | 0.8 ms | 2.6 | 7.4 |
+| no tvOS focused look | 0.8 ms | 1.2 | 5.6 |
+| no rounded clip on the marks | 2.8 ms | 2.8 | 7.3 |
+| no marks | 0.8 ms | 2.3 | 7.0 |
+| no titles | 2.0 ms | 3.6 | 7.5 |
+
+tvOS's own focused look, which draws the sheen, is most of the cost: about 2 offscreen passes and 2 ms of render time
+a frame. Without it the page is at day 1's level, 1.2 passes in every run. The marks cost about one pass. The other
+pieces are within the spread of the runs, and so are the hitch numbers at 3 runs. Every run was under 5 ms a second.
+
+The window of this test was put wrong until 2026-12-23. See Day 3, S1 measured again.
+
+### Day 3, focus, the menu and the marks (2026-12-23)
+
+Focus moves as on the SwiftUI page. The rule was read off the SwiftUI page first, with the same real presses on both
+pages from launch (the press runner, the Simulator):
+
+- The page starts on the banner's first card. The SwiftUI page's spinner is a view that takes focus while the rows load,
+  so focus is on the page when they arrive. The UIKit page uses that same spinner. A UIKit view cannot take its place:
+  when the page appears nothing in the app has focus yet and tvOS drops a request made then, and once the tabs have
+  focus it refuses a view controller's request to move it.
+- Down enters a row on the card it left, or on its first card, wherever the press came from. It goes past the heading.
+  Up goes to the row's own heading, then to the card the row above left. `GratisUIKitHomeFocus` holds the rule: the page
+  refuses tvOS's pick for a press that enters a row and gives focus to the row's own card on the next turn.
+- Back from a title goes to the card it left. The UIKit page answers `GratisHomeFocusReturn`, as the SwiftUI cards do.
+  Back from a library that a heading opened goes to the row's card, not to the heading, on both pages.
+
+The long press menu (`GratisUIKitHomeMenu`) has the SwiftUI card's actions in its order, and lifts the card's picture
+without the words, as the SwiftUI menu does on Apple TV.
+
+The spacing now measures the same as the SwiftUI page: 24 points from a picture to its title (12 before), 60 more above the
+banner, and the space around each row's heading. On day 2 the rows were 28 points closer together than on the SwiftUI
+page, which that day's comparison did not note.
+
+`GratisDebugCardMarks` shows every mark with nothing changed on the server: launch a debug build with
+`-GratisDebugCardMarks YES`. The first five cards of the first row of upright posters are drawn with recording,
+favourite and watched; the count tab; the progress bar under recording and favourite; the acid corner; the progress bar
+alone. Both pages draw the same five.
+
+The banner's picture is decoded for 1600 points across, as the SwiftUI banner asks for it (day 4's first step). At the
+screen's own pixels each picture took four times the memory.
+
+Two small things the comparison on the Apple TV found, both fixed: the hairline edge around a card's picture (white at
+10 percent, as on the SwiftUI card) was missing, and a title that just fits lost its last letters to a rounded down width.
+
+Checked on the Apple TV on 2026-12-23, tvOS 27.3, as the test account, one Release build with debug code, real presses
+from the press runner through the focus engine:
+
+- Focus read at launch and after each of the same 19 presses on both pages: the same card 16 times of 20. The other 4
+  were in the banner, whose titles come in a new random order at each launch.
+- The marks, compared by capture: all five are in the same places on both pages. The titles are the same to the pixel,
+  the marks sit about 1 pixel off and the focused card's tray 3 pixels lower.
+- The long press menu shows the same four entries, and Menu closes it back to its card, on both pages.
+- Back from a title gives focus to its card, on both pages.
+- The place rule: an episode in Next Up played to its end, the next episode took its place in the row and had focus. A
+  title in Continue Watching played to its end and left the row, and the card that took its place had focus. Focus was
+  read for 25 seconds each time and did not move.
+
+- Down held to the end of the page: the last row rests at the same height on both pages. It was 60 points higher on the
+  UIKit page until this check.
+- The stock rows (`-GratisDebugHomePluginOff YES`): the same rows and card shapes in the same order. There, Down from the
+  first row stops on the Next Up heading on the SwiftUI page and on its card on the UIKit page.
+
+**S1 measured again.** Down held 12 s from launch, 7 runs a page alternating in one boot, on the day's last code. App hitch
+time:
+
+| page | a second, mean | median | range | a second of movement, mean | range |
+|---|---|---|---|---|---|
+| SwiftUI page | 244.0 ms | 242.5 ms | 228.7 to 266.7 ms | 642 ms | 587 to 688 ms |
+| UIKit page | 2.6 ms | 2.5 ms | 0.0 to 4.9 ms | 11.2 ms | 0.0 to 21.2 ms |
+
+Every UIKit run is under the bar of 5 ms a second. Offscreen passes a frame, means: 5.6 and 2.4. Render time a frame: 8.9
+and 7.8 ms. App updates: 39.5 and 2.4 ms.
+
+The first column is the test as it has always been counted, over the 12 s of the press and 1.5 s after it. But the page
+reaches its end long before that: after 3.2 s on the UIKit page and 5.2 s on the SwiftUI page. Then nothing is drawn. The
+second measure counts only the time in which frames came. The UIKit page had 0 to 3 late
+frames in each run of about 180, none later than 33 ms.
+
+Until 2026-12-23 the script also put the window about 10 s too early, because it took the last frame drawn for the end of the
+recording. So it counted the page standing still before the press and missed the last 0.7 s of the movement. The numbers of
+days 1 and 2 are therefore off by a few ms a second, up to about 11 in the one worst run whose tables were kept, and the UIKit
+page's are too low. The difference between the two pages stands.
+
+Still different from the SwiftUI page, for the banner's day: the banner has no logo, text or acid outline, and its
+focused card stops 192 points from the left edge after a press right, where the SwiftUI page's stops at 36.
+
+### Day 4, the banner and the stock rows' first row (2026-12-24)
+
+**Built, and looked at on the Apple TV on 2026-12-24.** The code was written by reading while builds were locked, then
+built at 194e5fd6: the Apple TV build (Release settings with DEBUG) and both Simulator schemes compiled on the first
+try. It was looked at on the Apple TV only, on the test account, with real arrow presses from the press runner through
+the focus engine, no Select and no play. The Simulator was not used to look at it. The lines below say what the code
+does. What was checked on the Apple TV, and what was not, is listed after them.
+
+- `GratisUIKitBannerCell` draws what the SwiftUI banner card draws, from the same numbers
+  (`GratisBannerLayout`): ink behind the picture, the 20 point corner, the ink fade over the left 70 percent, the
+  title's logo in its 600 by 190 box or its name, the facts in acid capitals and three lines of synopsis, in a column
+  800 points wide that sits 56 points in and 44 up. The facts line is the SwiftUI card's own
+  (`GratisBannerCard.factsLine`). That is day 4's one change outside the debug only files: 6 lines of
+  `GratisBannerContentGroup.swift`, which ships, where the SwiftUI card's facts line moved into a static function
+  that both cards call, with the same body.
+- With focus the card grows to 1.03, takes the 6 point acid outline inside its edge and casts the SwiftUI card's shadow
+  (black at a half, 30 points of blur, 20 down), together in 0.2 s, easing out. The shadow is one layer with a path.
+- The logo loads the way the cells load pictures (`GratisUIKitCardPicture`), decoded to fit its box and cancelled on
+  reuse. The loader now tells when a load fails, and the name takes the place of a logo that could not be loaded. The
+  picture keeps its 1600 point decode.
+- The banner's row moves a card at a time (`.groupPaging`) and keeps 260 points after its last card, so that every
+  card, the first, a middle one and the last, rests with its left edge on the 60 point margin and is drawn at 36. It
+  depends on tvOS using the paging for a scroll that focus starts, and on the Apple TV it does (see the checks).
+  `-GratisDebugHomeFix bannerBoundary` tries UIKit's other way to stop on a card's edge and was not needed. Focus
+  return to a banner card that is off the screen scrolls it to the left of its row, not to the middle.
+- Each new piece can be left out to measure it, with `-GratisDebugCardOff`: `bannerLogo`, `bannerText`, `bannerFade`,
+  `bannerOutline` and `bannerShadow`.
+
+Changed after two readings of this code against the SwiftUI card. Built, and not checked one by one (see the list):
+
+- The picture is the backdrop alone, asked for as the SwiftUI banner asks for it. It came from the landscape picture
+  rule, which gave a title without a backdrop its upright poster made large, and a title with a wide poster that
+  poster. Such a title now shows ink, as on the SwiftUI card.
+- While the picture loads the card shows the backdrop's blur hash, and the picture and the logo fade in over 0.35 s at a
+  constant speed, as `ImageView` does. A picture already in memory shows at once. The 0.35 s is SwiftUI's own length
+  for `.linear`, from memory and not from a file here. The blur hash stays under the loaded picture.
+- A logo the server sends as SVG comes out of the app's decoder as a picture with no size, which an image view cannot
+  draw. The name takes its place. The SwiftUI card draws the SVG, so this one still differs.
+- In a right to left language the fade, the logo and the words are on the card's right, its leading side, and focus
+  return scrolls a banner card to the right of its row. That the row itself turns round is UIKit's own doing and is not
+  checked.
+- The pressed look: the card and its shadow are at 85 percent while Select is down. It depends on tvOS highlighting a
+  collection view's cell while Select is held.
+- The focused shadow's 30 and 20 points are divided by the card's growth of 1.03, so they are 30 and 20 on the screen.
+- A card taken for reuse clears its words and its blur hash as well as its pictures.
+
+Not in the UIKit banner yet: the trailer, focus going to the banner when it joins late, and the debug remote's banner
+moves.
+
+The stock rows' first row, upstream's cinematic selection on a server without the home screen plugin
+(`-GratisDebugHomePluginOff YES`):
+
+- Down from it stops on the next row's heading, as day 3 found on the SwiftUI page. `GratisUIKitHomeFocus` leaves
+  tvOS's pick alone for that one press, where every other Down is sent past a heading to the row's card. It holds
+  because tvOS itself picks the heading there, which it did on the Apple TV (see the checks). The page still cannot
+  hand focus to a heading itself: it can only ask for a card.
+- Its backdrop and logo are not done. They are more than this step and need two decisions first. What they take: one
+  view of the page's own under the collection view, with two pictures to cross-fade (0.35 s, after focus has rested
+  0.5 s), the darkening from half way down and the fade out at the bottom, and the logo at 100 points high or the title
+  in its place, moved with the page's scroll and told the card in focus. Each card of the row needs its backdrop, its
+  logo (an episode's is its series') and its title, and upstream's rule for the logo is private to its file. The row
+  needs insets of its own, so its cards sit low on the first screen with the next heading just on it. To decide: the
+  size the backdrop is decoded at (the SwiftUI page takes the picture at full size, the UIKit banner at 1600 across),
+  and what Down does once the row is that tall.
+
+Checked on the Apple TV on 2026-12-24 (build 194e5fd6; focus from the accessibility tree, the look from screenshots):
+
+- The banner's resting place. At launch the first card is in focus at x 36, 1648 wide. After each of 14 presses right
+  the card in focus is at the same x 36. A fifteenth press does not move, with 15 cards. Down goes to the first row's
+  card and Up comes back to the same banner card at 36. So the first, every middle and the last card rest on the
+  margin.
+- The banner's look in three captures (first card, second, last): the logo, the facts line in acid, three lines of
+  synopsis, the ink fade and the acid outline on the card in focus, the card before as a strip at the left and the
+  next card's left part at the right, nothing after the last card. On the SwiftUI page the logo and the facts line
+  are in the same place. The SwiftUI card was playing its trailer at the time, so the synopsis was not compared.
+- The stock rows. Both pages give the same focus sequence: the first row's card at launch, Down to the heading "Next
+  Up", Down to a card of that row, Down to the row after, and three presses up end on the heading again. The UIKit
+  first row has no backdrop above it, as said above.
+
+Not checked: the look in the Simulator, a right to left language, the pressed look, a logo sent as SVG, the blur hash
+and the fade while a picture loads, and focus return scrolling a banner card back onto the screen.
+
+### Counted only while the page moves, and where the UIKit page's hitch time goes (2026-12-24)
+
+All from the Apple TV: light recordings (Hitches and Display) in one boot, real presses, the test account, 3 runs each
+unless said. The figure is the app's hitch time for each second the page is moving, all runs taken together, with the
+range of the runs.
+
+| scenario | SwiftUI page | UIKit page |
+|---|---|---|
+| S1, Down held 12 s | 694.8 ms a moving second (661.8 to 716.4) | 14.9 (9.0 to 26.3), and 13.2 over 6 runs |
+| S2 | 68.4 (36.7 to 89.4) | 13.9 (0.0 to 27.3) |
+
+The UIKit page is over Apple's warning level of 5 in both, and over the critical level of 10 taken all together. Its
+hitches are late refreshes of 16.7 ms: 8 hitches in the three S1 runs, seven of one refresh and one of two. One hitch
+more or less moves a single run's figure by about 5 and S1's three run figure by 1.6, so the range of the runs says
+more than the mean. The figures sum whole milliseconds a second, so they read up to 0.3 high.
+
+Where they are: 21 runs with Down held have 39 hitches, 9 of them 0.54 to 1.04 s after the press (one at 1.56 s) and
+30 in the last 0.45 s of the scroll. None between.
+
+- The end, 30 of 39: tvOS's focused look, the layered picture, coming up on the card the page stops on. With
+  `-GratisDebugCardOff focus` three runs have no hitch at the end and 1.8 ms a moving second in all, and offscreen
+  passes stay at 1 where they otherwise go to 3 as focus settles and to 4 or 5 by the end. These hitches come with
+  Down released as well (a 2.2 s hold), so they are not the focus search.
+- The start, 9 of 39: 6 follow a main thread stall, most of it in tvOS's focus search (5 at the second and third
+  focus move, one at 1.56 s), and 3 are one heavy frame about a second in (render 26 to 28 ms, 5 offscreen passes).
+  One Time Profiler run puts the focus engine at 45.6 percent of the main thread while the page moves, pictures set
+  on the main thread at 19.4 and the work for new cells (reuse, configure, layout) at 11.0. Counted alone these
+  hitches are 2.1 ms a moving second.
+- A reading of the code had ranked new rows arriving first. The profile does not bear that out: the work for new
+  cells is third, and creating the cells themselves (their init) is under 2 percent of the main thread.
+
+Trials, none of them kept:
+
+- A focus guide under the last row that points at the card in focus, so that a held Down with nowhere to go ends its
+  search at once. Tied to the bottom of the content it sat at y 7,471 on a page 9,748 high and was never met. Placed
+  by hand under the card it engaged (37 focus updates onto the same card in a 6 s hold) and took the search in the
+  scroll's tail from about 15 to 9 ms a repeat, but the hitches did not change: 9 in 3 runs, 6 at the end. It is
+  removed.
+- The picture without its transparent corners (`-GratisDebugCardOff corners`, alone and with `mask`): no change in
+  passes or hitches (10 and 8 in 3 runs), and a capture of the card is the same with it and without. That fits
+  tvOS rounding its layered picture itself, and it also fits the switch not reaching tvOS: whether tvOS took the
+  picture as opaque was not checked. The switch stays for measuring.
+- Day 4's banner did not change S1: 15.3 (4.8 to 21.3).
+
+One thing that does help, measured with two pieces switched off and not built as a fix: with the card's shadow and
+the overlay's rounded clip both off (`-GratisDebugCardOff shadow,clip`), 7 runs give 3.7 ms a moving second (0.0 to
+13.6, 5 of the 7 with no hitch), against 15.2 (5.1 to 25.9) in 4 runs as built alternating with them. Over all 10
+runs with both off it is 4.0, and 7 of the 10 have no hitch. The offscreen passes at the end are the same as built.
+The mean render time is lower, 7.0 to 7.7 ms a frame in six of the seven runs against 7.9 to 8.4 as built (the
+seventh reads 3.7, not explained). Neither piece does it alone: the shadow off alone is 22.3 and the clip off alone
+16.9 in 3 runs each, every run with a hitch at the end. Why it takes both is not shown: the mean render time does
+not separate the runs that hitch from the ones that do not, so that the frames at the end miss by a small margin is
+a reading, not a measurement. With both
+off the cards have no shadow and the marks are not cut to the picture's corners, so this is not a look to ship.
+
+Not explained: on the day 4 builds the runs with the shadow and clip on have 14 hitches at the start in 16 runs,
+where the 21 runs before day 4 had 9. With all five banner pieces off there are still 3 in 3 runs, so it is not the
+banner's new layers.
+
+To decide, for the hitches at the end: draw the card's shadow once as a picture and cut the marks to shape in place
+of the overlay's clip, which keeps tvOS's focused look, or give the card a look of the page's own, a scale and a
+shadow, which loses the tilt and the sheen. With tvOS's look off and nothing in its place the hitches at the end
+were gone (1.8). The page's own look is not built or measured.
 
 ## Release readiness
 
