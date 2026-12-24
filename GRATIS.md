@@ -1862,12 +1862,24 @@ Trials, none of them kept:
   passes or hitches (10 and 8 in 3 runs), and a capture of the card is the same with it and without, since tvOS
   rounds its layered picture itself. Whether tvOS took the picture as opaque was not checked. The switch stays for
   measuring.
-- Shadow and overlay clip off: 4.5 ms a moving second, and the lowest render time (6.9 ms a frame in all three
-  runs). Too few runs to call. Worth 7.
 - Day 4's banner did not change S1: 15.3 (4.8 to 21.3).
 
-To decide: tvOS's focused look is what costs the hitches at the end. A look of the page's own, a scale and a shadow,
-would end them and lose the tilt and the sheen.
+One thing that does help, measured with two pieces switched off and not built as a fix: with the card's shadow and
+the overlay's rounded clip both off (`-GratisDebugCardOff shadow,clip`), 7 runs give 3.7 ms a moving second (0.0 to
+13.6, 5 of the 7 with no hitch), against 15.2 (5.1 to 25.9) in 4 runs as built alternating with them. Over all 10
+runs with both off it is 4.0, and 7 of the 10 have no hitch. The offscreen passes at the end are the same as built.
+What differs is the render time, 7.0 to 7.7 ms a frame against 7.9 to 8.4. So the frames at the end miss by about a
+millisecond, and taking that much off elsewhere keeps most of them under a refresh. Neither piece does it alone: the
+shadow off alone is 22.3 and the clip off alone 16.9 in 3 runs each, every run with a hitch at the end. With both
+off the cards have no shadow and the marks are not cut to the picture's corners, so this is not a look to ship.
+
+Not explained: on the day 4 builds the runs with the shadow and clip on have 14 hitches at the start in 16 runs,
+where the 21 runs before day 4 had 9. With all five banner pieces off there are still 3 in 3 runs, so it is not the
+banner's new layers.
+
+To decide, for the hitches at the end: draw the card's shadow once as a picture and cut the marks to shape in place
+of the overlay's clip, which keeps tvOS's focused look, or give the card a look of the page's own, a scale and a
+shadow, which ends them (1.8) and loses the tilt and the sheen.
 
 ## Release readiness
 
