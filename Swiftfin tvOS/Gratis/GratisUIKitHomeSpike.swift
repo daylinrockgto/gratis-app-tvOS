@@ -448,6 +448,16 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     private var focusRequests: AnyCancellable?
     private var focusedCard: GratisSpikeCard.ID?
 
+    /// Trials, each on its own, for measuring: `-GratisDebugHomeFix` with a comma list. `floor` is a focus guide under
+    /// the last row that points at the card in focus, so a Down with nowhere to go finds it at once.
+    private static let fixes = Set(
+        (UserDefaults.standard.string(forKey: "GratisDebugHomeFix") ?? "")
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+    )
+
+    private let floorGuide = UIFocusGuide()
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -460,6 +470,16 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         collectionView.delegate = self
         collectionView.accessibilityIdentifier = "gratis-uikit-home"
         view.addSubview(collectionView)
+
+        if Self.fixes.contains("floor") {
+            collectionView.addLayoutGuide(floorGuide)
+            NSLayoutConstraint.activate([
+                floorGuide.leadingAnchor.constraint(equalTo: collectionView.frameLayoutGuide.leadingAnchor),
+                floorGuide.trailingAnchor.constraint(equalTo: collectionView.frameLayoutGuide.trailingAnchor),
+                floorGuide.bottomAnchor.constraint(equalTo: collectionView.contentLayoutGuide.bottomAnchor),
+                floorGuide.heightAnchor.constraint(equalToConstant: 2),
+            ])
+        }
 
         // Back from a title or the player, focus goes to the card it left from.
         focusRequests = GratisHomeFocusReturn.shared.$request.sink { [weak self] request in
@@ -799,6 +819,10 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         if case let .card(id) = place(of: context.nextFocusedView) {
             focusedCard = id
             focusRules.took(id)
+
+            if Self.fixes.contains("floor"), let cell = context.nextFocusedView {
+                floorGuide.preferredFocusEnvironments = [cell]
+            }
 
             if let card = returnCard(for: id) {
                 GratisHomeFocusReturn.shared.took(card, title: cards[id]?.title ?? "")
