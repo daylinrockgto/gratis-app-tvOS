@@ -51,6 +51,10 @@ enum GratisSmartMaximumRules {
     /// longer than this.
     static let noteLimit: TimeInterval = 20
 
+    /// A held stream whose first segment is not in this long after its hold began is released to the player, and the
+    /// note comes down. See `GratisHoldLimit`.
+    static let holdLimit: TimeInterval = 15
+
     /// The ceiling after a step down: the lower of 60 percent of what was playing and 75 percent of the measured
     /// throughput, never below 1.5 Mbps, then raised to half of what was playing if it came out lower. What was
     /// playing is the cap sent to the server, or the source's own bitrate when that is lower. Either input may be
@@ -326,6 +330,84 @@ struct GratisFirstSegment: Equatable {
         let rate = Double(counted) * 8 / max(now - firstByteAt, 0.001)
 
         return rate.isFinite ? Int(min(rate, Double(Int32.max))) : 0
+    }
+}
+
+/// The limit on a hold (decided 2026-12-24). While a stream is held the player has nothing to load and the note is up.
+/// Without a limit a first segment that came a little at a time held the stream for as long as it came, and one that
+/// stopped ended the hold only at the app's own request timeouts, 30 s without data each. So a stream whose first
+/// segment is not in 15 s after its hold began is released: the player is given the stream as it is given any other,
+/// the note comes down, and the player's own loading state and its own error take over, as for any stream that does
+/// not arrive. A release takes no step down, and the released stream is not timed.
+///
+/// A hold ends before its limit when its segment is in, or when another load takes the stream's place, the extra step
+/// among them. The stream after the extra step is held with a limit of its own.
+struct GratisHoldLimit: Equatable {
+
+    enum Verdict: Equatable {
+
+        /// The stream is held and its limit has not come.
+        case held
+        /// The limit came with the segment not in, `seconds` after the clock's origin.
+        case released(seconds: TimeInterval)
+        /// The hold ended before its limit.
+        case ended
+    }
+
+    /// When the stall's first hold began: at the step down the stall caused.
+    let stallHoldBegan: TimeInterval
+    /// When this stream's hold began: at that step down, or at the extra step for the stream that follows it.
+    let streamHoldBegan: TimeInterval
+
+    private(set) var verdict = Verdict.held
+
+    /// A hold that begins now. `stallHoldBegan` is nil for the first hold of a stall, which begins both.
+    init(beganAt now: TimeInterval, stallHoldBegan: TimeInterval? = nil) {
+        streamHoldBegan = now
+        self.stallHoldBegan = min(stallHoldBegan ?? now, now)
+    }
+
+    /// Where the 15 s count from. Built: this stream's own hold, so after an extra step they start again at that step,
+    /// the way the note's 20 s do. The other reading, 15 s from the stall's first hold however many streams it held, is
+    /// `stallHoldBegan` here, and nothing else changes.
+    var clockOrigin: TimeInterval {
+        streamHoldBegan
+    }
+
+    /// When the stream is released if its segment is not in by then.
+    var releaseAt: TimeInterval {
+        clockOrigin + GratisSmartMaximumRules.holdLimit
+    }
+
+    /// The note comes down with the release: the stream it spoke of is the player's own to load from there. A hold that
+    /// ends with its segment in leaves the note up until that stream plays.
+    var takesNoteDown: Bool {
+        if case .released = verdict {
+            return true
+        }
+
+        return false
+    }
+
+    /// How long until the limit, for the app's timer. Never under 0.
+    func remaining(at now: TimeInterval) -> TimeInterval {
+        max(0, releaseAt - now)
+    }
+
+    /// The hold is over before its limit: its segment is in, or another load took the stream's place.
+    mutating func end() {
+        guard verdict == .held else { return }
+
+        verdict = .ended
+    }
+
+    /// One look as time passes. A hold that was released or has ended keeps its verdict.
+    mutating func look(at now: TimeInterval) -> Verdict {
+        guard verdict == .held, now >= releaseAt else { return verdict }
+
+        verdict = .released(seconds: now - clockOrigin)
+
+        return verdict
     }
 }
 

@@ -486,6 +486,8 @@ final class MediaSession {
         progressReporter.stop()
         discardUnstartedItem()
         hasReportedPlayback = false
+        // Gratis: a hold, its limit and the note end with the playback. See GratisSmartMaximum.swift.
+        gratisSmartMaximum.playbackEnded()
 
         resetPlayback()
         player?.stop()

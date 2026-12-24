@@ -56,6 +56,7 @@ enum SmartMaximumRulesTest {
         recovery()
         speedTests()
         firstSegments()
+        holdLimits()
         heldStarts()
         reloadChecks()
 
@@ -584,6 +585,65 @@ enum SmartMaximumRulesTest {
         let kept = stopped.verdict
         _ = stopped.received(5_000_000, at: 103)
         check(stopped.finished(at: 103) == kept, "first segment: a verdict is kept")
+    }
+
+    static func holdLimits() {
+        check(GratisSmartMaximumRules.holdLimit == 15, "hold limit: 15 s")
+
+        // The stream's first segment never comes. The hold began at 100 s.
+        var never = GratisHoldLimit(beganAt: 100)
+        check(never.look(at: 100) == .held && never.look(at: 114.99) == .held, "hold limit: not reached before 15 s")
+        check(abs(never.remaining(at: 104) - 11) < 0.001, "hold limit: 4 s into the hold, 11 s are left")
+        check(!never.takesNoteDown, "hold limit: the note stays up while the stream is held")
+        check(never.look(at: 115) == .released(seconds: 15), "hold limit: reached at 15 s with nothing in")
+        check(never.takesNoteDown, "hold limit: the note comes down at the release")
+        check(never.remaining(at: 130) == 0, "hold limit: nothing is left after it")
+        never.end()
+        check(never.look(at: 300) == .released(seconds: 15) && never.takesNoteDown, "hold limit: a release is kept")
+        check(never.verdict == .released(seconds: 15), "hold limit: a released hold is no longer held, so a slow segment takes no step")
+
+        // A look that comes late releases then, with the time held.
+        var late = GratisHoldLimit(beganAt: 100)
+        if case let .released(seconds) = late.look(at: 115.3) {
+            check(abs(seconds - 15.3) < 0.001, "hold limit: a late look releases with the seconds held (\(seconds))")
+        } else {
+            check(false, "hold limit: a late look releases")
+        }
+
+        // slow5 on the Apple TV on 2026-12-23: the stream after the extra step played 6 s after that step, so its segment
+        // was in before then. No limit for it.
+        var inTime = GratisHoldLimit(beganAt: 100)
+        check(inTime.look(at: 105.9) == .held, "hold limit: held until the segment is in")
+        inTime.end()
+        check(
+            inTime.look(at: 115) == .ended && inTime.look(at: 500) == .ended,
+            "hold limit: not applied once the segment is in"
+        )
+        check(!inTime.takesNoteDown, "hold limit: a hold that ends with its segment in leaves the note to the stream")
+
+        // The first held stream is too slow 5.5 s into its hold and the extra step is taken: the stream after it has 15 s
+        // of its own, from that step.
+        var first = GratisHoldLimit(beganAt: 100)
+        first.end()
+        var second = GratisHoldLimit(beganAt: 105.5, stallHoldBegan: first.stallHoldBegan)
+        check(second.clockOrigin == 105.5 && second.releaseAt == 120.5, "hold limit: restarts at the extra step")
+        check(second.stallHoldBegan == 100, "hold limit: the stall's first hold is kept, for the other reading")
+        check(
+            GratisHoldLimit(beganAt: 100, stallHoldBegan: 120).stallHoldBegan == 100,
+            "hold limit: the stall's first hold is never after this one"
+        )
+        check(
+            second.look(at: 115.1) == .held,
+            "hold limit: 15 s after the stall's first hold, the stream after the extra step is still held"
+        )
+        check(second.look(at: 120.5) == .released(seconds: 15), "hold limit: released 15 s after the extra step")
+        check(first.look(at: 200) == .ended, "hold limit: the stream the extra step replaced is not released")
+
+        // The release comes before the note's own limit, which starts at the same step: the release takes the note down.
+        check(
+            GratisSmartMaximumRules.holdLimit < GratisSmartMaximumRules.noteLimit,
+            "hold limit: the release comes before the note's own 20 s"
+        )
     }
 
     static func reloadChecks() {
