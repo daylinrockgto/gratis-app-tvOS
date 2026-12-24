@@ -36,7 +36,8 @@ final class GratisUIKitCardPicture {
     /// Shows the picture in `imageView`. Nothing happens when that picture is already shown or loading.
     ///
     /// - Parameter cornerRadius: in pixels. When given, the picture is cut to exactly `pixelSize` and its corners are
-    ///   made transparent, so tvOS's focused look can follow its shape (`masksFocusEffectToContents`).
+    ///   made transparent, so tvOS's focused look can follow its shape (`masksFocusEffectToContents`). Zero cuts the
+    ///   picture and leaves it opaque.
     /// - Parameter contentMode: how the picture is decoded for `pixelSize`: to fill it, or, for a logo, to fit in it.
     func show(
         _ url: URL?,
@@ -58,10 +59,15 @@ final class GratisUIKitCardPicture {
         request.thumbnail = .init(size: pixelSize, unit: .pixels, contentMode: contentMode)
 
         if let cornerRadius {
-            request.processors = [
+            var processors: [any ImageProcessing] = [
                 ImageProcessors.Resize(size: pixelSize, unit: .pixels, contentMode: .aspectFill, crop: true, upscale: true),
-                ImageProcessors.RoundedCorners(radius: cornerRadius, unit: .pixels),
             ]
+
+            if cornerRadius > 0 {
+                processors.append(ImageProcessors.RoundedCorners(radius: cornerRadius, unit: .pixels))
+            }
+
+            request.processors = processors
         }
 
         if let cached = ImagePipeline.shared.cache[request] {
@@ -168,8 +174,9 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
     private var isLandscape = true
 
     /// Pieces of the look left out, to measure each on its own: `-GratisDebugCardOff` with a comma list of
-    /// `shadow`, `focus` (tvOS's focused look), `mask` (that look cut to the picture's own shape), `clip` (the
-    /// overlay's rounded clip), `edge` (the hairline), `marks` and `labels`. The banner card reads the same list for
+    /// `shadow`, `focus` (tvOS's focused look), `mask` (that look cut to the picture's own shape), `corners` (the
+    /// transparent corners cut into the picture, so it is opaque), `clip` (the overlay's rounded clip), `edge` (the
+    /// hairline), `marks` and `labels`. The banner card reads the same list for
     /// its own pieces: `bannerLogo`, `bannerText` (the name, the facts and the synopsis), `bannerFade` (the ink
     /// under the words), `bannerOutline` and `bannerShadow`.
     fileprivate static let piecesOff = Set(
@@ -334,7 +341,12 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
         // The corner at the picture's pixel size: the card's corner scaled as the picture is.
         let width = landscape ? GratisSpikeRow.Shape.landscape.cardSize.width : GratisSpikeRow.Shape.portrait.cardSize.width
         let corner = Self.cornerRadius(width: width, landscape: landscape) * card.pixelSize.width / width
-        picture.show(card.imageURL, pixelSize: card.pixelSize, cornerRadius: corner, in: imageView)
+        picture.show(
+            card.imageURL,
+            pixelSize: card.pixelSize,
+            cornerRadius: Self.piecesOff.contains("corners") ? 0 : corner,
+            in: imageView
+        )
     }
 
     override func prepareForReuse() {
