@@ -256,8 +256,12 @@ struct GratisBannerCard: View {
         item.imageTags?[ImageType.logo.rawValue]?.isNotEmpty == true
     }
 
-    /// Year, star rating, age rating and two genres.
     private var facts: String {
+        Self.factsLine(for: item)
+    }
+
+    /// Year, star rating, age rating and two genres. The UIKit home page's banner card draws the same line.
+    static func factsLine(for item: BaseItemDto) -> String {
         let genres = (item.genres ?? []).prefix(2).joined(separator: " · ")
 
         return [

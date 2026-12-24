@@ -1743,6 +1743,35 @@ page's are too low. The difference between the two pages stands.
 Still different from the SwiftUI page, for the banner's day: the banner has no logo, text or acid outline, and its
 focused card stops 192 points from the left edge after a press right, where the SwiftUI page's stops at 36.
 
+### Day 4, the banner (2026-12-24)
+
+**Not built and not run.** At this commit day 4's code has NOT been built, has NOT run in the Simulator and has NOT
+been checked on the Apple TV. Builds were locked while another job recorded on the Apple TV, so the code was written by
+reading: each type it uses was read at its definition, and SwiftFormat and SwiftLint pass. Nothing in this section is a
+result. Each line says what the code is meant to do, and each needs a build, a capture and real presses before it counts.
+
+- `GratisUIKitBannerCell` is meant to draw what the SwiftUI banner card draws, from the same numbers
+  (`GratisBannerLayout`): ink behind the picture, the 20 point corner, the ink fade over the left 70 percent, the
+  title's logo in its 600 by 190 box or its name, the facts in acid capitals and three lines of synopsis, in a column
+  800 points wide that sits 56 points in and 44 up. The facts line is the SwiftUI card's own
+  (`GratisBannerCard.factsLine`).
+- With focus the card grows to 1.03, takes the 6 point acid outline inside its edge and casts the SwiftUI card's shadow
+  (black at a half, 30 points of blur, 20 down), together in 0.2 s, easing out. The shadow is one layer with a path.
+- The logo loads the way the cells load pictures (`GratisUIKitCardPicture`), decoded to fit its box and cancelled on
+  reuse. The loader now tells when a load fails, and the name takes the place of a logo that could not be loaded. The
+  picture keeps its 1600 point decode.
+- The banner's row moves a card at a time (`.groupPaging`) and keeps 260 points after its last card, so that every
+  card, the first, a middle one and the last, rests with its left edge on the 60 point margin and is drawn at 36. This
+  is the part most in doubt: it depends on tvOS using the paging for a scroll that focus starts.
+  `-GratisDebugHomeFix bannerBoundary` tries UIKit's other way to stop on a card's edge. Focus return to a banner card
+  that is off the screen scrolls it to the left of its row, not to the middle.
+- Each new piece can be left out to measure it, with `-GratisDebugCardOff`: `bannerLogo`, `bannerText`, `bannerFade`,
+  `bannerOutline` and `bannerShadow`.
+
+Not in the UIKit banner yet: the trailer, the pressed look, focus going to the banner when it joins late, and the debug
+remote's banner moves. Its picture still comes from the landscape picture rule, where the SwiftUI banner asks for the
+backdrop itself.
+
 ## Release readiness
 
 Where the Apple TV app stands for a first upload, as of 2026-12-05. M6 was started that afternoon and is waiting for the app record. See M6, the first upload.

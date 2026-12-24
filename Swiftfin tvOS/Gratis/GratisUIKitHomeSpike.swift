@@ -137,6 +137,20 @@ struct GratisSpikeCard: Hashable {
         let item: AnyHashable
     }
 
+    /// What a banner card draws over its picture, as the SwiftUI banner card does.
+    struct Banner: Hashable {
+
+        /// The title's logo, asked for as the SwiftUI banner asks for it. Nil for a title without one, which shows
+        /// its name.
+        let logoURL: URL?
+        /// The logo's box in pixels. The logo is decoded to fit in it.
+        let logoPixelSize: CGSize
+        /// Year, star rating, age rating and two genres, in capitals.
+        let facts: String
+        /// The synopsis. Nil when the title has none.
+        let overview: String?
+    }
+
     let id: ID
     /// The card's place in its row's model, for Select. A title that comes twice in a row is drawn once.
     let index: Int
@@ -146,6 +160,8 @@ struct GratisSpikeCard: Hashable {
     let pixelSize: CGSize
     /// What the card shows on its picture and under it. None for a banner card.
     let look: GratisHomeCardLook?
+    /// What a banner card shows over its picture. None for a card of a row.
+    var banner: Banner?
 }
 
 struct GratisSpikeRow {
@@ -272,6 +288,9 @@ struct GratisUIKitHomeRowSource {
         switch kind {
         case let .banner(banner):
             let size = GratisSpikeRow.Shape.banner.pixelSize(scale: scale)
+            // The logo is asked for at the SwiftUI banner's height and decoded to fit its box on this screen.
+            let logoBox = GratisBannerLayout.logoSize
+            let logoPixelSize = CGSize(width: logoBox.width * scale, height: logoBox.height * scale)
             var seen = Set<String>()
             let cards = banner.viewModel.items.enumerated().compactMap { index, item -> GratisSpikeCard? in
                 guard let itemID = item.id, seen.insert(itemID).inserted else { return nil }
@@ -282,7 +301,17 @@ struct GratisUIKitHomeRowSource {
                     title: item.displayTitle,
                     imageURL: item.imageSources(for: .landscape, size: .custom(width: size.width)).compactMap(\.url).first,
                     pixelSize: size,
-                    look: nil
+                    look: nil,
+                    banner: GratisSpikeCard.Banner(
+                        logoURL: item.imageSource(
+                            .logo,
+                            itemID: item.id,
+                            environment: ImageSourceOptions(maxHeight: logoBox.height)
+                        )?.url,
+                        logoPixelSize: logoPixelSize,
+                        facts: GratisBannerCard.factsLine(for: item),
+                        overview: item.overview.flatMap { $0.isEmpty ? nil : $0 }
+                    )
                 )
             }
 
@@ -449,12 +478,21 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
     private var focusedCard: GratisSpikeCard.ID?
 
     /// Trials, each on its own, for measuring: `-GratisDebugHomeFix` with a comma list. `floor` is a focus guide under
-    /// the last row that points at the card in focus, so a Down with nowhere to go finds it at once.
+    /// the last row that points at the card in focus, so a Down with nowhere to go finds it at once. `bannerBoundary`
+    /// brings the banner's row to rest the other way UIKit offers (see `bannerScrolling`).
     private static let fixes = Set(
         (UserDefaults.standard.string(forKey: "GratisDebugHomeFix") ?? "")
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }
     )
+
+    /// How the banner's row comes to rest. Each card is a group of its own and the row moves a group at a time, which
+    /// is meant to rest the card with focus with its left edge on the page margin, as the SwiftUI banner's does
+    /// (`scrollTargetBehavior(.viewAligned)`). With plain continuous scrolling the card stopped 192 points from the
+    /// left edge after a press right. The trial `bannerBoundary` scrolls continuously and stops on a group's leading
+    /// edge.
+    private static let bannerScrolling: UICollectionLayoutSectionOrthogonalScrollingBehavior =
+        fixes.contains("bannerBoundary") ? .continuousGroupLeadingBoundary : .groupPaging
 
     private let floorGuide = UIFocusGuide()
 
@@ -662,13 +700,14 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
             let section = NSCollectionLayoutSection(group: group)
             // The margins are from the screen's edge, as on the SwiftUI page, not from the safe area.
             section.contentInsetsReference = .none
-            section.orthogonalScrollingBehavior = .continuous
+            section.orthogonalScrollingBehavior = shape == .banner ? Self.bannerScrolling : .continuous
             section.interGroupSpacing = shape == .banner ? GratisBannerLayout.spacing : 40
             section.contentInsets = .init(
                 top: shape.topInset,
                 leading: GratisBannerLayout.pageMargin,
                 bottom: isLast ? Self.floorRoom : shape.bottomInset,
-                trailing: GratisBannerLayout.pageMargin
+                // The banner keeps room after its last card, so that card can rest on the page margin like every other.
+                trailing: shape == .banner ? GratisBannerLayout.roomAfterLastCard : GratisBannerLayout.pageMargin
             )
 
             // A row with a title has its heading. The banner and upstream's cinematic selection have none.
@@ -769,7 +808,10 @@ final class GratisUIKitHomeSpikeController: UIViewController, UICollectionViewDe
         collectionView.layoutIfNeeded()
 
         if collectionView.cellForItem(at: path) == nil {
-            collectionView.scrollToItem(at: path, at: [.centeredVertically, .centeredHorizontally], animated: false)
+            // A banner card rests at the left of its row, not in the middle of the screen.
+            let across: UICollectionView.ScrollPosition = rows[id.row]?.shape == .banner ? .left : .centeredHorizontally
+
+            collectionView.scrollToItem(at: path, at: [.centeredVertically, across], animated: false)
             collectionView.layoutIfNeeded()
         }
 

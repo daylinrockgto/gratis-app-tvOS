@@ -25,11 +25,21 @@ final class GratisUIKitCardPicture {
     /// Told whether the picture is there, each time that is decided.
     var isThere: ((Bool) -> Void)?
 
+    /// Told when the picture could not be loaded. Not told for a load that was cancelled.
+    var failed: (() -> Void)?
+
     /// Shows the picture in `imageView`. Nothing happens when that picture is already shown or loading.
     ///
     /// - Parameter cornerRadius: in pixels. When given, the picture is cut to exactly `pixelSize` and its corners are
     ///   made transparent, so tvOS's focused look can follow its shape (`masksFocusEffectToContents`).
-    func show(_ url: URL?, pixelSize: CGSize, cornerRadius: CGFloat? = nil, in imageView: UIImageView) {
+    /// - Parameter contentMode: how the picture is decoded for `pixelSize`: to fill it, or, for a logo, to fit in it.
+    func show(
+        _ url: URL?,
+        pixelSize: CGSize,
+        cornerRadius: CGFloat? = nil,
+        contentMode: ImageProcessingOptions.ContentMode = .aspectFill,
+        in imageView: UIImageView
+    ) {
         guard url != shown?.url || pixelSize != shown?.pixelSize else { return }
 
         cancel()
@@ -40,7 +50,7 @@ final class GratisUIKitCardPicture {
         guard let url else { return }
 
         var request = ImageRequest(url: url)
-        request.thumbnail = .init(size: pixelSize, unit: .pixels, contentMode: .aspectFill)
+        request.thumbnail = .init(size: pixelSize, unit: .pixels, contentMode: contentMode)
 
         if let cornerRadius {
             request.processors = [
@@ -58,10 +68,17 @@ final class GratisUIKitCardPicture {
         let task = ImagePipeline.shared.imageTask(with: request)
         imageTask = task
         loading = Task { @MainActor [weak self, weak imageView] in
-            guard let image = try? await task.image, self?.imageTask === task else { return }
+            let image = try? await task.image
+
+            // A load that was cancelled, or that another picture has taken the place of, tells nothing.
+            guard let self, self.imageTask === task else { return }
+            guard let image else {
+                self.failed?()
+                return
+            }
 
             imageView?.image = image
-            self?.isThere?(true)
+            self.isThere?(true)
             Self.noteDecode(image, for: pixelSize)
         }
     }
@@ -137,8 +154,10 @@ final class GratisUIKitHomeCardCell: UICollectionViewCell {
 
     /// Pieces of the look left out, to measure each on its own: `-GratisDebugCardOff` with a comma list of
     /// `shadow`, `focus` (tvOS's focused look), `mask` (that look cut to the picture's own shape), `clip` (the
-    /// overlay's rounded clip), `edge` (the hairline), `marks` and `labels`.
-    private static let piecesOff = Set(
+    /// overlay's rounded clip), `edge` (the hairline), `marks` and `labels`. The banner card reads the same list for
+    /// its own pieces: `bannerLogo`, `bannerText` (the name, the facts and the synopsis), `bannerFade` (the ink
+    /// under the words), `bannerOutline` and `bannerShadow`.
+    fileprivate static let piecesOff = Set(
         (UserDefaults.standard.string(forKey: "GratisDebugCardOff") ?? "")
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -601,24 +620,137 @@ private final class MarkItem: UIView {
 
 // MARK: - Banner
 
-/// A banner card. Day 4 of the rebuild draws it as the SwiftUI banner; until then it is its picture, lifted by the
-/// banner's own focus scale.
+/// A banner card, drawn as the SwiftUI banner card (`GratisBannerCard`): the picture on ink, an ink fade on the left,
+/// the title's logo or its name, the facts in acid capitals and the start of the synopsis. With focus it grows a
+/// little, takes an acid outline and casts a shadow, as the SwiftUI card does. It plays no trailer yet.
+///
+/// Each piece can be left out to measure it on its own, with `-GratisDebugCardOff`: `bannerLogo`, `bannerText`,
+/// `bannerFade`, `bannerOutline` and `bannerShadow`.
 final class GratisUIKitBannerCell: UICollectionViewCell {
 
+    /// Where the words sit in the SwiftUI card: 56 points in from its left edge and 44 up from its bottom, with 20
+    /// points above the facts and 12 above the synopsis.
+    private static let textLeading: CGFloat = 56
+    private static let textBottom: CGFloat = 44
+    private static let factsGap: CGFloat = 20
+    private static let overviewGap: CGFloat = 12
+
+    /// The ink fade covers this much of the card's width, from its left edge.
+    private static let fadeWidth: CGFloat = 0.7
+
+    /// The SwiftUI card's words: the name in title 2, bold; the facts in caption, bold, spaced by 2; the synopsis in
+    /// body.
+    private static let nameFont = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .title2).pointSize, weight: .bold)
+    private static let factsFont = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .caption1).pointSize, weight: .bold)
+    private static let factsTracking: CGFloat = 2
+    private static let overviewFont = UIFont.preferredFont(forTextStyle: .body)
+    /// The synopsis is a little off white in the SwiftUI card. The theme has no name for this colour.
+    private static let overviewColor = UIColor(red: 0.93, green: 0.95, blue: 0.91, alpha: 1)
+
+    /// The SwiftUI card's focus animation: 0.2 s, easing out.
+    private static let focusDuration: TimeInterval = 0.2
+
+    private let shadowView = UIView()
+    /// The card itself, cut to its rounded shape. The shadow sits behind it, outside the cut.
+    private let cardView = UIView()
     private let imageView = UIImageView()
+    private let fade = CAGradientLayer()
+    private let logoView = UIImageView()
+    private let nameLabel = UILabel()
+    private let factsLabel = UILabel()
+    private let overviewLabel = UILabel()
+    private let outline = UIView()
     private let picture = GratisUIKitCardPicture()
+    private let logo = GratisUIKitCardPicture()
+
+    /// The logo the card asks for, and whether it could not be loaded.
+    private var logoURL: URL?
+    private var hasLogoFailed = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        contentView.backgroundColor = UIColor(white: 0.12, alpha: 1)
-        contentView.layer.cornerRadius = 12
-        contentView.clipsToBounds = true
+        let piecesOff = GratisUIKitHomeCardCell.piecesOff
+        let radius = GratisBannerLayout.cornerRadius
 
-        imageView.frame = contentView.bounds
+        // The SwiftUI card's focused shadow: black at a half, 30 points of blur, 20 down. From one path, so it needs no
+        // buffer of its own, and shown by its view's alpha.
+        shadowView.frame = contentView.bounds
+        shadowView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        shadowView.layer.shadowColor = UIColor.black.cgColor
+        shadowView.layer.shadowOpacity = 0.5
+        shadowView.layer.shadowRadius = 30
+        shadowView.layer.shadowOffset = CGSize(width: 0, height: 20)
+        shadowView.alpha = 0
+        shadowView.isHidden = piecesOff.contains("bannerShadow")
+        contentView.addSubview(shadowView)
+
+        // Ink shows while the picture loads and when it cannot be loaded.
+        cardView.frame = contentView.bounds
+        cardView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cardView.backgroundColor = .gratisInk
+        cardView.layer.cornerRadius = radius
+        cardView.layer.cornerCurve = .continuous
+        cardView.clipsToBounds = true
+        contentView.addSubview(cardView)
+
+        imageView.frame = cardView.bounds
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         imageView.contentMode = .scaleAspectFill
-        contentView.addSubview(imageView)
+        cardView.addSubview(imageView)
+
+        // Ink on the left so the logo and the words read on any picture: 95 percent at the card's edge, 70 percent
+        // half way along, clear at its end.
+        let ink = UIColor.gratisInk
+        fade.colors = [
+            ink.withAlphaComponent(0.95).cgColor,
+            ink.withAlphaComponent(0.7).cgColor,
+            ink.withAlphaComponent(0).cgColor,
+        ]
+        fade.locations = [0, 0.5, 1]
+        fade.startPoint = CGPoint(x: 0, y: 0.5)
+        fade.endPoint = CGPoint(x: 1, y: 0.5)
+        fade.isHidden = piecesOff.contains("bannerFade")
+        cardView.layer.addSublayer(fade)
+
+        logoView.contentMode = .scaleAspectFit
+        logoView.isHidden = piecesOff.contains("bannerLogo")
+        cardView.addSubview(logoView)
+
+        // The logo's place follows its shape, so the card is laid out again when it arrives. The name takes the place
+        // of a logo that could not be loaded.
+        logo.isThere = { [weak self] _ in self?.setNeedsLayout() }
+        logo.failed = { [weak self] in
+            self?.hasLogoFailed = true
+            self?.showWords()
+            self?.setNeedsLayout()
+        }
+
+        nameLabel.font = Self.nameFont
+        nameLabel.textColor = .white
+        nameLabel.numberOfLines = 2
+        cardView.addSubview(nameLabel)
+
+        factsLabel.numberOfLines = 1
+        cardView.addSubview(factsLabel)
+
+        overviewLabel.font = Self.overviewFont
+        overviewLabel.textColor = Self.overviewColor
+        overviewLabel.numberOfLines = 3
+        cardView.addSubview(overviewLabel)
+
+        // Acid marks focus everywhere in Gratis. A layer's border is drawn inside its edge, as the SwiftUI card's
+        // outline is.
+        outline.frame = cardView.bounds
+        outline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        outline.isUserInteractionEnabled = false
+        outline.layer.borderColor = UIColor.gratisAcid.cgColor
+        outline.layer.borderWidth = GratisBannerLayout.outlineWidth
+        outline.layer.cornerRadius = radius
+        outline.layer.cornerCurve = .continuous
+        outline.alpha = 0
+        outline.isHidden = piecesOff.contains("bannerOutline")
+        cardView.addSubview(outline)
 
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -629,10 +761,93 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// The height `label` takes at `width`, within its limit of lines.
+    private static func height(of label: UILabel, width: CGFloat) -> CGFloat {
+        label.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height.rounded(.up)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        let bounds = contentView.bounds
+
+        shadowView.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: GratisBannerLayout.cornerRadius).cgPath
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = CGRect(x: 0, y: 0, width: bounds.width * Self.fadeWidth, height: bounds.height)
+        CATransaction.commit()
+
+        // The words are placed from the bottom up, as the SwiftUI card's column is pinned to the card's bottom left
+        // and grows upward: the synopsis, the facts above it, and the logo or the name on top.
+        let left = Self.textLeading
+        let width = GratisBannerLayout.textWidth
+        var bottom = bounds.height - Self.textBottom
+
+        if overviewLabel.text?.isEmpty == false {
+            let overviewHeight = Self.height(of: overviewLabel, width: width)
+            overviewLabel.frame = CGRect(x: left, y: bottom - overviewHeight, width: width, height: overviewHeight)
+            bottom -= overviewHeight + Self.overviewGap
+        }
+
+        let factsHeight = Self.height(of: factsLabel, width: width)
+        factsLabel.frame = CGRect(x: left, y: bottom - factsHeight, width: width, height: factsHeight)
+        bottom -= factsHeight + Self.factsGap
+
+        // A title without a logo has its name across the column. The name that stands in for a logo keeps to the
+        // logo's box.
+        let box = GratisBannerLayout.logoSize
+        let nameWidth = logoURL == nil ? width : box.width
+        let nameHeight = Self.height(of: nameLabel, width: nameWidth)
+        nameLabel.frame = CGRect(x: left, y: bottom - nameHeight, width: nameWidth, height: nameHeight)
+
+        // The logo is as large as fits its box, and sits on the box's bottom left.
+        if let size = logoView.image?.size, size.width > 0, size.height > 0 {
+            let scale = min(box.width / size.width, box.height / size.height)
+            let fitted = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+            logoView.frame = CGRect(x: left, y: bottom - fitted.height, width: fitted.width, height: fitted.height)
+        }
+    }
+
     func show(_ card: GratisSpikeCard, row: Int) {
         accessibilityLabel = card.title
         accessibilityIdentifier = "gratis-uikit-card-\(row)"
         picture.show(card.imageURL, pixelSize: card.pixelSize, in: imageView)
+
+        let banner = card.banner
+
+        if banner?.logoURL != logoURL {
+            logoURL = banner?.logoURL
+            hasLogoFailed = false
+        }
+
+        // With the logo left out nothing is drawn in its place, so its cost is measured alone.
+        if !GratisUIKitHomeCardCell.piecesOff.contains("bannerLogo") {
+            logo.show(logoURL, pixelSize: banner?.logoPixelSize ?? .zero, contentMode: .aspectFit, in: logoView)
+        }
+
+        nameLabel.text = card.title
+        factsLabel.attributedText = NSAttributedString(
+            string: banner?.facts ?? "",
+            attributes: [
+                .font: Self.factsFont,
+                .foregroundColor: UIColor.gratisAcid,
+                .tracking: Self.factsTracking,
+            ]
+        )
+        overviewLabel.text = banner?.overview
+
+        showWords()
+        setNeedsLayout()
+    }
+
+    /// Which words show. The name is there for a title without a logo, and for a logo that could not be loaded.
+    private func showWords() {
+        let isOff = GratisUIKitHomeCardCell.piecesOff.contains("bannerText")
+
+        nameLabel.isHidden = isOff || (logoURL != nil && !hasLogoFailed)
+        factsLabel.isHidden = isOff
+        overviewLabel.isHidden = isOff || overviewLabel.text?.isEmpty != false
     }
 
     override func prepareForReuse() {
@@ -640,15 +855,31 @@ final class GratisUIKitBannerCell: UICollectionViewCell {
 
         picture.reset()
         imageView.image = nil
+        logo.reset()
+        logoView.image = nil
+        logoURL = nil
+        hasLogoFailed = false
+
+        transform = .identity
+        outline.alpha = 0
+        shadowView.alpha = 0
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
 
+        let hasFocus = isFocused
         let scale = GratisBannerLayout.focusScale
 
-        coordinator.addCoordinatedAnimations { [self] in
-            transform = isFocused ? CGAffineTransform(scaleX: scale, y: scale) : .identity
+        // The SwiftUI card's own animation, not the focus engine's: the scale, the outline and the shadow together.
+        UIView.animate(
+            withDuration: Self.focusDuration,
+            delay: 0,
+            options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]
+        ) { [self] in
+            transform = hasFocus ? CGAffineTransform(scaleX: scale, y: scale) : .identity
+            outline.alpha = hasFocus ? 1 : 0
+            shadowView.alpha = hasFocus ? 1 : 0
         }
     }
 }
