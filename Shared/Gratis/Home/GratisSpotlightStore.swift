@@ -106,6 +106,18 @@ final class GratisSpotlightStore {
         }
     }
 
+    /// Waits for a read that is under way, but no longer than this.
+    ///
+    /// Only iPhone and iPad wait. Their page is drawn once its rows are here, and a list that came a moment
+    /// after them would leave the page without its banner for as long as that set of rows is held.
+    func settle(within seconds: TimeInterval) async {
+        let deadline = Date.now.addingTimeInterval(seconds)
+
+        while reading != nil, Date.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     private func read(userSession: UserSession) async {
         let start = Date.now
         let box = FetchBox()

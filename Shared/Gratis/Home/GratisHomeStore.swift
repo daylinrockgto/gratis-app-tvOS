@@ -22,7 +22,7 @@ import UIKit
 /// the page under the viewer. So one set is kept for `holdDuration` and handed to
 /// every read and every rebuild in that time, as the Gratis Android TV app does.
 ///
-/// Only `GET` is sent. Nothing here changes the server.
+/// Only `GET` is sent. Nothing here changes the server. Asking for a title is in `GratisTitleRequest`.
 @MainActor
 final class GratisHomeStore {
 
@@ -46,6 +46,7 @@ final class GratisHomeStore {
     private final class RowResults {
 
         var patches: [String: [ItemPatch]] = [:]
+        var requests: [String: [GratisRequestTitle]] = [:]
         var failedKeys: [String] = []
     }
 
@@ -71,6 +72,10 @@ final class GratisHomeStore {
     /// Sections whose cards have been handed to a row once, watch data included.
     private var deliveredKeys: Set<String> = []
     private var lastStaleRequest: Date?
+    /// The viewer asked for fresh rows, so the held set is not used however young it is.
+    private var isExpired = false
+    /// Titles asked for since the app started. They leave their row at once, on every rebuild too.
+    private var requestedIDs: Set<GratisRequestTitle.ID> = []
     private var foregroundObserver: NSObjectProtocol?
 
     #if DEBUG
@@ -153,7 +158,7 @@ final class GratisHomeStore {
     }
 
     func isStale(_ snapshot: GratisHomeSnapshot) -> Bool {
-        Date.now.timeIntervalSince(snapshot.fetchedAt) >= holdDuration
+        isExpired || Date.now.timeIntervalSince(snapshot.fetchedAt) >= holdDuration
     }
 
     private func holds(_ snapshot: GratisHomeSnapshot, for userSession: UserSession) -> Bool {
@@ -173,7 +178,16 @@ final class GratisHomeStore {
         guard Date.now.timeIntervalSince(last) >= retryInterval else { return }
 
         lastStaleRequest = .now
+        askForRebuild()
+    }
 
+    /// The viewer pulled the page down. The next build asks the server for a fresh set.
+    func expire() {
+        isExpired = true
+        askForRebuild()
+    }
+
+    private func askForRebuild() {
         #if DEBUG
         staleRequestCount += 1
         #endif
@@ -197,6 +211,7 @@ final class GratisHomeStore {
 
         let start = Date.now
         lastAttempt = start
+        isExpired = false
 
         let result = await fetch(userSession: userSession)
 
@@ -299,6 +314,20 @@ final class GratisHomeStore {
         return row.patchesWithoutUserData
     }
 
+    // MARK: - Requests
+
+    /// The titles of a request row, without the ones asked for since the app started.
+    func requests(for key: String) -> [GratisRequestTitle] {
+        requestRebuildIfStale()
+
+        return (snapshot?.rows.first { $0.section.key == key }?.requests ?? [])
+            .filter { !requestedIDs.contains($0.id) }
+    }
+
+    func didRequest(_ title: GratisRequestTitle) {
+        requestedIDs.insert(title.id)
+    }
+
     // MARK: - Fetch
 
     private func fetch(userSession: UserSession) async -> FetchResult {
@@ -368,16 +397,19 @@ final class GratisHomeStore {
         var listed: [[String: Any]] = []
 
         for page in 1 ... Self.maxPages {
-            let result = try await object(
-                at: "/HomeScreen/Sections",
-                query: [
-                    ("userId", userSession.user.id),
-                    ("pageHash", pageHash),
-                    ("page", "\(page)"),
-                    ("numResultsPerPage", "\(Self.pageSize)"),
-                ],
-                userSession: userSession
-            )
+            var query: [(String, String?)] = [
+                ("userId", userSession.user.id),
+                ("pageHash", pageHash),
+                ("page", "\(page)"),
+                ("numResultsPerPage", "\(Self.pageSize)"),
+            ]
+
+            #if os(iOS)
+            // Says this app can draw the request rows. Without it the server leaves them out.
+            query.append(("requests", "true"))
+            #endif
+
+            let result = try await object(at: "/HomeScreen/Sections", query: query, userSession: userSession)
             let items = result["Items"] as? [[String: Any]] ?? []
 
             if items.isEmpty {
@@ -402,7 +434,11 @@ final class GratisHomeStore {
             for section in sections where !section.isNative {
                 group.addTask { @MainActor in
                     do {
-                        results.patches[section.key] = try await self.patches(for: section, userSession: userSession)
+                        if section.isRequest {
+                            results.requests[section.key] = try await self.requests(for: section, userSession: userSession)
+                        } else {
+                            results.patches[section.key] = try await self.patches(for: section, userSession: userSession)
+                        }
                     } catch {
                         // One row failing leaves that row out. The rest are drawn.
                         results.failedKeys.append(section.key)
@@ -413,8 +449,12 @@ final class GratisHomeStore {
 
         try Task.checkCancellation()
 
-        let rows = sections.compactMap { section in
-            results.patches[section.key].map { GratisHomeRow(section: section, patches: $0) }
+        let rows = sections.compactMap { section -> GratisHomeRow? in
+            if let requests = results.requests[section.key] {
+                return GratisHomeRow(section: section, patches: [], requests: requests)
+            }
+
+            return results.patches[section.key].map { GratisHomeRow(section: section, patches: $0) }
         }
 
         return .rows(
@@ -431,6 +471,19 @@ final class GratisHomeStore {
     }
 
     private func patches(for section: GratisHomeSection, userSession: UserSession) async throws -> [ItemPatch] {
+        try await userSession.client.send(cards(of: section, userSession: userSession)).patches()
+    }
+
+    private func requests(for section: GratisHomeSection, userSession: UserSession) async throws -> [GratisRequestTitle] {
+        let titles = try await userSession.client.send(cards(of: section, userSession: userSession)).value.items ?? []
+        var seen = Set<GratisRequestTitle.ID>()
+
+        return titles
+            .compactMap(GratisRequestTitle.init)
+            .filter { seen.insert($0.id).inserted }
+    }
+
+    private func cards(of section: GratisHomeSection, userSession: UserSession) -> Request<BaseItemDtoQueryResult> {
         var query: [(String, String?)] = [("userId", userSession.user.id)]
 
         if let additionalData = section.additionalData {
@@ -438,14 +491,8 @@ final class GratisHomeStore {
         }
 
         let name = section.section.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? section.section
-        let request = Request<BaseItemDtoQueryResult>(
-            path: "/HomeScreen/Section/\(name)",
-            method: .get,
-            query: query
-        )
-        let response = try await userSession.client.send(request)
 
-        return try response.patches()
+        return Request(path: "/HomeScreen/Section/\(name)", method: .get, query: query)
     }
 
     private func object(

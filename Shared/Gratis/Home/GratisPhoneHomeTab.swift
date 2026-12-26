@@ -11,21 +11,59 @@ import SwiftUI
 
 extension TabItem {
 
-    /// The home page on iPhone and iPad: upstream's home, which also runs the background speed test when it
-    /// appears, as the Apple TV home page does. See GratisQualityCap.swift.
+    /// The Gratis home page on iPhone and iPad: the rows of the television apps, made for touch.
     static var gratisPhoneHome: TabItem {
-        let provider = DefaultContentGroupProvider()
+        let provider = GratisHomeContentGroupProvider()
 
         return TabItem(
             id: provider.id,
             title: provider.displayTitle,
             systemImage: "house.fill"
         ) {
-            ContentGroupView(provider: provider)
-                .onAppear {
-                    GratisQualityCap.refreshInBackground()
-                }
+            GratisPhoneHomePage(provider: provider)
         }
+    }
+}
+
+/// The home page on plain ink, with the Gratis mark where a page's title would be.
+///
+/// It also runs the background speed test when it appears, as the Apple TV home page does. See
+/// GratisQualityCap.swift.
+private struct GratisPhoneHomePage: View {
+
+    @Environment(\.colorScheme)
+    private var colorScheme
+
+    let provider: GratisHomeContentGroupProvider
+
+    @ContentBuilder
+    var body: some View {
+        ContentGroupView(provider: provider)
+            .environment(\.gratisHomeRows, true)
+            .background {
+                // With the light appearance chosen the page stays light, so its dark text can be read.
+                if colorScheme == .dark {
+                    Color.gratisInk
+                        .ignoresSafeArea()
+                }
+            }
+            .toolbar(removing: .title)
+            .toolbar {
+                // The mark is not a button, so it gets no glass behind it.
+                if #available(iOS 26, *) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        GratisLogo(size: .compact, showsMakerLine: false)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarLeading) {
+                        GratisLogo(size: .compact, showsMakerLine: false)
+                    }
+                }
+            }
+            .onAppear {
+                GratisQualityCap.refreshInBackground()
+            }
     }
 }
 #endif

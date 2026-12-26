@@ -23,7 +23,7 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
     @Environment(\.frameForParentView)
     private var frameForParentView
 
-    // Gratis: set on the Apple TV home page only.
+    // Gratis: set on the Gratis home page.
     @Environment(\.gratisHomeRows)
     private var gratisHomeRows
 
@@ -107,6 +107,13 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
             )
             .scrollIndicators(.hidden)
             .refreshable {
+                #if os(iOS)
+                // Gratis: pulling the home page down asks the server for fresh rows, not the held ones.
+                if gratisHomeRows {
+                    GratisHomeStore.shared.expire()
+                }
+                #endif
+
                 await viewModel.background.refresh()
             }
             .onReceive(tabItemSelected) { event in
@@ -185,7 +192,8 @@ struct ContentGroupView<Provider: ContentGroupProvider>: View {
         .animation(.linear(duration: 0.2), value: viewModel.background.states)
         .navigationTitle(viewModel.provider.displayTitle)
         #if os(iOS)
-        .toolbarTitleDisplayMode(router.isRootOfPath ? .inlineLarge : .inline)
+        // Gratis: the home page has the Gratis mark in its bar, not a large title.
+        .toolbarTitleDisplayMode(router.isRootOfPath && !gratisHomeRows ? .inlineLarge : .inline)
         #elseif os(tvOS)
         .toolbar(router.isRootOfPath ? .hidden : .automatic, for: .navigationBar)
         #endif

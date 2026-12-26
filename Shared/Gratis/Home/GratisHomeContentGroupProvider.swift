@@ -12,8 +12,12 @@ import Foundation
 import JellyfinAPI
 
 /// The Gratis home page. Its rows are the ones the Gratis server lists for the
-/// account, in the server's order, under Continue Watching and Next Up. On Apple TV
-/// a banner of spotlight titles sits on top.
+/// account, in the server's order, under Continue Watching and Next Up. A banner of
+/// spotlight titles sits on top.
+///
+/// iPhone and iPad follow the Android TV app: the libraries sit under Next Up, every
+/// server row is posters, and the rows of titles to ask for are drawn where the
+/// server lists them.
 ///
 /// Continue Watching and Next Up come from the app's own libraries, so they stay
 /// live while you watch. The server's rows are held as one set by `GratisHomeStore`.
@@ -44,11 +48,9 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
         // A server that cannot be reached shows the retry line after 8 s, before any other call is made.
         try await GratisServerCheck.ensureReachable(userSession)
 
-        #if os(tvOS)
         // The banner's titles are asked for alongside the rows. The rows do not
         // wait for them.
         GratisSpotlightStore.shared.prepare(for: userSession)
-        #endif
 
         guard let snapshot = await GratisHomeStore.shared.currentSnapshot(for: userSession) else {
             let groups = try await stockProvider.makeGroups(environment: environment)
@@ -60,16 +62,21 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
             return groups
         }
 
-        #if os(tvOS)
+        #if os(iOS)
+        // A phone's connection can bring the short list in after the rows. It gets a moment.
+        await GratisSpotlightStore.shared.settle(within: 3)
+        #endif
+
         // The banner is drawn if its titles are here now. A list that comes later
         // joins the next set of rows.
         let banner = GratisHomeStore.shared.banner(
             for: snapshot,
             arrived: GratisSpotlightStore.shared.arrived(for: userSession)
         )
+        #if os(tvOS)
         let groups = serverGroups(snapshot: snapshot, spotlight: banner)
         #else
-        let groups = serverGroups(snapshot: snapshot, spotlight: nil)
+        let groups = phoneGroups(snapshot: snapshot, spotlight: banner)
         #endif
 
         #if DEBUG
@@ -79,17 +86,15 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
         return groups
     }
 
+    #if os(tvOS)
     @ContentGroupBuilder
     private func serverGroups(snapshot: GratisHomeSnapshot, spotlight: GratisSpotlight?) -> [any ContentGroup] {
-        #if os(tvOS)
         // No list, or a list with nothing to draw, means no banner.
         if let spotlight, spotlight.items.isNotEmpty {
             GratisBannerContentGroup(items: spotlight.items)
         }
-        #endif
 
         // The ids are fixed so a rebuild keeps each row, and focus, where it is.
-        #if os(tvOS)
         // On Apple TV the Continue Watching heading is plain text, not a button. Up from
         // a Continue Watching card goes straight to the banner in one press, the same as
         // Down from the banner lands on a card. Every other heading opens its full row.
@@ -101,16 +106,6 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
             posterSize: Self.cardImageSize(.landscape),
             environment: .init(isHeaderButtonEnabled: false, viewContext: .isInResume)
         )
-        #else
-        PosterGroup(
-            id: "gratis-home-continue-watching",
-            library: ResumeItemsLibrary(mediaTypes: [.video]),
-            displayTitle: L10n.continueWatching,
-            posterDisplayType: .landscape,
-            posterSize: .medium,
-            _viewContext: .isInResume
-        )
-        #endif
 
         PosterGroup(
             id: "gratis-home-next-up",
@@ -129,7 +124,7 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
         }
     }
 
-    /// The size of the picture a row card asks the server for.
+    /// The size of the picture a row card asks the server for on Apple TV.
     ///
     /// On Apple TV a row is five landscape cards or seven portrait cards across, 328 and
     /// 223 points wide. Upstream asks for a 500 point picture for every card there, which
@@ -137,13 +132,55 @@ struct GratisHomeContentGroupProvider: ContentGroupProvider {
     /// costs more to decode and to draw each time a row scrolls in. The card with focus
     /// grows by about an eighth, to 368 points for a landscape card in a screen capture
     /// of the Apple TV, so the width leaves room for that. Only the width is limited.
-    ///
-    /// On iPhone and iPad it is the size upstream uses for a row.
     private static func cardImageSize(_ type: PosterDisplayType) -> PosterDisplayType.Size {
-        #if os(tvOS)
         .custom(width: type == .landscape ? 380 : 260)
-        #else
-        .small
-        #endif
     }
+    #else
+    /// The Android TV app's page, in its order: the banner, Continue Watching, Next Up, My Media, then the
+    /// server's rows in the server's order.
+    @ContentGroupBuilder
+    private func phoneGroups(snapshot: GratisHomeSnapshot, spotlight: GratisSpotlight?) -> [any ContentGroup] {
+        // No list, or a list with nothing to draw, means no banner.
+        if let spotlight, spotlight.items.isNotEmpty {
+            GratisPhoneBannerContentGroup(items: spotlight.items)
+        }
+
+        GratisPhoneRowGroup(
+            group: PosterGroup(
+                id: "gratis-home-continue-watching",
+                library: ResumeItemsLibrary(mediaTypes: [.video]),
+                displayTitle: L10n.continueWatching,
+                posterDisplayType: .landscape,
+                posterSize: .medium,
+                _viewContext: .isInResume
+            ),
+            usesShowArtwork: false
+        )
+
+        GratisPhoneRowGroup(
+            group: PosterGroup(
+                id: "gratis-home-next-up",
+                library: GratisPhoneNextUpLibrary(),
+                posterDisplayType: .landscape,
+                posterSize: .medium
+            ),
+            usesShowArtwork: true
+        )
+
+        GratisPhoneMyMediaGroup()
+
+        snapshot.rows.map { row -> any ContentGroup in
+            if row.section.isRequest {
+                GratisPhoneRequestGroup(section: row.section)
+            } else {
+                // Every server row is posters here, as on Android TV, also where the server says landscape.
+                PosterGroup(
+                    id: row.section.id,
+                    library: GratisHomeSectionLibrary(section: row.section),
+                    displayTitle: row.section.title
+                )
+            }
+        }
+    }
+    #endif
 }

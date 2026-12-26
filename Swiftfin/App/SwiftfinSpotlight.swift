@@ -16,7 +16,8 @@ struct SwiftfinSpotlight {
     func addSwiftfinToSpotlight() {
         Task.detached {
             let attributeSet = CSSearchableItemAttributeSet(contentType: UTType.application)
-            attributeSet.title = L10n.jellyfin
+            // Gratis: the Spotlight entry is titled Gratis.
+            attributeSet.title = GratisBrand.name
 
             let searchableItem = CSSearchableItem(
                 uniqueIdentifier: "org.jellyfin.swiftfin",

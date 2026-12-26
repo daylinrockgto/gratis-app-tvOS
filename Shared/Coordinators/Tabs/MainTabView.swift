@@ -36,7 +36,7 @@ struct MainTabView: View {
     private static var defaultTabCoordinator: TabCoordinator {
         #if os(iOS)
         TabCoordinator {
-            // Gratis: upstream's home, plus the background speed test when it appears. See GratisPhoneHomeTab.swift.
+            // Gratis: the television apps' home page, made for touch. See GratisPhoneHomeTab.swift.
             TabItem.gratisPhoneHome
             TabItem.search
             TabItem.media
@@ -132,8 +132,10 @@ struct MainTabView: View {
                 .tabViewStyle(.tabBarOnly)
         }
         #else
+        // Gratis: the tabs stay on top on an iPad, as on the television apps. Upstream's side menu opens by itself
+        // when the iPad is turned and takes a fifth of the page.
         tabView()
-            .tabViewStyle(.sidebarAdaptable)
+            .tabViewStyle(.tabBarOnly)
         #endif
     }
 

@@ -17,6 +17,10 @@ struct PosterIndicatorsOverlay: View {
     @AppTheme
     private var theme
 
+    // Gratis: set on the Gratis home page.
+    @Environment(\.gratisHomeRows)
+    private var gratisHomeRows
+
     @Environment(\.isSelected)
     private var isSelected
 
@@ -91,6 +95,20 @@ struct PosterIndicatorsOverlay: View {
 
     @ContentBuilder
     var body: some View {
+        #if os(iOS)
+        // Gratis: a card on the home page has the marks the Android TV app's cards have.
+        if gratisHomeRows {
+            GratisPhoneCardMarks(item: item, posterDisplayType: posterDisplayType)
+        } else {
+            marks
+        }
+        #else
+        marks
+        #endif
+    }
+
+    @ContentBuilder
+    private var marks: some View {
         VStack(spacing: 0) {
             ZStack {
                 if showsUnplayedIndicator {
