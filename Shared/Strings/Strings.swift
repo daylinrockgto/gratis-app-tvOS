@@ -912,6 +912,12 @@ internal enum L10n {
   internal static let inker = L10n.tr("Localizable", "inker", fallback: "Inker")
   /// In progress
   internal static let inProgress = L10n.tr("Localizable", "inProgress", fallback: "In progress")
+  /// In scene
+  internal static let inScene = L10n.tr("Localizable", "inScene", fallback: "In scene")
+  /// and %d more
+  internal static func inSceneMore(_ p1: Int) -> String {
+    return L10n.tr("Localizable", "inSceneMore", p1, fallback: "and %d more")
+  }
   /// Install
   internal static let install = L10n.tr("Localizable", "install", fallback: "Install")
   /// Installed

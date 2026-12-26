@@ -62,6 +62,11 @@ extension VideoPlayer {
                     .enabled(viewState.isPresentingProgress)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            // Gratis: who is on screen, while the controls are up.
+            .overlay(alignment: .topLeading) {
+                GratisInScene()
+                    .padding(.top, 60)
+            }
             .edgePadding(.horizontal)
             .focusSection()
             .coordinatedFocus(ViewState.Focus.controls)
