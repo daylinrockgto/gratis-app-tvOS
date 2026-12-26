@@ -1854,7 +1854,7 @@ xcodebuild -project Swiftfin.xcodeproj -scheme Swiftfin \
 
 The player library needs a Mac Catalyst slice. The published release, `0.10.0-gratis-lgpl.1`, has slices for iOS and tvOS only, so this build fails to link until a release with a Mac slice is out. The Mac results below were made with a slice built on the Mac from the same sources.
 
-macOS opens the keychain only to an app signed with a provisioning profile. A build signed to run locally keeps its sign-in in a file inside its own sandbox container, in debug builds and in a Release build made with `GRATIS_LOCAL_COPY`. Other Release builds use the keychain only. See `GratisMacKeychain.swift`.
+macOS opens the keychain only to an app signed with a provisioning profile. A build signed to run locally keeps its sign-in in a file inside its own sandbox container, in debug builds and in a Release build made with `GRATIS_LOCAL_COPY`. Other Release builds use the keychain only. See `GratisMacKeychain.swift`. A `GRATIS_LOCAL_COPY` build also keeps the server preset, so it opens at sign in. That makes it a private copy: give it its own bundle identifier, sign it without the hardened runtime (which refuses the player's framework when nothing carries a team), and never publish it.
 
 ### How it behaves
 
