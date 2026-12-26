@@ -16,6 +16,10 @@ struct BaseItemDtoPosterLabel: View {
     @Environment(\.posterDisplayType)
     private var posterDisplayType
 
+    // Gratis: set on the Gratis home page.
+    @Environment(\.gratisHomeRows)
+    private var gratisHomeRows
+
     @SharedBaseItem
     var item: BaseItemDto
 
@@ -108,6 +112,20 @@ struct BaseItemDtoPosterLabel: View {
 
     @ContentBuilder
     var body: some View {
+        #if os(iOS)
+        // Gratis: a card on the home page has the two lines the Android TV app's cards have.
+        if gratisHomeRows, !isProgram {
+            GratisPhoneCardLabel(item: item)
+        } else {
+            label
+        }
+        #else
+        label
+        #endif
+    }
+
+    @ContentBuilder
+    private var label: some View {
         AlternateLayoutView(alignment: .topLeading) {
             VStack(spacing: 2) {
                 Text(String.space)

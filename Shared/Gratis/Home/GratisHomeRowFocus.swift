@@ -11,8 +11,11 @@ import SwiftUI
 
 extension EnvironmentValues {
 
-    /// Set on the Gratis home page on Apple TV. Its rows then sit in the row package's focus scope and each
-    /// row takes focus back on the card it left. See `gratisFocusReturn`.
+    /// Set on the Gratis home page.
+    ///
+    /// On Apple TV its rows then sit in the row package's focus scope and each row takes focus back on the
+    /// card it left. See `gratisFocusReturn`. On iPhone and iPad its cards have the marks and labels of the
+    /// Android TV app's cards. See GratisPhoneCards.swift.
     @Entry
     var gratisHomeRows: Bool = false
 }

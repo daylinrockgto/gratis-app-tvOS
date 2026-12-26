@@ -16,6 +16,9 @@ import UIKit
 
 /// Plays a title's trailer inside its home banner card.
 ///
+/// On iPhone and iPad there is no focus. There the card the banner rests on, while the banner is on
+/// screen, is the card focus would be on. See `GratisPhoneBannerRow`.
+///
 /// The server keeps a trailer file beside each spotlight title. Three seconds after
 /// focus rests on a banner card, that file plays once inside the card with no sound,
 /// then the card goes back to its still picture. A title with no trailer file keeps
@@ -162,6 +165,13 @@ final class GratisBannerTrailer: ObservableObject {
     var isAutoplayAllowed: Bool {
         #if DEBUG
         if GratisHomeDebugSwitches.noAutoplay {
+            return false
+        }
+        #endif
+
+        #if os(iOS)
+        // Low Data Mode is on for this network, so a trailer nobody asked for is not fetched.
+        if GratisNetworkLink.isConstrained {
             return false
         }
         #endif

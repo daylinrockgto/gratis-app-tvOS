@@ -32,22 +32,6 @@ struct GratisBannerContentGroup: ContentGroup {
     }
 }
 
-/// The banner's titles do not change while the app runs, so a refresh does nothing.
-final class GratisBannerViewModel: ViewModel, WithRefresh {
-
-    let items: [BaseItemDto]
-
-    init(items: [BaseItemDto]) {
-        self.items = items
-
-        super.init()
-    }
-
-    func refresh() {}
-
-    func refresh() async {}
-}
-
 enum GratisBannerLayout {
 
     /// 8 to 3, the shape of the Android TV banner card. On a 1920 wide screen the
@@ -256,21 +240,6 @@ struct GratisBannerCard: View {
         item.imageTags?[ImageType.logo.rawValue]?.isNotEmpty == true
     }
 
-    /// Year, star rating, age rating and two genres.
-    private var facts: String {
-        let genres = (item.genres ?? []).prefix(2).joined(separator: " · ")
-
-        return [
-            item.productionYear.map { "\($0)" },
-            item.communityRating.map { "★ " + String(format: "%.1f", $0) },
-            item.officialRating,
-            genres.isEmpty ? nil : genres,
-        ]
-            .compactMap(\.self)
-            .joined(separator: "   ")
-            .uppercased()
-    }
-
     @ContentBuilder
     private var name: some View {
         Text(item.displayTitle)
@@ -317,7 +286,7 @@ struct GratisBannerCard: View {
         VStack(alignment: .leading, spacing: 0) {
             logo
 
-            Text(facts)
+            Text(item.gratisBannerFacts)
                 .font(.caption)
                 .fontWeight(.bold)
                 .tracking(2)

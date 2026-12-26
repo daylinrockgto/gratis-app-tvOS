@@ -36,7 +36,7 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Views/UserSignInView.swift` | Debug builds open Quick Connect by themselves when launched with `-GratisAutoQuickConnect YES` The screen opens for a known user only when that user's sign-in has expired. It then shows one plain line, "Your sign-in has expired. Please sign in again.", and offers Quick Connect, which upstream hid for a known user. See `GratisSessionWatch`. |
 | `Shared/Services/UserSession/UserSession.swift` | The signed-in client gets `GratisSessionWatch` as its delegate. A 401 on any signed-in request ends that user's sign-in, stops further requests for that user and opens the sign-in screen for that user. Timeouts, network errors and 5xx never sign out. Debug builds also read the launch switches in `GratisDebugSignIn`. A Release build compiles them out |
 | `Shared/Components/ErrorView.swift` | The line under the icon comes from `GratisErrorText`: plain words for an ended sign-in, a server that cannot be reached and a server error, and the error's own text for anything else, up to three lines. Upstream showed the raw error in two |
-| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider The tabs pass through `GratisLibraryTabs`, which leaves out TV Shows when the user's server has no series. Upstream showed a "No Items" page there. Since 2026-12-21 the iPhone and iPad Home tab is `TabItem.gratisPhoneHome` (`Shared/Gratis/Home/GratisPhoneHomeTab.swift`): upstream's home with the background speed test when it appears. |
+| `Shared/Coordinators/Tabs/MainTabView.swift` | Debug builds open a named screen when launched with `-GratisDebugScreen <name>`. On Apple TV the Home tab is `TabItem.gratisHome`, which draws `GratisHomeContentGroupProvider` on ink in place of the stock provider The tabs pass through `GratisLibraryTabs`, which leaves out TV Shows when the user's server has no series. Upstream showed a "No Items" page there. Since 2026-12-21 the iPhone and iPad Home tab is `TabItem.gratisPhoneHome` (`Shared/Gratis/Home/GratisPhoneHomeTab.swift`). It was upstream's home with the background speed test. Since 2026-12-26 it is the Gratis home page, see The home page on iPhone and iPad. On iPad the tabs stay on top, as on the television apps. Upstream's side menu, which opened by itself when the iPad was turned, is off |
 | `Shared/Services/SwiftfinDefaults.swift` | On Apple TV the tab layout defaults to tabs across the top, not the side menu. iPhone and iPad keep upstream's default. With the side menu tvOS holds focus on the menu for about ten seconds after launch. The side menu can still be chosen in Settings Sign out in the background is off by default, where upstream signs out after an hour. Picture quality defaults to Maximum where upstream starts on Auto, and a per user key records that a stored Auto was moved once. |
 | `Shared/Extensions/JellyfinAPI/JellyfinClient.swift` | The name the app gives the server is Gratis and the platform, `Gratis tvOS` on Apple TV, where upstream sends Swiftfin. |
 | `Shared/SwiftfinStore/SwiftinStore+UserState.swift` | Deleting a user from the app also asks the server to end that session. Upstream removes the user and leaves the token valid on the server. |
@@ -45,14 +45,16 @@ Add one row for each upstream file Gratis edits. New Gratis files do not need a 
 | `Shared/Components/PosterButton.swift` | One line on Apple TV: a card on the Gratis home page tells `GratisHomeFocusReturn` when it has focus and takes focus when asked. Cards anywhere else do nothing The card's soft shadow is `gratisCardShadow()`: on Apple TV a picture of the shadow drawn once and stretched under the card, in place of upstream's live shadow, which cost the render server one offscreen pass for every card on every frame. iPhone and iPad keep upstream's shadow |
 | `Shared/Components/ContentGroupVStack.swift` | Two hooks in the stack of rows. It reads `gratisRowStaging` from the environment and, while that holds a limit, draws only that many rows counted from the top. It is `nil` everywhere but the Apple TV home page, and with no limit every row is drawn as upstream does. It also reports how many rows it has through the `GratisRowCountKey` preference, which only the Apple TV home page reads The row count is also written into `gratisRowStaging`, because a preference does not cross the focus scope the home page's rows sit in. The rows themselves are written there too, so the home page can find the card now in the place of one that left its row |
 | `Shared/Components/PosterHStack.swift` | On the Apple TV home page a row of cards is told where focus goes when it comes back into the row, with `gratisFocusReturn`: the card focus left. Everywhere else it does nothing |
-| `Shared/Views/ContentGroupView.swift` | On the Apple TV home page only, the page's scroll view sits inside the row package's `CollectionHStackFocusScope`, as a title's page already does upstream. Without it the rows' own rule for where focus lands is never asked, and focus coming back up into a scrolled row lands on the card nearest the heading. The scope has no safe area, so it fills the screen and the page inside is given the bottom safe area back. Every other page that uses this view is unchanged. Also: an error page, such as the retry line when the server cannot be reached, tries again when the app comes back to the front |
+| `Shared/Views/ContentGroupView.swift` | On the Apple TV home page only, the page's scroll view sits inside the row package's `CollectionHStackFocusScope`, as a title's page already does upstream. Without it the rows' own rule for where focus lands is never asked, and focus coming back up into a scrolled row lands on the card nearest the heading. The scope has no safe area, so it fills the screen and the page inside is given the bottom safe area back. Every other page that uses this view is unchanged. Also: an error page, such as the retry line when the server cannot be reached, tries again when the app comes back to the front. Since 2026-12-26, on the iPhone and iPad home page only, pulling the page down calls `GratisHomeStore.expire()` first, so the server is asked for fresh rows, and the page's bar keeps its small form because the Gratis mark is in it |
 | `Shared/Views/ItemView/ItemView.swift` | One line asks `GratisItemPageFocus.swift` to put focus on Play when a title's page shows its content. On Apple TV the page could open with focus on a genre chip. A second line, in debug builds only, records the Play button's label, start point and state every 100 ms for the first two seconds after the page opens (`GratisDebugPlaySamples.swift`), to check whether Play ever shows or starts from the beginning while the page loads its fresh copy Since 2026-12-18 one more line runs Auto's speed test in the background when the page appears (`GratisQualityCap.refreshInBackground()`). |
 | `Shared/Views/AboutAppView.swift` | Gratis name, maker line and the credit to Jellyfin and Swiftfin. A Licenses row, on every platform, opens the player library and each library built into it with its license or required notice (`Shared/Gratis/Licences/`). Upstream's license link is iOS only and names Swiftfin's own license |
 | `Shared/Views/AppSettingsView.swift` | Gratis name in place of the Jellyfin logo and the Swiftfin section title |
 | `Shared/Views/SettingsView/SettingsView.swift` | Gratis name in place of the Jellyfin logo. An About row under Logs, so the credit and the version can be opened while signed in. Upstream only reaches About from the user picker |
 | `Swiftfin tvOS/Components/SplitLoginWindowView.swift` | Gratis name in place of the Jellyfin logo on sign in and connect |
 | `Swiftfin tvOS/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets` | Gratis icon layers and Top Shelf images replace the upstream ones |
-| `Translations/en.lproj/Localizable.strings` | Adds `inScene`, `inSceneMore`, `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`, and `gratisSignInExpired`, `gratisServerUnreachable` and `gratisServerError` for an ended sign-in and a server that cannot be reached or fails. `gratisServerAddress` and `gratisServerAddressHint` for the server screen at first launch, and `gratisWrongUsernameOrPassword`. English strings name Gratis where they named Swiftfin or the Jellyfin server. Since 2026-12-18 also `gratisAdjustingQuality`, the note Smart Maximum shows when it lowers the quality. Since 2026-12-21 `gratisBitrateAutoDescription` and `gratisBitrateMaxDescription`, new keys, so other languages keep upstream's text for upstream's keys. |
+| `Translations/en.lproj/Localizable.strings` | Adds `inScene`, `inSceneMore`, `gratisCredits`, `skipIntro`, `skipRecap`, `skipCredits` and `continueWatching`, and `gratisSignInExpired`, `gratisServerUnreachable` and `gratisServerError` for an ended sign-in and a server that cannot be reached or fails. `gratisServerAddress` and `gratisServerAddressHint` for the server screen at first launch, and `gratisWrongUsernameOrPassword`. English strings name Gratis where they named Swiftfin or the Jellyfin server. Since 2026-12-18 also `gratisAdjustingQuality`, the note Smart Maximum shows when it lowers the quality. Since 2026-12-21 `gratisBitrateAutoDescription` and `gratisBitrateMaxDescription`, new keys, so other languages keep upstream's text for upstream's keys. Since 2026-12-26 `gratisMyMedia`, `gratisRequest`, `gratisRequestQuestion`, `gratisRequestSent` and `gratisRequestFailed` for the iPhone and iPad home page. |
+| `Shared/Components/BaseItemDtoPosterLabel.swift` | On the iPhone and iPad home page a card's two lines are drawn by `GratisPhoneCardLabel`, as on Android TV. Everywhere else upstream's label is drawn |
+| `Shared/Components/PosterIndicators/PosterIndicatorsOverlay.swift` | On the iPhone and iPad home page a card's marks are drawn by `GratisPhoneCardMarks`, as on Android TV. Everywhere else upstream's marks are drawn |
 | `Translations/*.lproj/Localizable.strings`, 44 languages | In the 17 strings the app still uses that named the app, Swiftfin and Jellyfin in Latin letters are replaced by Gratis, as the English strings already do. Nothing else in a translation is changed. A name written in another script is not caught |
 | `Shared/Objects/Libraries/UserViewLibrary.swift` | A library tile of the Media tab asks `GratisLibraryTile` for its picture and draws it filled and cropped, in the grid and in the list. Upstream's own random pick is removed. It took portrait posters and the tile pulled them wide. The title is left off whenever the picture is the library's own art The tile's shadow is `gratisCardShadow()`, as on a card |
 | `Shared/Extensions/JellyfinAPI/ChapterInfo.swift` | The time under a chapter card is drawn in the accent, not system blue |
@@ -137,6 +139,7 @@ List each finished feature with the milestone it belongs to.
 | In scene: while the controls are up, a list at the top left shows the actors on screen right now, with portrait and role. The names come from the X-Ray plugin on the server, `/XRay/Items/{mediaSourceId}`. A title the server has not read yet, or a server without the plugin, shows nothing. The list never takes focus | 1.1 | Works in the Simulator on 2026-12-26 on one film, seen in screen captures: four names, all four people in the scene. The presses came from the debug remote. Not run on a real Apple TV. On iPhone and iPad the list sits under the title and is smaller, smallest on a phone on its side. The same scene showed the same four names there on 2026-12-26, in the Simulator on an iPhone 18 Pro upright and on its side and on an iPad Pro 11-inch on its side. It stepped aside for the Info panel on the iPhone. Not run on a real iPhone or iPad |
 
 | The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. The banner card focus rests on plays its trailer with no sound. If the server's rows cannot be had, the stock home is drawn | M5 | Done. Closed on 2026-12-05. Every M5 check that a tool can run passed on the real Apple TV with real remote presses, the last of them on 2026-12-05 on the build that was merged. Nobody held a remote, watched the screen or listened. See Home page |
+| The iPhone and iPad home page follows the Android TV app: banner with trailers, Continue Watching, Next Up, My Media, the server's rows and the request rows, made for touch | iOS 1.0 (3) | Checked in the iPhone 18 Pro and iPad Pro 11-inch Simulators on 2026-12-26, as the test account, from screen captures: every row in order, the banner swiped, its trailer on the card swiped to, the iPad turned both ways, pull to refresh, a title opened and the request question. Not seen on a real iPhone or iPad |
 | The Apple TV app offers no item management. A title's menu and bar never show Refresh metadata, Subtitles (the search that downloads a subtitle file to the server) or Delete, to any account, admins included, and Settings cannot add them back. Playing, the playback menu, marking as played, favourites, trailers and shuffle stay. The iPhone and iPad app keeps upstream's behaviour | M6 | Checked on a real Apple TV on 2026-12-08, signed in as an administrator, browsing only, with real remote presses, read from the accessibility tree with a capture of each menu. A film shows Mark as unplayed, Add to favorites, a trailers menu and a menu of Playback quality, Audio and Subtitles. A series shows Mark as played, Add to favorites, Shuffle and a menu of Trailers and Playback. A season shows the same three buttons and the playback menu. An episode shows the played and favourite buttons and the playback menu. A collection shows Mark as played, Add to favorites and Shuffle, with no menu. A long press on a card shows Go to item, Mark as played and Add to favorites. Refresh metadata, the subtitle search and Delete appear nowhere |
 
 ## Server preset
@@ -232,7 +235,7 @@ Not checked.
 - **App icon.** One icon, `AppIcon`: the mark's own tile over the whole 1024 by 1024 square, with no transparency, so iOS rounds its corners. Until 2026-12-26 it was the mark at 60 percent on ink, and the owner asked for the logo to fill the icon. Upstream's six icons and the row in settings that picked between them are gone. The picker screen itself, `AppIconSelectorView`, is still in `Shared` and nothing opens it.
 - **Launch screen and splash.** The launch screen is the lockup on ink. The splash is the shared `GratisSplashView`, which is ink in every appearance.
 - **Look.** Acid was already the default accent, because it is set in `Shared`. The appearance is dark until the viewer picks another. Light and System are still in Settings. In the light appearance the logo is `gratis-lockup-light`, the lockup made for light backgrounds.
-- **Backgrounds.** Ink is drawn where the app draws the page itself: the launch screen and the splash. Every other page on iPhone and iPad uses the system background, which is black in the dark appearance, not ink. The Apple TV home page is ink because Gratis draws that page. iPhone and iPad still have upstream's home page.
+- **Backgrounds.** Ink is drawn where the app draws the page itself: the launch screen and the splash. Every other page on iPhone and iPad uses the system background, which is black in the dark appearance, not ink. The home pages are ink because Gratis draws them.
 - **Maker line.** About shows the logo, the maker line and the credit to Jellyfin and Swiftfin. The two settings screens end with the mark and the maker line, from `Swiftfin/Gratis/GratisMakerLineSection.swift`.
 - **Links.** In About the source code row opens the Gratis repo and the licence row opens `LICENSE.md` in it. The bugs and features row is removed.
 - **Spotlight.** The entry the app adds is titled Gratis.
@@ -1044,7 +1047,7 @@ M5 work, closed on 2026-12-05 and merged to `main`. Four slices are built: the r
 
 ### What it does
 
-On Apple TV the Home tab asks the Gratis server's Home Screen Sections plugin which rows to draw for the account. iPhone and iPad keep the stock home.
+On Apple TV the Home tab asks the Gratis server's Home Screen Sections plugin which rows to draw for the account. iPhone and iPad do the same since 2026-12-26, in the layout of the Android TV app. This part is about Apple TV. See The home page on iPhone and iPad.
 
 - The page is the banner, Continue Watching, Next Up, then the server's rows in the server's order, each titled with the server's title.
 - Continue Watching and Next Up come from the app's own libraries, so they change as you watch. The server's own versions of those rows are skipped.
@@ -1171,17 +1174,18 @@ The stock home is drawn, full screen row included, when the plugin says it is of
 
 ### How it is built
 
-New files only, apart from one line in `MainTabView.swift`, the layout default in `SwiftfinDefaults.swift`, the heading hook and the row id in `PosterHStackLibrarySection.swift`, the card hook in `PosterButton.swift`, the row limit and the row count in `ContentGroupVStack.swift` and one string. The banner's view, the trailer player and the home tab are in the Apple TV target. The rest is shared.
+New files only, apart from one line in `MainTabView.swift`, the layout default in `SwiftfinDefaults.swift`, the heading hook and the row id in `PosterHStackLibrarySection.swift`, the card hook in `PosterButton.swift`, the row limit and the row count in `ContentGroupVStack.swift` and one string. The banner's view and the home tab are in the Apple TV target. The rest is shared.
 
 | File | Job |
 | --- | --- |
 | `Shared/Gratis/Home/GratisHomeContentGroupProvider.swift` | The provider for the Home tab. Builds the rows, or hands over to the stock provider |
-| `Shared/Gratis/Home/GratisHomeStore.swift` | Fetches the rows, holds one set, and asks for a rebuild when the set is too old. Only `GET` is sent |
+| `Shared/Gratis/Home/GratisHomeStore.swift` | Fetches the rows, holds one set, and asks for a rebuild when the set is too old. On iPhone and iPad it asks for the request rows too. Only `GET` is sent |
 | `Shared/Gratis/Home/GratisHomeSectionLibrary.swift` | One server row as a library, so it draws as an ordinary `PosterGroup` |
 | `Shared/Gratis/Home/GratisHomeModels.swift` | The section, the row and the fetched set |
 | `Shared/Gratis/Home/GratisSpotlightStore.swift` | Reads the spotlight list and its titles once and keeps them while the app runs. Only `GET` is sent |
 | `Swiftfin tvOS/Gratis/GratisBannerContentGroup.swift` | The banner row and its card. Tells the trailer player where focus is |
-| `Swiftfin tvOS/Gratis/GratisBannerTrailer.swift` | The one trailer player, its rules and the layer that draws it in a card. Only `GET` is sent |
+| `Shared/Gratis/Home/GratisBannerTitles.swift` | The banner's titles and their line of facts, used by both banners |
+| `Shared/Gratis/Home/GratisBannerTrailer.swift` | The one trailer player, its rules and the layer that draws it in a card. Only `GET` is sent |
 | `Swiftfin tvOS/Gratis/GratisHomeTab.swift` | The Home tab on Apple TV. Puts the page on ink and keeps focus off row headings until a card has focus. Headings stay on while a page opened from the home page covers it. Draws the first three rows with the page and adds the others once a card has focus |
 | `Shared/Gratis/Home/GratisRowHeadingFocus.swift` | The environment value a row heading reads to know whether it can take focus, the one that tells a card which row it is in, the object that holds how many rows are drawn, and the preference that says how many rows the page has |
 | `Swiftfin tvOS/Gratis/GratisHomeFocusReturn.swift` | Remembers the card focus left from and gives focus back to it after a film or a title's page and Back |
@@ -1190,6 +1194,42 @@ New files only, apart from one line in `MainTabView.swift`, the layout default i
 | `Shared/Gratis/Debug/GratisDebugHome.swift` | The home part of the debug report and the scroll commands |
 
 One thing found on the way, read in the code and not tested. Upstream's stock home does not look as if it rebuilds itself when the account's libraries change. Its provider publishes those changes under a type the page does not listen to. The Gratis provider publishes them under the type the page does listen to.
+
+### The home page on iPhone and iPad
+
+Built on 2026-12-26 for build 3 of the iPhone and iPad app. Daylin compared the first builds with the TV apps and asked for the same home. The Android TV app is the model. Until then iPhone and iPad had upstream's home.
+
+From the top of the page:
+
+- The Gratis mark in the bar, where upstream has the word Home. The profile button stays on the right.
+- The banner. One card for each title on the Gratis Spotlight list, moved with a swipe. The card that comes to rest gets the acid outline and, three seconds later, its trailer, with no sound. A tap opens the title. On iPhone the picture is on top and the text below it. On iPad the card is wide, as on a television. Trailers stop when the banner scrolls away, and none start in Low Data Mode, with Reduce Motion on or with video previews off.
+- Continue Watching, with episode stills.
+- Next Up, with the show's art, without episodes already in Continue Watching.
+- My Media, the account's libraries as acid tiles.
+- The server's rows in the server's order, all as posters.
+- Request a Movie and Request a Show, where the server lists them. A tap opens a question with the title's poster and synopsis. Only the Request button in it sends anything, `POST /HomeScreen/DiscoverRequest`, and the server's answer shows in the same place. A title that was taken leaves the row.
+
+Cards carry the marks of the TV app: an acid circle with the number of unwatched episodes, or a check, at the top right, a progress line, and under the picture the age rating and the critics' mark.
+
+Pulling the page down fetches fresh rows. The hold and the fallback are the same as on Apple TV.
+
+What differs from the TV on purpose:
+
+- Nothing has focus on a touch screen, so the art of the focused title is not drawn behind the page.
+- The tabs stay at the bottom of an iPhone and there is a Media tab, where the TV has Home and Search on top. On iPad the tabs are on top.
+- The synopsis stays up while a trailer plays on iPhone, because it is not over the picture.
+- iPhone pages stay upright, as in upstream. Only the player turns.
+
+| File | Job |
+| --- | --- |
+| `Shared/Gratis/Home/GratisPhoneHomeTab.swift` | The Home tab, the ink and the mark in the bar |
+| `Swiftfin/Gratis/Home/GratisPhoneBanner.swift` | The banner, its cards and when a trailer starts |
+| `Swiftfin/Gratis/Home/GratisPhoneCards.swift` | Continue Watching and Next Up, and the label and marks of a card |
+| `Swiftfin/Gratis/Home/GratisPhoneMyMedia.swift` | The library tiles |
+| `Swiftfin/Gratis/Home/GratisPhoneRequestRow.swift` | The request rows and the question |
+| `Shared/Gratis/Home/GratisTitleRequest.swift` | A title to ask for, and the one call that asks for it |
+
+In debug builds `-GratisDebugRequestAnswer accepted` or `refused` answers the question without sending anything. Use it for every test. The server takes a request for a title it already has, so a real press always files a real request.
 
 ### Debug aids
 
@@ -1510,7 +1550,6 @@ So the screensaver starts over the home page, between 14 and 15 minutes after th
 - An Apple TV on which the side menu was chosen by hand. It keeps the side menu and the ten second wait.
 - That Continue Watching and Next Up change after watching. That is upstream's own behaviour and those two rows use upstream's libraries, but it was not shown in this run because the episode played was finished, not left part way.
 - The Recently Added and Recently Played switches in the fallback. The stock provider is called as it is, so they should apply. They were not toggled.
-- The iPhone and iPad home. Its code path is not changed. It was not looked at.
 - A real plugin that is off and a real slow server. Only the debug switches were used, because the server is never changed for a test.
 
 ## M4 checks

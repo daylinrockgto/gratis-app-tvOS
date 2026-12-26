@@ -824,6 +824,16 @@ internal enum L10n {
   internal static let gratisLicenses = L10n.tr("Localizable", "gratisLicenses", fallback: "Licenses")
   /// The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.
   internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.")
+  /// My Media
+  internal static let gratisMyMedia = L10n.tr("Localizable", "gratisMyMedia", fallback: "My Media")
+  /// Request
+  internal static let gratisRequest = L10n.tr("Localizable", "gratisRequest", fallback: "Request")
+  /// The request didn't go through. Please try again later.
+  internal static let gratisRequestFailed = L10n.tr("Localizable", "gratisRequestFailed", fallback: "The request didn\'t go through. Please try again later.")
+  /// This isn't on Gratis yet. Do you want to request it?
+  internal static let gratisRequestQuestion = L10n.tr("Localizable", "gratisRequestQuestion", fallback: "This isn\'t on Gratis yet. Do you want to request it?")
+  /// Requested.
+  internal static let gratisRequestSent = L10n.tr("Localizable", "gratisRequestSent", fallback: "Requested.")
   /// Server address
   internal static let gratisServerAddress = L10n.tr("Localizable", "gratisServerAddress", fallback: "Server address")
   /// For example https://media.example.com

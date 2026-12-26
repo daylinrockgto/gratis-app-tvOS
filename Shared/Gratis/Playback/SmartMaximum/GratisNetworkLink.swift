@@ -27,11 +27,17 @@ enum GratisNetworkLink {
         monitor.name
     }
 
+    /// True when Low Data Mode is on for the network in use. Before the monitor's first answer it says no.
+    static var isConstrained: Bool {
+        monitor.isConstrained
+    }
+
     private final class Monitor: @unchecked Sendable {
 
         private let pathMonitor = NWPathMonitor()
         private let lock = NSLock()
         private var current = "link unknown"
+        private var constrained = false
 
         init() {
             pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -42,6 +48,10 @@ enum GratisNetworkLink {
 
         var name: String {
             lock.withLock { current }
+        }
+
+        var isConstrained: Bool {
+            lock.withLock { constrained }
         }
 
         private func update(_ path: NWPath) {
@@ -57,7 +67,10 @@ enum GratisNetworkLink {
                 "other link"
             }
 
-            lock.withLock { current = name }
+            lock.withLock {
+                current = name
+                constrained = path.isConstrained
+            }
         }
     }
 }

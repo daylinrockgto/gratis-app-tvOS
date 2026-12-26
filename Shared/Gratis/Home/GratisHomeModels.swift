@@ -23,6 +23,14 @@ struct GratisHomeSection {
         "MyMedia",
     ]
 
+    /// Titles that are not on the server yet and can be asked for. The server only lists these rows for an
+    /// app that says it can draw them. iPhone and iPad do, Apple TV does not.
+    static let requestSections: Set<String> = [
+        "Discover",
+        "DiscoverMovies",
+        "DiscoverTV",
+    ]
+
     let section: String
     let title: String
     let additionalData: String?
@@ -55,6 +63,10 @@ struct GratisHomeSection {
         Self.nativeSections.contains(section)
     }
 
+    var isRequest: Bool {
+        Self.requestSections.contains(section)
+    }
+
     /// The server says which shape a row's cards take.
     var posterDisplayType: PosterDisplayType {
         viewMode?.caseInsensitiveCompare("Landscape") == .orderedSame ? .landscape : .portrait
@@ -66,6 +78,8 @@ struct GratisHomeRow {
 
     let section: GratisHomeSection
     let patches: [ItemPatch]
+    /// The cards of a request row. Those titles are not library items, so they have no patches.
+    var requests: [GratisRequestTitle] = []
 
     /// The same cards with no watch data, for drawing the row again later.
     /// Watch data fetched a while ago must not replace what the app has learned since.
