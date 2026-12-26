@@ -203,7 +203,7 @@ xcrun --sdk macosx swift Tools/Gratis/GenerateArtwork.swift <path to the Logo fo
 
 The script scales the source files and places them on ink. It does not redraw anything.
 
-The iPhone and iPad app icon and `gratis-lockup-light` were added to the script on 2026-12-05, and the script has not been run since. The files in the repo were made that day with `sips` for the scaling and a few lines of `python3` to place the mark on ink, with the same sizes the script uses. They carry no text or profile data from the source files.
+The iPhone and iPad app icon and `gratis-lockup-light` were added to the script on 2026-12-05, and the script has not been run since. The files in the repo were made that day with `sips` for the scaling and a few lines of `python3` to place the mark on ink, with the same sizes the script uses. They carry no text or profile data from the source files. The app icon was made again on 2026-12-26 with the script's `renderPhoneIcon` alone.
 
 ## iPhone and iPad identity
 
@@ -215,7 +215,7 @@ What the Simulator showed, on an iPhone 18 Pro with iOS 27.2. Every line is from
 
 | What | Result |
 | --- | --- |
-| Home screen | The icon is the mark on ink and the name under it is Gratis. |
+| Home screen | The icon is the mark on ink and the name under it is Gratis. The icon changed on 2026-12-26, see below. |
 | Launch and splash | The lockup on ink at 0.6 and 2.6 seconds after launch. |
 | First screen | With the server preset, the app opens the sign in screen, headed "Sign in to" the server's name. Quick Connect is an acid button with ink text. |
 
@@ -229,7 +229,7 @@ Not checked.
 
 - **Name.** The home screen name is Gratis. The Face ID, local network and location prompts name Gratis, and the local network prompt says Gratis server, as the English strings do.
 - **Bundle identifier.** The Release configuration takes `com.daylinrockwood.gratis`, the team and the server address from `XcodeConfig/Shared.xcconfig` and the ignored file it includes, the way Debug does. Upstream had its own identifier written into Release.
-- **App icon.** One icon, `AppIcon`: the mark at 60 percent of the width, centred on a 1024 by 1024 ink square with no transparency. Upstream's six icons and the row in settings that picked between them are gone. The picker screen itself, `AppIconSelectorView`, is still in `Shared` and nothing opens it.
+- **App icon.** One icon, `AppIcon`: the mark's own tile over the whole 1024 by 1024 square, with no transparency, so iOS rounds its corners. Until 2026-12-26 it was the mark at 60 percent on ink, and the owner asked for the logo to fill the icon. Upstream's six icons and the row in settings that picked between them are gone. The picker screen itself, `AppIconSelectorView`, is still in `Shared` and nothing opens it.
 - **Launch screen and splash.** The launch screen is the lockup on ink. The splash is the shared `GratisSplashView`, which is ink in every appearance.
 - **Look.** Acid was already the default accent, because it is set in `Shared`. The appearance is dark until the viewer picks another. Light and System are still in Settings. In the light appearance the logo is `gratis-lockup-light`, the lockup made for light backgrounds.
 - **Backgrounds.** Ink is drawn where the app draws the page itself: the launch screen and the splash. Every other page on iPhone and iPad uses the system background, which is black in the dark appearance, not ink. The Apple TV home page is ink because Gratis draws that page. iPhone and iPad still have upstream's home page.

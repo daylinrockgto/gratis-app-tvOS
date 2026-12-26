@@ -103,6 +103,76 @@ func render(
     }
 }
 
+/// Draws the mark's tile over the whole iPhone and iPad icon. iOS rounds the corners itself, so the tile's own rounded
+/// corners are filled with the colour at the nearest edge of the tile, towards its center.
+func renderPhoneIcon(_ image: CGImage, to path: String) {
+    let side = 2000
+    // The tile is 1956 by 1910 in the 2000 by 2000 source. This square lies inside its straight edges.
+    let crop = 1880
+    let origin = (x: 61, y: 60)
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    guard let input = CGContext(
+        data: nil,
+        width: side,
+        height: side,
+        bitsPerComponent: 8,
+        bytesPerRow: side * 4,
+        space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ), let filled = CGContext(
+        data: nil,
+        width: crop,
+        height: crop,
+        bitsPerComponent: 8,
+        bytesPerRow: crop * 4,
+        space: space,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ) else {
+        exit(1)
+    }
+
+    input.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+
+    let from = input.data!.bindMemory(to: UInt8.self, capacity: side * side * 4)
+    let to = filled.data!.bindMemory(to: UInt8.self, capacity: crop * crop * 4)
+    let center = Double(side) / 2
+
+    func isInside(_ x: Double, _ y: Double) -> Bool {
+        from[(Int(y) * side + Int(x)) * 4 + 3] == 255
+    }
+
+    for row in 0 ..< crop {
+        for column in 0 ..< crop {
+            var x = Double(column + origin.x)
+            var y = Double(row + origin.y)
+
+            if !isInside(x, y) {
+                let length = ((center - x) * (center - x) + (center - y) * (center - y)).squareRoot()
+                let step = (x: (center - x) / length, y: (center - y) / length)
+
+                while !isInside(x, y) {
+                    x += step.x
+                    y += step.y
+                }
+
+                // Past the soft edge of the tile.
+                x += step.x * 6
+                y += step.y * 6
+            }
+
+            let source = (Int(y) * side + Int(x)) * 4
+            let target = (row * crop + column) * 4
+
+            for channel in 0 ..< 3 {
+                to[target + channel] = from[source + channel]
+            }
+        }
+    }
+
+    render(filled.makeImage(), width: 1024, height: 1024, fraction: 1, background: ink, to: path)
+}
+
 let mark = load("Gratis logo favicon.png")
 let lockup = load("Gratis logo white transparent.png")
 
@@ -172,20 +242,13 @@ for scale in [1, 2, 3] {
     )
 }
 
-// iPhone and iPad. The app icon is the mark on an ink square with no transparency.
+// iPhone and iPad. The app icon is the mark's own tile over the whole square, with no transparency.
 // The lockup for light backgrounds is shown when the viewer picks the light appearance.
 
 let phone = "Swiftfin/Resources/Assets.xcassets"
 let lightLockup = load("Gratis logo black transparent.png")
 
-render(
-    mark,
-    width: 1024,
-    height: 1024,
-    fraction: 0.6,
-    background: ink,
-    to: "\(phone)/AppIcon.appiconset/AppIcon.png"
-)
+renderPhoneIcon(mark, to: "\(phone)/AppIcon.appiconset/AppIcon.png")
 
 for scale in [1, 2, 3] {
     render(
