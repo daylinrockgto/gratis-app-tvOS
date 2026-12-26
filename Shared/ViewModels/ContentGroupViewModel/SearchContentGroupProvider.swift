@@ -35,7 +35,7 @@ struct SearchContentGroupProvider: ContentGroupProvider {
 
     @ContentGroupBuilder
     func makeGroups(environment: Environment) async throws -> [any ContentGroup] {
-        try await ItemTypeContentGroupProvider(
+        let library = try await ItemTypeContentGroupProvider(
             itemTypes: [
                 BaseItemKind.movie,
                 .series,
@@ -49,6 +49,11 @@ struct SearchContentGroupProvider: ContentGroupProvider {
             ]
         )
         .makeGroups(environment: .init(filters: environment.filters))
+
+        // Gratis: titles that are not here yet come right after your own films and shows.
+        Array(library.prefix(2))
+        GratisSearchTitles.groups(query: environment.filters.query, library: library)
+        Array(library.dropFirst(2))
 
         PosterGroup(
             library: PeopleLibrary(
