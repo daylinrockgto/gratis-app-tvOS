@@ -119,6 +119,13 @@ struct SearchView: View {
         }
         .onFirstAppear {
             viewModel.getSuggestions()
+
+            #if DEBUG
+            // Gratis: `-GratisDebugSearch <words>` searches as soon as the page opens, for a Simulator with no keyboard.
+            if let words = UserDefaults.standard.string(forKey: "GratisDebugSearch") {
+                searchQuery = words
+            }
+            #endif
         }
         .onChange(of: searchQuery) {
             viewModel.search(query: searchQuery)

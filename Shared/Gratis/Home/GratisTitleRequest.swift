@@ -27,6 +27,8 @@ struct GratisRequestTitle: Hashable, Identifiable {
     let year: Int?
     let overview: String?
     let posterURL: URL?
+    /// Somebody asked for it already. Only a search says so, the home rows leave these out.
+    let isRequested: Bool
 
     /// The server sends these titles with an id of zeros, so the id is made from what tells them apart.
     var id: String {
@@ -44,7 +46,9 @@ struct GratisRequestTitle: Hashable, Identifiable {
               tmdbID > 0,
               let kind = item.sourceType.flatMap(Kind.init),
               let name = item.name,
-              name.isNotEmpty
+              name.isNotEmpty,
+              // A search also names titles that are here already. Those have a page of their own.
+              item.providerIDs?["GratisState"] != "available"
         else { return nil }
 
         self.kind = kind
@@ -55,13 +59,14 @@ struct GratisRequestTitle: Hashable, Identifiable {
         self.posterURL = item.providerIDs?["JellyseerrPoster"]
             .flatMap { URL(string: $0) }
             .flatMap { $0.scheme == "https" ? $0 : nil }
+        self.isRequested = item.providerIDs?["GratisState"] == "requested"
     }
 }
 
 /// Asks the server for a title, as the Gratis Android TV app does. The server files it under the signed-in
 /// account and it waits for approval like any other request.
 ///
-/// This is the one thing on the home page that changes something on the server. It is sent only when the
+/// This is the one thing on the home page and in search that changes something on the server. It is sent only when the
 /// viewer presses Request.
 @MainActor
 enum GratisTitleRequest {
@@ -90,7 +95,7 @@ enum GratisTitleRequest {
     static func send(_ title: GratisRequestTitle, userSession: UserSession) async -> Answer {
         #if DEBUG
         // `-GratisDebugRequestAnswer accepted` or `refused` gives that answer after a second and sends nothing.
-        // The server takes a request even for a title it already has, so no real title is safe to test with.
+        // A request that goes through is a real one, so no real title is safe to test with.
         if let debugAnswer = UserDefaults.standard.string(forKey: "GratisDebugRequestAnswer") {
             try? await Task.sleep(for: .seconds(1))
 

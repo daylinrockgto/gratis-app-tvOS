@@ -812,6 +812,10 @@ internal enum L10n {
   internal static let goToSeries = L10n.tr("Localizable", "goToSeries", fallback: "Go to series")
   /// Adjusting picture quality to keep playback smooth
   internal static let gratisAdjustingQuality = L10n.tr("Localizable", "gratisAdjustingQuality", fallback: "Adjusting picture quality to keep playback smooth")
+  /// This has already been requested.
+  internal static let gratisAlreadyRequested = L10n.tr("Localizable", "gratisAlreadyRequested", fallback: "This has already been requested.")
+  /// Also on Gratis
+  internal static let gratisAlsoOnGratis = L10n.tr("Localizable", "gratisAlsoOnGratis", fallback: "Also on Gratis")
   /// Measures the connection to the server in the background, on Home and on a title's page, and plays at a quality the connection can carry. If playback keeps stopping to load, the quality steps down, like Maximum.
   internal static let gratisBitrateAutoDescription = L10n.tr("Localizable", "gratisBitrateAutoDescription", fallback: "Measures the connection to the server in the background, on Home and on a title\'s page, and plays at a quality the connection can carry. If playback keeps stopping to load, the quality steps down, like Maximum.")
   /// Plays the file as it is, up to %@, whenever the connection can carry it. If playback keeps stopping to load, the quality steps down for a while and comes back once the connection has recovered.
@@ -826,8 +830,12 @@ internal enum L10n {
   internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.")
   /// My Media
   internal static let gratisMyMedia = L10n.tr("Localizable", "gratisMyMedia", fallback: "My Media")
+  /// Not on Gratis yet
+  internal static let gratisNotOnGratisYet = L10n.tr("Localizable", "gratisNotOnGratisYet", fallback: "Not on Gratis yet")
   /// Request
   internal static let gratisRequest = L10n.tr("Localizable", "gratisRequest", fallback: "Request")
+  /// Requested
+  internal static let gratisRequested = L10n.tr("Localizable", "gratisRequested", fallback: "Requested")
   /// The request didn't go through. Please try again later.
   internal static let gratisRequestFailed = L10n.tr("Localizable", "gratisRequestFailed", fallback: "The request didn\'t go through. Please try again later.")
   /// This isn't on Gratis yet. Do you want to request it?
@@ -842,6 +850,8 @@ internal enum L10n {
   internal static let gratisServerError = L10n.tr("Localizable", "gratisServerError", fallback: "The server had a problem. Please try again in a moment.")
   /// Gratis can't reach the server right now. Check the connection, then try again.
   internal static let gratisServerUnreachable = L10n.tr("Localizable", "gratisServerUnreachable", fallback: "Gratis can\'t reach the server right now. Check the connection, then try again.")
+  /// Show
+  internal static let gratisShow = L10n.tr("Localizable", "gratisShow", fallback: "Show")
   /// Your sign-in has expired. Please sign in again.
   internal static let gratisSignInExpired = L10n.tr("Localizable", "gratisSignInExpired", fallback: "Your sign-in has expired. Please sign in again.")
   /// The username or password is incorrect. Check them and try again.

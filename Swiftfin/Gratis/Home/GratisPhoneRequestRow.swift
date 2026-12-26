@@ -33,7 +33,7 @@ struct GratisPhoneRequestGroup: ContentGroup {
 
     @ContentBuilder
     func body(with viewModel: GratisPhoneRequestViewModel) -> some View {
-        GratisPhoneRequestRow(viewModel: viewModel, title: section.title)
+        GratisPhoneRequestHomeRow(viewModel: viewModel, title: section.title)
     }
 }
 
@@ -75,13 +75,26 @@ final class GratisPhoneRequestViewModel: ViewModel, WithRefresh {
     }
 }
 
-private struct GratisPhoneRequestRow: View {
-
-    @AdaptiveLayout
-    private var viewLayout
+private struct GratisPhoneRequestHomeRow: View {
 
     @ObservedObject
     var viewModel: GratisPhoneRequestViewModel
+
+    let title: String
+
+    @ContentBuilder
+    var body: some View {
+        GratisPhoneRequestRow(titles: viewModel.titles, title: title, isSearch: false) {
+            viewModel.remove($0)
+        }
+    }
+}
+
+/// A row of titles that can be asked for. The home page and search both draw it.
+struct GratisPhoneRequestRow: View {
+
+    @AdaptiveLayout
+    private var viewLayout
 
     @State
     private var asking: GratisRequestTitle?
@@ -89,14 +102,19 @@ private struct GratisPhoneRequestRow: View {
     @State
     private var requested: GratisRequestTitle?
 
+    let titles: [GratisRequestTitle]
     let title: String
+    /// Search says whether a title is a film or a show, and keeps the ones that are asked for.
+    let isSearch: Bool
+    /// Called once the question is closed.
+    let onRequested: (GratisRequestTitle) -> Void
 
     @ContentBuilder
     var body: some View {
         ContentGroupSection {
             // The same layout as a row of posters, so the cards line up with the rows above and below.
             CollectionHStack(
-                uniqueElements: viewModel.titles,
+                uniqueElements: titles,
                 layout: .minimumWidth(
                     columnWidth: viewLayout.posterMinimumWidth(for: .portrait, size: .small),
                     rows: 1,
@@ -106,7 +124,7 @@ private struct GratisPhoneRequestRow: View {
                 Button {
                     asking = title
                 } label: {
-                    GratisPhoneRequestCard(title: title)
+                    GratisPhoneRequestCard(title: title, isSearch: isSearch)
                 }
                 .buttonStyle(GratisPhoneCardButtonStyle())
             }
@@ -122,7 +140,7 @@ private struct GratisPhoneRequestRow: View {
         .accessibilityLabel(title)
         .sheet(item: $asking) {
             if let requested {
-                viewModel.remove(requested)
+                onRequested(requested)
             }
 
             requested = nil
@@ -136,7 +154,17 @@ private struct GratisPhoneRequestRow: View {
 
 private struct GratisPhoneRequestCard: View {
 
+    @ObservedObject
+    private var requested: GratisRequestedTitles = .shared
+
     let title: GratisRequestTitle
+    let isSearch: Bool
+
+    private var subtitle: String {
+        isSearch
+            ? title.searchSubtitle(isRequested: requested.contains(title))
+            : title.year.map { "\($0)" } ?? String.space
+    }
 
     @ContentBuilder
     var body: some View {
@@ -148,7 +176,7 @@ private struct GratisPhoneRequestCard: View {
                     .font(.footnote)
                     .foregroundStyle(.primary)
 
-                Text(title.year.map { "\($0)" } ?? String.space)
+                Text(subtitle)
                     .font(.caption)
                     .fontWeight(.medium)
                     .foregroundStyle(.secondary)
@@ -158,30 +186,9 @@ private struct GratisPhoneRequestCard: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title.nameWithYear)
+        .accessibilityLabel(isSearch ? title.name : title.nameWithYear)
+        .accessibilityValue(isSearch ? subtitle : "")
         .accessibilityAddTraits(.isButton)
-    }
-}
-
-private struct GratisRequestPoster: View {
-
-    let title: GratisRequestTitle
-
-    @ContentBuilder
-    var body: some View {
-        // The colour gives the poster its size before the picture is here. The row measures its cards then.
-        Color.secondarySystemFill
-            .overlay {
-                ImageView(title.posterURL)
-                    .failure {
-                        Image(systemName: "film")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .aspectRatio(contentMode: .fill)
-            }
-            .clipped()
-            .posterStyle(.portrait)
     }
 }
 
@@ -198,9 +205,16 @@ private struct GratisPhoneRequestSheet: View {
     private var answer: GratisTitleRequest.Answer?
     @State
     private var isSending = false
+    /// Settled when the question opens. The answer takes over from there.
+    @State
+    private var wasRequested = false
 
     let title: GratisRequestTitle
     let onRequested: () -> Void
+
+    private var message: String {
+        answer?.message ?? (wasRequested ? L10n.gratisAlreadyRequested : L10n.gratisRequestQuestion)
+    }
 
     private func send() {
         guard let userSession, !isSending else { return }
@@ -214,6 +228,7 @@ private struct GratisPhoneRequestSheet: View {
             self.answer = answer
 
             if answer.isAccepted {
+                GratisRequestedTitles.shared.insert(title)
                 onRequested()
                 UIDevice.feedback(.success)
             } else {
@@ -268,13 +283,13 @@ private struct GratisPhoneRequestSheet: View {
     @ContentBuilder
     private var footer: some View {
         VStack(spacing: 12) {
-            Text(answer?.message ?? L10n.gratisRequestQuestion)
+            Text(message)
                 .font(.callout)
                 .fontWeight(.medium)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if answer == nil {
+            if answer == nil, !wasRequested {
                 wideButton(L10n.gratisRequest, isMain: true, action: send)
                 wideButton(L10n.cancel, isMain: false) { dismiss() }
             } else {
@@ -304,5 +319,8 @@ private struct GratisPhoneRequestSheet: View {
         .interactiveDismissDisabled(isSending)
         .environment(\.colorScheme, .dark)
         .animation(.easeInOut(duration: 0.2), value: answer)
+        .onAppear {
+            wasRequested = GratisRequestedTitles.shared.contains(title)
+        }
     }
 }
