@@ -51,7 +51,8 @@ struct JellyfinWebView: View {
                 ErrorView(error: ErrorMessage(L10n.unknownError))
             }
         }
-        .navigationTitle(userSession?.server.name ?? L10n.jellyfin)
+        // Gratis: with no server name the page is titled Gratis.
+        .navigationTitle(userSession?.server.name ?? GratisBrand.name)
         .toolbarTitleDisplayMode(.inline)
         .navigationBarCloseButton {
             router.dismiss()

@@ -46,6 +46,11 @@ struct SettingsView: View {
             serverSection
             customizeSection
             diagnosticsSection
+
+            #if os(iOS)
+            // Gratis: the maker line at the foot of the form. Apple TV shows it beside the form.
+            GratisMakerLineSection()
+            #endif
         }
         #if os(iOS)
         .navigationTitle(L10n.settings)

@@ -23,7 +23,8 @@ struct DeepLink: Equatable {
     let destination: Destination
 
     init?(_ url: URL) {
-        guard let match = url.absoluteString.wholeMatch(
+        // Gratis: on iPhone and iPad a link with the app's own scheme is read like upstream's.
+        guard let match = GratisDeepLink.upstreamForm(of: url).wholeMatch(
             of: /^(?:swiftfin|jellyfin):\/\/(?<serverID>[A-Za-z0-9-]+)\/(?<userID>[A-Za-z0-9-]+)\/(?<destinationType>item|library)\/(?<destinationID>[A-Za-z0-9-]+)\/?$/
         ) else { return nil }
 

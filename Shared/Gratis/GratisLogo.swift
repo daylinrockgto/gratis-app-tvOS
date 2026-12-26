@@ -24,8 +24,23 @@ struct GratisLogo: View {
     @AdaptiveLayout
     private var viewLayout
 
+    #if os(iOS)
+    @Environment(\.colorScheme)
+    private var colorScheme
+    #endif
+
     var size: Size = .large
     var showsMakerLine: Bool = true
+
+    /// The lockup for the background it sits on. Apple TV is always dark.
+    /// On iPhone and iPad the light appearance gets the lockup made for light backgrounds.
+    private var lockup: ImageResource {
+        #if os(iOS)
+        colorScheme == .light ? ImageResource.gratisLockupLight : ImageResource.gratisLockup
+        #else
+        ImageResource.gratisLockup
+        #endif
+    }
 
     @ContentBuilder
     var body: some View {
@@ -38,7 +53,7 @@ struct GratisLogo: View {
                     .frame(width: viewLayout.value(standard: 30, large: 100))
 
             case .large:
-                Image(.gratisLockup)
+                Image(lockup)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(maxWidth: 400)
