@@ -79,8 +79,63 @@ struct GratisInSceneTimeline: Decodable, Equatable, Sendable {
 /// It never takes focus or touches, so every press does what it did before.
 struct GratisInScene: View {
 
-    /// More people than this do not fit beside the controls, so the rest are counted.
-    private static let maximumPeople = 5
+    /// Sizes for a screen across the room, on a desk and in a hand. A phone on its side has little
+    /// height, so there the list has to end above the progress bar.
+    private struct Metrics {
+
+        /// More people than this do not fit beside the controls, so the rest are counted.
+        let maximumPeople: Int
+        let width: CGFloat
+        let portrait: CGFloat
+        let title: CGFloat
+        let detail: CGFloat
+        let spacing: CGFloat
+        let padding: CGFloat
+
+        static let television = Metrics(
+            maximumPeople: 5,
+            width: 470,
+            portrait: 76,
+            title: 28,
+            detail: 24,
+            spacing: 16,
+            padding: 24
+        )
+        static let tablet = Metrics(
+            maximumPeople: 5,
+            width: 250,
+            portrait: 42,
+            title: 15,
+            detail: 13,
+            spacing: 9,
+            padding: 13
+        )
+        static let phone = Metrics(
+            maximumPeople: 5,
+            width: 190,
+            portrait: 32,
+            title: 13,
+            detail: 11,
+            spacing: 7,
+            padding: 10
+        )
+        static let phoneOnItsSide = Metrics(
+            maximumPeople: 4,
+            width: 176,
+            portrait: 26,
+            title: 12,
+            detail: 10,
+            spacing: 5,
+            padding: 8
+        )
+    }
+
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass)
+    private var horizontalSizeClass
+    @Environment(\.verticalSizeClass)
+    private var verticalSizeClass
+    #endif
 
     @Environment(VideoPlayer.ViewState.self)
     private var viewState
@@ -96,6 +151,20 @@ struct GratisInScene: View {
               !item.baseItem.isLiveStream else { return nil }
 
         return item.mediaSource.id
+    }
+
+    private var metrics: Metrics {
+        #if os(tvOS)
+        .television
+        #else
+        if verticalSizeClass == .compact {
+            .phoneOnItsSide
+        } else if horizontalSizeClass == .regular {
+            .tablet
+        } else {
+            .phone
+        }
+        #endif
     }
 
     private var isShown: Bool {
@@ -135,59 +204,60 @@ struct GratisInScene: View {
 
     @ContentBuilder
     private func panel(_ people: [GratisInSceneTimeline.Person]) -> some View {
-        let shown = people.count > Self.maximumPeople ? Array(people.prefix(Self.maximumPeople - 1)) : people
+        let metrics = metrics
+        let shown = people.count > metrics.maximumPeople ? Array(people.prefix(metrics.maximumPeople - 1)) : people
 
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: metrics.spacing) {
+            HStack(spacing: metrics.title / 2) {
                 Capsule()
                     .fill(Color.gratisAcid)
-                    .frame(width: 6, height: 26)
+                    .frame(width: metrics.title / 4.5, height: metrics.title - 2)
 
                 Text(L10n.inScene)
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.system(size: metrics.title, weight: .bold))
             }
 
             ForEach(shown, id: \.self) { person in
-                row(person)
+                row(person, metrics: metrics)
             }
 
             if shown.count < people.count {
                 Text(L10n.inSceneMore(people.count - shown.count))
-                    .font(.system(size: 24))
+                    .font(.system(size: metrics.detail))
                     .foregroundStyle(.white.opacity(0.65))
-                    .padding(.leading, 96)
+                    .padding(.leading, metrics.portrait * 1.26)
             }
         }
         .foregroundStyle(.white)
-        .padding(24)
-        .frame(width: 470, alignment: .leading)
-        .background(Color.gratisInk.opacity(0.82), in: RoundedRectangle(cornerRadius: 24))
+        .padding(metrics.padding)
+        .frame(width: metrics.width, alignment: .leading)
+        .background(Color.gratisInk.opacity(0.82), in: RoundedRectangle(cornerRadius: metrics.padding))
         .overlay {
-            RoundedRectangle(cornerRadius: 24)
+            RoundedRectangle(cornerRadius: metrics.padding)
                 .strokeBorder(.white.opacity(0.1), lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
     }
 
     @ContentBuilder
-    private func row(_ person: GratisInSceneTimeline.Person) -> some View {
-        HStack(spacing: 20) {
+    private func row(_ person: GratisInSceneTimeline.Person, metrics: Metrics) -> some View {
+        HStack(spacing: metrics.portrait * 0.26) {
             // Portraits are taller than the circle, and the face is in their upper half
             Color.clear
-                .frame(width: 76, height: 76)
+                .frame(width: metrics.portrait, height: metrics.portrait)
                 .overlay(alignment: .top) {
                     PosterImage(item: poster(person), type: .portrait, size: .small)
-                        .frame(width: 76, height: 114)
+                        .frame(width: metrics.portrait, height: metrics.portrait * 1.5)
                 }
                 .clipShape(Circle())
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: metrics.title / 14) {
                 Text(person.name)
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.system(size: metrics.title, weight: .semibold))
 
                 if let role = person.role, role.isNotEmpty {
                     Text(role)
-                        .font(.system(size: 24))
+                        .font(.system(size: metrics.detail))
                         .foregroundStyle(.white.opacity(0.65))
                 }
             }

@@ -54,6 +54,12 @@ extension VideoPlayer {
                     .isVisible(viewState.visibleElements.contains(.toolbar))
                     .enabled(viewState.visibleElements.contains(.toolbar))
                     .offset(y: viewState.isPresentingControls ? 0 : -20)
+                    // Gratis: who is on screen, under the title while the controls are up.
+                    .overlay(alignment: .topLeading) {
+                        GratisInScene()
+                            .fixedSize()
+                            .padding(.top, 58)
+                    }
             } buttons: {
                 PlaybackButtons()
                     .isVisible(viewState.visibleElements.contains(.playbackButtons))
