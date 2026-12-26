@@ -33,6 +33,11 @@ extension VideoPlayer.UIContainerViewController {
         unitPoint: UnitPoint,
         count: Int
     ) {
+        #if targetEnvironment(macCatalyst)
+        // Gratis: a click plays or pauses and a double click changes full screen, as in other Mac players.
+        GratisMacPlayer.shared.click()
+        return
+        #else
         if count == 1 {
             guard checkGestureLock() else { return }
 
@@ -48,6 +53,7 @@ extension VideoPlayer.UIContainerViewController {
                 unitPoint: unitPoint
             )
         }
+        #endif
     }
 
     private func handleSingleTapGesture(

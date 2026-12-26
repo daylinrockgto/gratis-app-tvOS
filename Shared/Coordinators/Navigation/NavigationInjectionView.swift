@@ -44,9 +44,12 @@ struct NavigationInjectionView: View {
         NavigationStack(path: $coordinator.path) {
             content
                 .trackingFrame(for: .layoutContainer)
+                // Gratis: ink behind the page in the Mac app.
+                .gratisPageBackground()
                 .navigationDestination(for: NavigationRoute.self) { route in
                     route.destination
                         .trackingFrame(for: .layoutContainer)
+                        .gratisPageBackground()
                         .removingViewContext(.isTabRoot)
                         .environment(
                             \.router,
@@ -101,6 +104,8 @@ struct NavigationInjectionView: View {
                     .destination
                     .removingViewContext(.isTabRoot)
             }
+            // Gratis: a page's size in the Mac app.
+            .gratisSheetSize()
         }
         .presentation(
             $coordinator.presentedFullScreen,
@@ -135,6 +140,8 @@ struct NavigationInjectionView: View {
                 }
             }
             .background(.black)
+            // Gratis: no grey bezels in the Mac app.
+            .gratisPlainButtons()
         }
         #endif
     }

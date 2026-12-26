@@ -48,6 +48,10 @@ extension VideoPlayer.PlaybackControls.Toolbar {
             #elseif os(tvOS)
             filteredButtons.removeAll(equalTo: .pictureInPicture)
             #endif
+            #if targetEnvironment(macCatalyst)
+            // Gratis: a Mac has no touches to lock out, and the player library has no picture in picture there.
+            filteredButtons.removeAll { $0 == .gestureLock || $0 == .pictureInPicture }
+            #endif
             if mediaSession.isRemotePlayback {
                 filteredButtons.removeAll { $0 == .aspectFill || $0 == .pictureInPicture }
             }

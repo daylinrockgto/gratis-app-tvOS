@@ -31,6 +31,10 @@ extension VideoPlayer {
 
         @ContentBuilder
         func body(content: Content) -> some View {
+            #if targetEnvironment(macCatalyst)
+            // Gratis: the Playback menu holds these on a Mac.
+            content
+            #else
             content
                 .keyCommands {
                     // MARK: Aspect Fill
@@ -189,6 +193,7 @@ extension VideoPlayer {
                         )
                     }
                 }
+            #endif
         }
     }
 }

@@ -39,7 +39,16 @@ struct SwiftfinApp: App {
                 }
                 .trackingFrame(for: .layoutContainer)
             }
+            #if targetEnvironment(macCatalyst)
+            .modifier(GratisMacWindow())
+            #endif
         }
+        #if targetEnvironment(macCatalyst)
+        .defaultSize(width: 1280, height: 800)
+            .commands {
+                GratisMacCommands()
+            }
+        #endif
     }
 }
 
@@ -48,5 +57,12 @@ extension UINavigationController {
     /// Remove back button text
     override open func viewWillLayoutSubviews() {
         navigationBar.topItem?.backButtonDisplayMode = .minimal
+
+        #if targetEnvironment(macCatalyst)
+        // Gratis: the Mac moves some pages' bars into the window's toolbar and leaves others in the page.
+        if navigationBar.preferredBehavioralStyle != .pad {
+            navigationBar.preferredBehavioralStyle = .pad
+        }
+        #endif
     }
 }

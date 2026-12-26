@@ -63,6 +63,7 @@ struct PosterButton<Item: Poster>: View {
         .matchedTransitionSource(id: "item", in: namespace)
         // Gratis: the same shadow from a picture drawn once. See `GratisCardShadow`.
         .gratisCardShadow()
+        .gratisPointerLift()
         .hoverEffect(.highlight)
     }
 

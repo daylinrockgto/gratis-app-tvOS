@@ -190,6 +190,7 @@ struct GratisPhoneBannerRow: View {
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .frame(height: layout.cardSize.height)
+        .gratisRowArrows(step: layout.cardSize.width + GratisPhoneBannerLayout.spacing)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.x
         } action: { _, offset in

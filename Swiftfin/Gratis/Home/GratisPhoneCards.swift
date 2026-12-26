@@ -117,7 +117,7 @@ struct GratisPhoneCardLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.footnote)
+                .font(.gratisFootnote)
                 .foregroundStyle(.primary)
 
             HStack(spacing: 4) {
@@ -129,7 +129,7 @@ struct GratisPhoneCardLabel: View {
 
                 criticMark
             }
-            .font(.caption)
+            .font(.gratisCaption)
         }
         .lineLimit(1)
         .multilineTextAlignment(.leading)

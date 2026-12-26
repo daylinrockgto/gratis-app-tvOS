@@ -65,6 +65,8 @@ struct PosterHStack<
         .itemSpacing(viewLayout.itemSpacing)
         .scrollBehavior(.continuousLeadingEdge)
         .contentInsetAdjustmentBehavior(.never)
+        // Gratis: arrows for a mouse, in the Mac app only.
+        .gratisRowArrows()
         .withViewContext(.isThumb)
     }
 }

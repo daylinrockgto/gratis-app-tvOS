@@ -15,7 +15,12 @@ extension UIDevice {
     }
 
     static var isPad: Bool {
+        #if targetEnvironment(macCatalyst)
+        // Gratis: a Mac window is laid out as an iPad is.
+        true
+        #else
         current.userInterfaceIdiom == .pad
+        #endif
     }
 
     static var isPhone: Bool {
@@ -49,6 +54,8 @@ extension UIDevice {
     static var platform: String {
         #if os(tvOS)
         L10n.tvOS
+        #elseif targetEnvironment(macCatalyst)
+        L10n.macOS
         #else
         if UIDevice.isPad {
             L10n.iPadOS

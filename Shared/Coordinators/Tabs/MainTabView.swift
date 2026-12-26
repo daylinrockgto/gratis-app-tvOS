@@ -156,6 +156,12 @@ struct MainTabView: View {
                 FocusedPosterCinematicBackgroundView()
             }
             #endif
+            #if targetEnvironment(macCatalyst)
+            // Gratis: the menu bar opens pages in these tabs.
+            .onAppear {
+                GratisMacNavigation.shared.register(tabCoordinator)
+            }
+            #endif
             #if DEBUG
             // Gratis: a debug launch with `-GratisDebugScreen <name>` opens that screen by itself.
             .task {

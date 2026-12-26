@@ -20,6 +20,12 @@ extension VideoPlayer.UIContainerViewController {
         unitPoint: UnitPoint,
         state: UIGestureRecognizer.State
     ) {
+        #if targetEnvironment(macCatalyst)
+        // Gratis: dragging the pointer over the picture is not a swipe. It only moves an enlarged picture.
+        guard viewState.canPanZoom || viewState.zoom.isPanning else { return }
+
+        #endif
+
         guard checkGestureLock() else { return }
 
         if state == .began {

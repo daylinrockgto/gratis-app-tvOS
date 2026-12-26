@@ -140,6 +140,7 @@ List each finished feature with the milestone it belongs to.
 
 | The Apple TV home page draws a banner of the server's spotlight titles, then Continue Watching, Next Up and the rows the Gratis server lists for the account, in the server's order. The banner card focus rests on plays its trailer with no sound. If the server's rows cannot be had, the stock home is drawn | M5 | Done. Closed on 2026-12-05. Every M5 check that a tool can run passed on the real Apple TV with real remote presses, the last of them on 2026-12-05 on the build that was merged. Nobody held a remote, watched the screen or listened. See Home page |
 | The iPhone and iPad home page follows the Android TV app: banner with trailers, Continue Watching, Next Up, My Media, the server's rows and the request rows, made for touch | iOS 1.0 (3) | Checked in the iPhone 18 Pro and iPad Pro 11-inch Simulators on 2026-12-26, as the test account, from screen captures: every row in order, the banner swiped, its trailer on the card swiped to, the iPad turned both ways, pull to refresh, a title opened and the request question. Not seen on a real iPhone or iPad |
+| Gratis for Mac: the iPhone and iPad app built for the Mac, with its own menus, keys, window and mouse handling | Mac 1.0 | Runs on a Mac with macOS 27.3 since 2026-12-26. See Gratis for Mac for what was checked and what was not |
 | The Apple TV app offers no item management. A title's menu and bar never show Refresh metadata, Subtitles (the search that downloads a subtitle file to the server) or Delete, to any account, admins included, and Settings cannot add them back. Playing, the playback menu, marking as played, favourites, trailers and shuffle stay. The iPhone and iPad app keeps upstream's behaviour | M6 | Checked on a real Apple TV on 2026-12-08, signed in as an administrator, browsing only, with real remote presses, read from the accessibility tree with a capture of each menu. A film shows Mark as unplayed, Add to favorites, a trailers menu and a menu of Playback quality, Audio and Subtitles. A series shows Mark as played, Add to favorites, Shuffle and a menu of Trailers and Playback. A season shows the same three buttons and the playback menu. An episode shows the played and favourite buttons and the playback menu. A collection shows Mark as played, Add to favorites and Shuffle, with no menu. A long press on a card shows Go to item, Mark as played and Add to favorites. Refresh metadata, the subtitle search and Delete appear nowhere |
 
 ## Server preset
@@ -1831,6 +1832,85 @@ The archive, the export and the two scripts are kept outside this repo. The expo
 **What no tool here can know.** Whether the TV was on, how the TestFlight pages or the app looked on the television, and whether anything was heard.
 
 M6 is done as the roadmap defines it: the TestFlight build runs on the Apple TV and signs in. No external testing, no App Review and no public listing were started.
+
+## Gratis for Mac
+
+The Mac app is the iPhone and iPad target built with Mac Catalyst, with the interface set to Optimize for Mac. One target and one set of pages serve the phone, the iPad and the Mac. What only the Mac needs is in `Swiftfin/Gratis/Mac`.
+
+### Why Catalyst
+
+| Way | Why not |
+| --- | --- |
+| The iPad app as it is | It runs on a Mac only from the App Store or TestFlight, in an iPad's window, with no menus of its own |
+| A native macOS target | About 150 files use UIKit, every pair of `os(iOS)` and `os(tvOS)` needs a third branch, and three packages have no macOS version. Each upstream update would cost that again |
+| A fork of a Jellyfin desktop client | The desktop client is the web page in a browser frame. None of the Gratis Apple code would be used |
+
+### Building it
+
+```
+xcodebuild -project Swiftfin.xcodeproj -scheme Swiftfin \
+  -destination "platform=macOS,arch=arm64,variant=Mac Catalyst" build
+```
+
+The player library needs a Mac Catalyst slice. The published release, `0.10.0-gratis-lgpl.1`, has slices for iOS and tvOS only, so this build fails to link until a release with a Mac slice is out. The Mac results below were made with a slice built on the Mac from the same sources.
+
+macOS opens the keychain only to an app signed with a provisioning profile. A build signed to run locally keeps its sign-in in a file inside its own sandbox container, in debug builds and in a Release build made with `GRATIS_LOCAL_COPY`. Other Release builds use the keychain only. See `GratisMacKeychain.swift`.
+
+### How it behaves
+
+- **Window**: no title, the tabs in the toolbar, ink to the edges, at least 860 by 560. While a film plays the tabs are away, and the close, minimise and zoom buttons go with the player's controls. Closing the window ends the film and quits the app.
+- **Mouse in the player**: one click plays or pauses, a double click goes in or out of full screen, a move brings the controls up. The pointer hides with the controls.
+- **Mouse on the pages**: arrows at both ends of a row of cards, because a mouse wheel does not scroll sideways. A card comes forward a little under the pointer.
+- **Keys in the player**: space plays or pauses, left and right jump, up and down change the volume, M mutes, S skips an intro, recap or credits, F is full screen, Z fills the screen, Escape leaves full screen and then the player. Command with left and right goes to the previous and next item.
+- **Keys on the pages**: Command 1 Home, Command 2 Media, Command F Search with the field ready to type in, Command [ back, Command , Settings.
+- **Not there**: Google Cast and Picture in Picture. Neither library has a Catalyst version.
+
+### Upstream files the Mac app touches
+
+| File | Why |
+| --- | --- |
+| `Swiftfin.xcodeproj/project.pbxproj` | Mac Catalyst is on for the iPhone and iPad target, with the Mac's own plist, entitlements, product name and build number. Google Cast, OpenGL ES and BlurHashKit are linked on iOS only |
+| `Swiftfin/App/SwiftfinApp.swift` | The window's look and size, the menu bar, and bars that stay in the page |
+| `Shared/Coordinators/Navigation/NavigationInjectionView.swift` | Ink behind pages, a page's size for sheets and no grey button bezels, in the Mac app only |
+| `Shared/Coordinators/Tabs/MainTabView.swift` | Hands its tabs to the menu bar |
+| `Shared/Components/PosterHStack.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCollection.swift` | `gratisRowArrows()`, the arrows on a row of cards |
+| `Shared/Components/PosterButton.swift` | `gratisPointerLift()`, a card under the pointer |
+| `Shared/Components/BaseItemDtoPosterLabel.swift`, `Shared/Views/ItemView/Components/ItemView+Description.swift`, `Shared/Views/ItemView/Components/ItemView+MetadataHStack.swift`, `Shared/Views/ItemView/Components/PlayButton.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCard.swift` | `gratisFootnote` and `gratisCaption` in place of the footnote and caption fonts, which are ten points on a Mac. The same fonts as before everywhere else |
+| `Shared/Components/ImageView.swift`, `Shared/Components/PosterImage.swift` | The soft placeholder of a picture is drawn by `GratisMacBlurHash`, because BlurHashKit does not build for Catalyst |
+| `Shared/Extensions/UIDevice.swift` | A Mac counts as an iPad for layout, and tells the server its platform is macOS |
+| `Shared/Services/Keychain.swift` | The Mac's keychain is `GratisMacKeychain` |
+| `Shared/Objects/NetworkConnectionContext.swift` | Reads no mobile network details on a Mac |
+| `Shared/Views/SettingsView/ExperimentalSettingsView.swift`, `Swiftfin/Objects/Chromecast/ChromecastController.swift`, `Swiftfin/Objects/Chromecast/ChromecastMediaPlayer.swift`, `Swiftfin/Views/VideoPlayer/PlaybackDestinationActionButton.swift` | No Google Cast on a Mac |
+| `Shared/Views/VideoPlayer/Components/Toolbar/ActionButtons/VideoPlayer+ActionButtons.swift` | No gesture lock and no Picture in Picture on a Mac |
+| `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | `GratisMacPlayerPointer`, what the pointer does in the player |
+| `Swiftfin/Views/VideoPlayer/Gestures/VideoPlayerContainerView+TapGesture.swift`, `Swiftfin/Views/VideoPlayer/Gestures/VideoPlayerContainerView+PanGesture.swift` | A click goes to `GratisMacPlayer`, and a drag does nothing |
+| `Swiftfin/Views/VideoPlayer/VideoPlayer+KeyCommands.swift` | The keys are in the menu bar on a Mac |
+| `Translations/en.lproj/Localizable.strings`, `Shared/Strings/Strings.swift` | The menu names, `gratisMac...` |
+
+### Checking it with nobody at the Mac
+
+A debug build takes steps from a script. Launch it with `-GratisDebugDir <folder>` and see `GratisMacDebug.swift` for the steps. Keys go through the menu bar as real ones do. Presses are made inside UIKit, because UIKit on the Mac ignores mouse events that did not come from the window server. So a real mouse, hovering and a trackpad are not covered by it.
+
+### Mac checks
+
+Run on 2026-12-26 on a Mac mini (M4) with macOS 27.3.1, as the test account, from the app's own pictures and the player's own report. **Nobody watched, listened or used a mouse.** The monitor there has no HDR.
+
+| What | Result |
+| --- | --- |
+| Sign in with Quick Connect | Works |
+| Home page | Banner with its trailer, Continue Watching, Next Up, My Media, the server's rows and both request rows, in the order the iPhone and iPad have |
+| Request question | Opens, and with the debug answer turns to Requested and the card leaves the row. Nothing was sent |
+| Row arrows, cards, headings, the title page and its Play button, Settings | Work with presses made inside UIKit |
+| Film, 1080p H.264 | Plays without converting, decoded by the Mac's hardware, with subtitles |
+| Film, 4K HEVC with Dolby Vision and HDR10+, 5.1 | Plays without converting, decoded by the Mac's hardware. The surround track goes to the system as it is |
+| In scene | Four actors with portraits on the film used for it on the other platforms |
+| Skip Intro | The button comes up in the segment, and S skips to its end |
+| Keys, sent through the menu bar: space, the four arrows, M, S, F, Z, Escape, Command 1, 2, F, [, comma and W | Work. Speed, next and previous item and the menus themselves were not tried |
+| Full screen | In and out with F, a double press and Escape |
+| Closing the window during a film | With the red button and with Command W the film stops, then the app quits |
+| Display sleep | The display is kept awake while a film plays, as macOS reports it |
+
+Not checked: how HDR looks, sound by ear, surround over HDMI, a real mouse and trackpad, an Intel Mac, and a build signed for the App Store or TestFlight.
 
 ## Upstream updates
 

@@ -261,7 +261,7 @@ extension SeriesEpisodeContentGroup {
         var body: some View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(subHeader)
-                    .font(.caption)
+                    .font(.gratisCaption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
@@ -271,7 +271,7 @@ extension SeriesEpisodeContentGroup {
                     .lineLimit(1)
 
                 SeeMoreText(content)
-                    .font(.caption)
+                    .font(.gratisCaption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.leading)
                     .lineLimit(3, reservesSpace: true)

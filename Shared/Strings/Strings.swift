@@ -824,6 +824,34 @@ internal enum L10n {
   internal static let gratisLicenses = L10n.tr("Localizable", "gratisLicenses", fallback: "Licenses")
   /// The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.
   internal static let gratisLicensesFooter = L10n.tr("Localizable", "gratisLicensesFooter", fallback: "The player library and every library built into it, each with its license or required notice. The source of each LGPL library, and the recipe that built it, is in the release named on its row at github.com/daylinrockgto/gratis-mpvui.")
+  /// About Gratis
+  internal static let gratisMacAbout = L10n.tr("Localizable", "gratisMacAbout", fallback: "About Gratis")
+  /// Back
+  internal static let gratisMacBack = L10n.tr("Localizable", "gratisMacBack", fallback: "Back")
+  /// Close player
+  internal static let gratisMacClosePlayer = L10n.tr("Localizable", "gratisMacClosePlayer", fallback: "Close player")
+  /// Faster
+  internal static let gratisMacFaster = L10n.tr("Localizable", "gratisMacFaster", fallback: "Faster")
+  /// Fill the window
+  internal static let gratisMacFill = L10n.tr("Localizable", "gratisMacFill", fallback: "Fill the window")
+  /// Full screen
+  internal static let gratisMacFullScreen = L10n.tr("Localizable", "gratisMacFullScreen", fallback: "Full screen")
+  /// Go
+  internal static let gratisMacGo = L10n.tr("Localizable", "gratisMacGo", fallback: "Go")
+  /// Mute
+  internal static let gratisMacMute = L10n.tr("Localizable", "gratisMacMute", fallback: "Mute")
+  /// Normal speed
+  internal static let gratisMacNormalSpeed = L10n.tr("Localizable", "gratisMacNormalSpeed", fallback: "Normal speed")
+  /// Settings…
+  internal static let gratisMacSettings = L10n.tr("Localizable", "gratisMacSettings", fallback: "Settings…")
+  /// Skip intro, recap or credits
+  internal static let gratisMacSkip = L10n.tr("Localizable", "gratisMacSkip", fallback: "Skip intro, recap or credits")
+  /// Slower
+  internal static let gratisMacSlower = L10n.tr("Localizable", "gratisMacSlower", fallback: "Slower")
+  /// Volume down
+  internal static let gratisMacVolumeDown = L10n.tr("Localizable", "gratisMacVolumeDown", fallback: "Volume down")
+  /// Volume up
+  internal static let gratisMacVolumeUp = L10n.tr("Localizable", "gratisMacVolumeUp", fallback: "Volume up")
   /// My Media
   internal static let gratisMyMedia = L10n.tr("Localizable", "gratisMyMedia", fallback: "My Media")
   /// Request
