@@ -39,14 +39,13 @@ struct GratisMacMediaPage: View {
             default:
                 if viewModel.elements.isEmpty {
                     ProgressView()
-                        .tint(Color.gratisAcid)
                 } else {
                     tiles
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .navigationTitle(L10n.media)
+        .toolbar(.hidden, for: .navigationBar)
         .refreshable {
             viewModel.refresh()
         }

@@ -19,7 +19,12 @@ struct GratisSplashView: View {
             ProgressView()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if targetEnvironment(macCatalyst)
+        // The light of the sign in page, which follows it.
+        .background { GratisMacBackdrop(isSignIn: true) }
+        #else
         .background(Color.gratisInk.ignoresSafeArea())
+        #endif
         #if os(iOS)
         // The splash is ink in every appearance, so what sits on it is drawn for dark.
         .environment(\.colorScheme, .dark)

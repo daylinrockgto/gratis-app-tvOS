@@ -116,6 +116,10 @@ struct SearchView: View {
         .ignoresSafeArea(.keyboard)
         .navigationTitle(L10n.search)
         .toolbarTitleDisplayMode(.inline)
+        #if targetEnvironment(macCatalyst)
+        // Gratis: the window's bar says which page this is.
+        .toolbar(removing: .title)
+        #endif
         .searchFocused($isSearchFocused)
         .onReceive(tabItemSelected) { event in
             if event.isRepeat, event.isRoot {

@@ -165,6 +165,47 @@ struct GratisMacSignature: View {
     }
 }
 
+/// An acid ring in place of the Mac's grey spinner. A bar that knows how far it is stays a bar.
+struct GratisMacProgressStyle: ProgressViewStyle {
+
+    @ContentBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if configuration.fractionCompleted == nil {
+            Ring()
+        } else {
+            ProgressView(configuration)
+                .progressViewStyle(.linear)
+                .tint(Color.gratisAcid)
+        }
+    }
+
+    private struct Ring: View {
+
+        @State
+        private var isTurning = false
+
+        @ContentBuilder
+        var body: some View {
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(
+                    AngularGradient(
+                        colors: [Color.gratisAcid.opacity(0), .gratisAcid],
+                        center: .center,
+                        startAngle: .zero,
+                        endAngle: .degrees(260)
+                    ),
+                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                )
+                .frame(width: 24, height: 24)
+                .rotationEffect(.degrees(isTurning ? 360 : 0))
+                .shadow(color: Color.gratisAcid.opacity(0.38), radius: 6)
+                .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: isTurning)
+                .onAppear { isTurning = true }
+        }
+    }
+}
+
 /// The website's two buttons: acid for the one thing to do, charcoal for the others.
 struct GratisMacButtonStyle: ButtonStyle {
 

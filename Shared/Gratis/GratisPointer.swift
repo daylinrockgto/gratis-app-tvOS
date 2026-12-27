@@ -64,6 +64,7 @@ extension View {
         buttonStyle(.borderless)
             .scrollContentBackground(.hidden)
             .tint(Color.gratisAcid)
+            .progressViewStyle(GratisMacProgressStyle())
         #else
         self
         #endif

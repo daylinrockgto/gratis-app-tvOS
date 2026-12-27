@@ -195,7 +195,6 @@ struct GratisMacSignInPage: View {
         HStack(spacing: 10) {
             if isSigningIn || viewModel.background.is(.gettingPublicData) {
                 ProgressView()
-                    .tint(Color.gratisAcid)
             }
 
             GratisMacRoundButton(systemImage: "gearshape.fill", label: L10n.security, action: security)
@@ -306,7 +305,6 @@ struct GratisMacQuickConnectCode: View {
             .frame(maxWidth: 420)
 
             ProgressView()
-                .tint(Color.gratisAcid)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

@@ -21,6 +21,7 @@ struct GratisMacWindow: ViewModifier {
             // The Mac's own button is a grey bezel. The pages are drawn for buttons that are only their label.
                 .buttonStyle(.borderless)
                 .scrollContentBackground(.hidden)
+                .progressViewStyle(GratisMacProgressStyle())
                 .background {
                     WindowReader()
                 }
