@@ -53,9 +53,9 @@ struct GratisMacSignInPage: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(spacing: 26) {
+                VStack(spacing: 20) {
                     GratisLogo(showsMakerLine: false)
-                        .frame(width: 190)
+                        .frame(width: 158)
                         .shadow(color: Color.gratisAcid.opacity(0.16), radius: 30)
 
                     if !isExpired, viewModel.publicUsers.isNotEmpty {
@@ -77,7 +77,7 @@ struct GratisMacSignInPage: View {
 
                     GratisMacSignature()
                 }
-                .padding(.vertical, 44)
+                .padding(.vertical, 24)
                 .padding(.horizontal, 24)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
@@ -99,9 +99,9 @@ struct GratisMacSignInPage: View {
 
     @ContentBuilder
     private var users: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Text(L10n.gratisMacWhosWatching)
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(Color.gratisText)
 
             GratisMacCenteredRows(spacing: 14) {
@@ -110,7 +110,7 @@ struct GratisMacSignInPage: View {
                         name: user.name ?? .emptyDash,
                         userID: user.id,
                         source: user.profileImageSource(client: viewModel.server.client, maxWidth: 160),
-                        size: 68,
+                        size: 64,
                         isChosen: user.name == username
                     ) {
                         username = user.name ?? ""

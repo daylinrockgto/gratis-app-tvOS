@@ -97,6 +97,11 @@ enum GratisMacDebug {
                     if let strip = frame.cropping(to: strip).flatMap(withoutBackground) {
                         UIImage(cgImage: strip).draw(in: CGRect(x: 0, y: 0, width: view.bounds.width, height: 52))
                     }
+
+                    // Nor are the bar's own items in the window's picture.
+                    for item in GratisMacToolbar.shared.debugItems where view is UIWindow {
+                        item.view.drawHierarchy(in: item.frame, afterScreenUpdates: false)
+                    }
                 }
             }
             try? image.pngData()?.write(to: folder.appending(path: "\(words.first ?? "draw").png"))
@@ -190,6 +195,10 @@ enum GratisMacDebug {
 
         case "signout":
             await Container.shared.userSessionManager().signOut(reason: .explicit)
+
+        case "bar":
+            return GratisMacToolbar.shared.debugItems.map { "\($0.frame) \($0.view.bounds.size) \($0.view.window.map { "\(type(of: $0))" } ?? "no window")" }
+                .joined(separator: "; ")
 
         case "colors":
             return colors()

@@ -93,7 +93,12 @@ struct SearchView: View {
                                 )
                             }
                         } else {
+                            #if targetEnvironment(macCatalyst)
+                            // Gratis: see GratisMacPages.swift.
+                            GratisMacSuggestions(titles: viewModel.suggestions.map(\.displayTitle)) { searchQuery = $0 }
+                            #else
                             suggestionsView
+                            #endif
                         }
 
                     case .searching:

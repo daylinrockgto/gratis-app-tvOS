@@ -842,10 +842,12 @@ internal enum L10n {
   internal static let gratisMacMute = L10n.tr("Localizable", "gratisMacMute", fallback: "Mute")
   /// Normal speed
   internal static let gratisMacNormalSpeed = L10n.tr("Localizable", "gratisMacNormalSpeed", fallback: "Normal speed")
-  /// Approve this Mac from a device where you are already signed in.
-  internal static let gratisMacQuickConnectHint = L10n.tr("Localizable", "gratisMacQuickConnectHint", fallback: "Approve this Mac from a device where you are already signed in.")
+  /// Approve it on a device that is already signed in.
+  internal static let gratisMacQuickConnectHint = L10n.tr("Localizable", "gratisMacQuickConnectHint", fallback: "Approve it on a device that is already signed in.")
   /// Enter the code above.
   internal static let gratisMacQuickConnectStep3 = L10n.tr("Localizable", "gratisMacQuickConnectStep3", fallback: "Enter the code above.")
+  /// What do you feel like watching?
+  internal static let gratisMacSearchPrompt = L10n.tr("Localizable", "gratisMacSearchPrompt", fallback: "What do you feel like watching?")
   /// Settings…
   internal static let gratisMacSettings = L10n.tr("Localizable", "gratisMacSettings", fallback: "Settings…")
   /// Skip intro, recap or credits

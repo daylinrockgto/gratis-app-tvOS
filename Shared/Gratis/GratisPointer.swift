@@ -62,7 +62,6 @@ extension View {
     func gratisPlainButtons() -> some View {
         #if targetEnvironment(macCatalyst)
         buttonStyle(.borderless)
-            .foregroundStyle(Color.gratisText, Color.gratisMuted, Color.gratisFaint)
             .scrollContentBackground(.hidden)
             .tint(Color.gratisAcid)
         #else

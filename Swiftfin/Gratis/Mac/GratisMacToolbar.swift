@@ -24,7 +24,7 @@ final class GratisMacToolbar: NSObject {
     private static let user = NSToolbarItem.Identifier("gratis.user")
 
     private var tabs: TabCoordinator?
-    private var hosts: [UIViewController] = []
+    private var hosts: [String: UIViewController] = [:]
     private weak var scene: UIWindowScene?
 
     /// The website shows the maker line where the window is wide enough for it.
@@ -35,7 +35,7 @@ final class GratisMacToolbar: NSObject {
 
         self.tabs = tabs
         self.scene = scene
-        hosts = []
+        hosts = [:]
 
         let toolbar = NSToolbar(identifier: "gratis")
         toolbar.delegate = self
@@ -52,7 +52,7 @@ final class GratisMacToolbar: NSObject {
     func remove() {
         scene?.titlebar?.toolbar = nil
         tabs = nil
-        hosts = []
+        hosts = [:]
     }
 
     private func item(_ identifier: NSToolbarItem.Identifier, size: CGSize, @ContentBuilder content: () -> some View) -> NSToolbarItem {
@@ -63,7 +63,7 @@ final class GratisMacToolbar: NSObject {
             host.view.widthAnchor.constraint(equalToConstant: size.width),
             host.view.heightAnchor.constraint(equalToConstant: size.height),
         ])
-        hosts.append(host)
+        hosts[identifier.rawValue] = host
 
         let item = NSUIViewToolbarItem(itemIdentifier: identifier, uiView: host.view)
         item.isBordered = false
@@ -71,6 +71,31 @@ final class GratisMacToolbar: NSObject {
         return item
     }
 }
+
+#if DEBUG
+extension GratisMacToolbar {
+
+    /// The items and where they are in the window, from its top left, for the pictures of `GratisMacDebug`.
+    var debugItems: [(view: UIView, frame: CGRect)] {
+        guard let window = GratisMacAppKit.window,
+              let height = (window.value(forKey: "frame") as? CGRect)?.height,
+              let toolbar = window.value(forKey: "toolbar") as? NSObject,
+              let items = toolbar.value(forKey: "items") as? [NSObject] else { return [] }
+
+        return items.compactMap { item in
+            guard let host = hosts.first(where: { $0.key == item.value(forKey: "itemIdentifier") as? String })?.value,
+                  let view = item.value(forKey: "view") as? NSObject else { return nil }
+
+            typealias Convert = @convention(c) (NSObject, Selector, CGRect, NSObject?) -> CGRect
+            let selector = NSSelectorFromString("convertRect:toView:")
+            let bounds = view.value(forKey: "bounds") as? CGRect ?? .zero
+            let frame = unsafeBitCast(view.method(for: selector), to: Convert.self)(view, selector, bounds, nil)
+
+            return (host.view, CGRect(x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height))
+        }
+    }
+}
+#endif
 
 extension GratisMacToolbar: NSToolbarDelegate {
 

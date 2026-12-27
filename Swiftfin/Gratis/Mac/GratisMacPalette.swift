@@ -52,6 +52,23 @@ enum GratisMacPalette {
             let block: @convention(block) (AnyObject) -> UIColor = { _ in color }
             method_setImplementation(method, imp_implementationWithBlock(block))
         }
+
+        // The rows of a form take their grey from the Mac and not from the colours above.
+        for name in ["listCellConfiguration", "listGroupedCellConfiguration"] {
+            let selector = NSSelectorFromString(name)
+
+            guard let method = class_getClassMethod(NSClassFromString("UIBackgroundConfiguration"), selector) else { continue }
+
+            typealias Function = @convention(c) (AnyObject, Selector) -> NSObject
+
+            let original = unsafeBitCast(method_getImplementation(method), to: Function.self)
+            let block: @convention(block) (AnyObject) -> NSObject = { owner in
+                let configuration = original(owner, selector)
+                configuration.setValue(surface, forKey: "backgroundColor")
+                return configuration
+            }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+        }
     }
 
     /// Gratis is dark on every device, also on a Mac set to light.
