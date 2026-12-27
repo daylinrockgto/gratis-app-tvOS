@@ -301,4 +301,44 @@ struct GratisMacGlass<Outline: Shape>: ViewModifier {
             }
     }
 }
+
+/// The round buttons in the middle of the player: play in acid, the jumps on a Gratis surface.
+struct GratisMacPlayerButton: ViewModifier {
+
+    @State
+    private var isUnderPointer = false
+
+    let isPrimary: Bool
+    let isPressed: Bool
+
+    private var fill: AnyShapeStyle {
+        if isPrimary {
+            AnyShapeStyle(LinearGradient(colors: [.gratisAcid, .gratisAcidDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
+        } else {
+            AnyShapeStyle(Color.gratisRaised.opacity(0.84))
+        }
+    }
+
+    private var edge: Color {
+        if isPrimary {
+            .clear
+        } else {
+            isUnderPointer ? .gratisAcid.opacity(0.6) : .gratisEdge
+        }
+    }
+
+    @ContentBuilder
+    func body(content: Content) -> some View {
+        content
+            .background(fill, in: .circle)
+            .overlay {
+                Circle().strokeBorder(edge)
+            }
+            .shadow(color: isPrimary ? .gratisAcid.opacity(isUnderPointer ? 0.4 : 0.2) : .clear, radius: 14)
+            .scaleEffect(isPressed ? 0.94 : isUnderPointer ? 1.04 : 1)
+            .onHover { isUnderPointer = $0 }
+            .animation(.easeOut(duration: 0.16), value: isUnderPointer)
+            .animation(.easeOut(duration: 0.12), value: isPressed)
+    }
+}
 #endif

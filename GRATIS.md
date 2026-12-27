@@ -1895,6 +1895,7 @@ A Mac build of an iPad app comes in the Mac's own greys: its switch for tabs, it
 | `Shared/Extensions/ViewExtensions/Backport/GlassEffect.swift` | `GratisMacGlass`, a Gratis surface in place of glass |
 | `Shared/Objects/ItemActionButton.swift`, `Shared/Components/PosterIndicators/PosterIndicatorsOverlay.swift` | `Color.gratisFavorite`: acid on a Mac, pink as before everywhere else |
 | `Swiftfin/Views/VideoPlayer/PlaybackControls/Components/PlaybackProgress.swift` | The film's progress is acid |
+| `Shared/Views/VideoPlayer/Components/Toolbar/OverlayButtonStyle.swift`, `Swiftfin/Views/VideoPlayer/PlaybackControls/Components/PlaybackButtons.swift` | `GratisMacPlayerButton`: play is acid and the jumps have a Gratis surface |
 | `Shared/Components/PosterHStack.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCollection.swift` | `gratisRowArrows()`, the arrows on a row of cards |
 | `Shared/Components/PosterButton.swift` | `gratisPointerLift()`, a card under the pointer |
 | `Shared/Components/BaseItemDtoPosterLabel.swift`, `Shared/Views/ItemView/Components/ItemView+Description.swift`, `Shared/Views/ItemView/Components/ItemView+MetadataHStack.swift`, `Shared/Views/ItemView/Components/PlayButton.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCard.swift` | `gratisFootnote` and `gratisCaption` in place of the footnote and caption fonts, which are ten points on a Mac. The same fonts as before everywhere else |

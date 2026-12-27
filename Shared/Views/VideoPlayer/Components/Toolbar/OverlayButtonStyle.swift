@@ -63,6 +63,8 @@ extension VideoPlayer.PlaybackControls {
         var isInBar: Bool = false
         var isMenu: Bool = false
         var symbolEffectSpeed: Double = 1
+        // Gratis: the player's play button is acid on the Mac. Read there only.
+        var gratisIsPrimary: Bool = false
 
         private var labelSize: CGFloat? {
             isInBar && viewLayout.isLarge ? viewLayout.toolbarButtonSize - 2 * Self.padding : nil
@@ -87,6 +89,9 @@ extension VideoPlayer.PlaybackControls {
         @ContentBuilder
         private func label(_ configuration: Configuration) -> some View {
             configuration.label
+                #if targetEnvironment(macCatalyst)
+                .foregroundStyle(gratisIsPrimary ? Color.gratisInk : Color.gratisText)
+                #endif
                 .foregroundStyle(isEnabled ? isFocused ? AnyShapeStyle(Color.black) : AnyShapeStyle(HierarchicalShapeStyle.primary) :
                     AnyShapeStyle(Color.gray)
                 )
@@ -105,10 +110,17 @@ extension VideoPlayer.PlaybackControls {
                         .padding(Self.padding)
                         .contentShape(Rectangle())
                 } else {
+                    #if targetEnvironment(macCatalyst)
+                    label(configuration)
+                        .padding(Self.padding)
+                        .modifier(GratisMacPlayerButton(isPrimary: gratisIsPrimary, isPressed: configuration.isPressed))
+                        .contentShape(.circle)
+                    #else
                     label(configuration)
                         .padding(Self.padding)
                         .glassEffect(.regular.tint(isFocused ? .white : nil).interactive(isEnabled), in: .circle)
                         .contentShape(.circle)
+                    #endif
                 }
             } else {
                 legacyLabel(configuration)
