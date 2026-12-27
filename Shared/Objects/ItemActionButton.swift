@@ -97,7 +97,7 @@ enum ItemActionButton: String, CaseIterable, Displayable, Equatable, Identifiabl
         case .played:
             .jellyfinPurple
         case .favorited:
-            .pink
+            .gratisFavorite
         case .record:
             .red
         default:

@@ -78,7 +78,7 @@ struct NetworkConnectionContext: Equatable {
     }
 
     static func currentWifiSSID() async -> String? {
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
         await (NEHotspotNetwork.fetchCurrent())?
             .ssid
             .nilIfBlank

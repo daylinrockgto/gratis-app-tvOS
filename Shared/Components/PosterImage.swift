@@ -6,7 +6,9 @@
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
 
+#if !targetEnvironment(macCatalyst)
 import BlurHashKit
+#endif
 import Nuke
 import SwiftUI
 

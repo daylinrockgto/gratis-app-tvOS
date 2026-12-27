@@ -25,7 +25,14 @@ import JellyfinAPI
 @MainActor
 enum GratisDebugScreen {
 
+    /// On the Mac the tabs appear again each time a full screen page closes. The screen is opened once.
+    private static var didOpen = false
+
     static func open(in tabCoordinator: TabCoordinator) async {
+        guard !didOpen else { return }
+
+        didOpen = true
+
         #if os(tvOS)
         GratisDebugRemote.listen()
         #endif

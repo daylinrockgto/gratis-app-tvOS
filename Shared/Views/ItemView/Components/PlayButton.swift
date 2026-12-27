@@ -53,7 +53,7 @@ struct PlayButton: View {
 
                     if let mediaSource {
                         Marquee(mediaSource, speed: 40, delay: 3, fade: 5)
-                            .font(.caption)
+                            .font(.gratisCaption)
                             .fontWeight(.medium)
                     }
                 }

@@ -80,7 +80,10 @@ struct MainTabView: View {
             tab.item
                 .content
                 .withViewContext(.isTabRoot)
-                #if os(iOS)
+                // Gratis: on the Mac the pages and the user are in the window's own bar. See GratisMacToolbar.swift.
+                #if targetEnvironment(macCatalyst)
+                .toolbarVisibility(.hidden, for: .tabBar)
+                #elseif os(iOS)
                 .if(tabCoordinator.tabs.first?.item.id == tab.item.id) { view in
                     view.topBarTrailing {
                         FirstTabSettingsBarButton()
@@ -136,6 +139,9 @@ struct MainTabView: View {
         // when the iPad is turned and takes a fifth of the page.
         tabView()
             .tabViewStyle(.tabBarOnly)
+            #if targetEnvironment(macCatalyst)
+            .overlay(alignment: .top) { GratisMacBarShade() }
+            #endif
         #endif
     }
 
@@ -154,6 +160,12 @@ struct MainTabView: View {
             #if os(tvOS)
             .background(alignment: .top) {
                 FocusedPosterCinematicBackgroundView()
+            }
+            #endif
+            #if targetEnvironment(macCatalyst)
+            // Gratis: the menu bar opens pages in these tabs.
+            .onAppear {
+                GratisMacNavigation.shared.register(tabCoordinator)
             }
             #endif
             #if DEBUG

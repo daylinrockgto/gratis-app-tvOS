@@ -64,6 +64,7 @@ private struct GratisPhoneMyMediaRow: View {
             .contentMargins(.horizontal, viewLayout.edgePadding, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .gratisRowArrows()
         } header: {
             GratisPhoneRowHeading(title: L10n.gratisMyMedia)
         }
@@ -146,6 +147,7 @@ private struct GratisPhoneMyMediaTile: View {
                 }
                 .posterStyle(.landscape)
                 .matchedTransitionSource(id: "item", in: namespace)
+                .gratisPointerLift()
 
                 Text(element.displayTitle)
                     .font(.footnote)

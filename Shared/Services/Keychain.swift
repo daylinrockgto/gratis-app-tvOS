@@ -14,6 +14,10 @@ extension Container {
 
     // TODO: take a look at all security options
     var keychainService: Factory<KeychainSwift> {
+        #if targetEnvironment(macCatalyst)
+        self { GratisMacKeychain() }.singleton
+        #else
         self { KeychainSwift() }.singleton
+        #endif
     }
 }

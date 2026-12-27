@@ -337,6 +337,10 @@ extension VideoPlayer {
                         )
                     )
                 #endif
+                #if targetEnvironment(macCatalyst)
+                // Gratis: the pointer brings the controls up and leaves with them.
+                    .modifier(GratisMacPlayerPointer())
+                #endif
             }
         }
 

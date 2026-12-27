@@ -35,7 +35,7 @@ extension ItemView {
                     Text(seasonEpisodeLabel)
                 }
             }
-            .font(.caption)
+            .font(.gratisCaption)
             .fontWeight(.semibold)
             .foregroundStyle(.secondary)
         }

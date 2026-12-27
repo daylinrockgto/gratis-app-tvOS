@@ -117,7 +117,7 @@ struct GratisPhoneCardLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(.footnote)
+                .font(.gratisFootnote)
                 .foregroundStyle(.primary)
 
             HStack(spacing: 4) {
@@ -129,7 +129,7 @@ struct GratisPhoneCardLabel: View {
 
                 criticMark
             }
-            .font(.caption)
+            .font(.gratisCaption)
         }
         .lineLimit(1)
         .multilineTextAlignment(.leading)
@@ -230,7 +230,7 @@ struct GratisPhoneCardMarks: View {
             if indicators.contains(.favorited), item.userData?.isFavorite == true {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(Color.gratisFavorite)
                     .shadow(color: .black.opacity(0.6), radius: 2)
                     .padding(8)
                     .accessibilityLabel(L10n.favorited)

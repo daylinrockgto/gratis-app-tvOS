@@ -115,6 +115,7 @@ private struct GratisPhoneRequestRow: View {
             .itemSpacing(viewLayout.itemSpacing)
             .scrollBehavior(.continuousLeadingEdge)
             .contentInsetAdjustmentBehavior(.never)
+            .gratisRowArrows()
         } header: {
             GratisPhoneRowHeading(title: title)
         }

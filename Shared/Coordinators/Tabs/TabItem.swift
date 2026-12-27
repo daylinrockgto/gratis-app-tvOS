@@ -108,10 +108,15 @@ extension TabItem {
             title: L10n.media,
             systemImage: "rectangle.stack.fill"
         ) {
+            #if targetEnvironment(macCatalyst)
+            // Gratis: the libraries with their own art. See GratisMacPages.swift.
+            GratisMacMediaPage()
+            #else
             PagingLibraryView(library: UserViewLibrary())
                 .if(ViewLayout.platformDefault.isLarge) { view in
                     view.toolbar(.hidden, for: .navigationBar)
                 }
+            #endif
         }
     }
 

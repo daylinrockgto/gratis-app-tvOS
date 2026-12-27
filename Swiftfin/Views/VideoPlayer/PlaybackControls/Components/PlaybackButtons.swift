@@ -48,6 +48,8 @@ extension VideoPlayer.PlaybackControls {
                 .frame(width: 44, height: 44)
                 .padding(16)
             }
+            // Gratis: acid on the Mac, as on the website. The same as the other buttons everywhere else.
+            .buttonStyle(OverlayButtonStyle(symbolEffectSpeed: 2, gratisIsPrimary: true))
             .disabled(!mediaSession.canControlPlayback)
         }
 

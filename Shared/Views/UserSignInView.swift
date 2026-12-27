@@ -52,9 +52,12 @@ struct UserSignInView: View {
     private var viewModel: UserSignInViewModel
 
     private let user: UserState?
+    // Gratis: the first page of the Mac app is sign in itself, with nothing to close.
+    private let isFirstPage: Bool
 
-    init(server: ServerState, user: UserState? = nil) {
+    init(server: ServerState, user: UserState? = nil, isFirstPage: Bool = false) {
         self.user = user
+        self.isFirstPage = isFirstPage
         self._username = State(initialValue: user?.username ?? "")
         self._viewModel = StateObject(wrappedValue: UserSignInViewModel(server: server))
     }
@@ -314,7 +317,27 @@ struct UserSignInView: View {
 
     @ContentBuilder
     private var contentView: some View {
-        #if os(iOS)
+        #if targetEnvironment(macCatalyst)
+        // Gratis: laid out as on the Gratis website. See GratisMacSignIn.swift.
+        GratisMacSignInPage(
+            username: $username,
+            password: $password,
+            viewModel: viewModel,
+            isExpired: user != nil,
+            signIn: { viewModel.signIn(username: username, password: password) },
+            quickConnect: {
+                router.route(
+                    to: .quickConnect(client: viewModel.server.client) { secret in
+                        await viewModel.signInQuickConnect(secret: secret)
+                    }
+                )
+            },
+            security: {
+                router.route(to: .userSecurity(pinHint: $pinHint, accessPolicy: $accessPolicy))
+            },
+            close: isFirstPage ? nil : { router.dismiss() }
+        )
+        #elseif os(iOS)
         List {
             signInSection
             publicUsersSection.disabled(user != nil)

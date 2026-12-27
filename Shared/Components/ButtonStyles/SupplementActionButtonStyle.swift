@@ -48,7 +48,7 @@ struct SupplementActionButtonStyle: PrimitiveButtonStyle {
             baseLabel(configuration)
                 .glassEffect(
                     .regular
-                        .tint(configuration.role == .destructive ? .red : .white)
+                        .tint(configuration.role == .destructive ? .red : .gratisHighlight)
                         .interactive(),
                     in: Capsule()
                 )

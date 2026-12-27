@@ -181,7 +181,12 @@ extension VideoPlayer.PlaybackControls {
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: isScrubbing ? 20 : 10)
+                #if targetEnvironment(macCatalyst)
+                // Gratis: progress is acid.
+                .foregroundStyle(mediaSession.canSeek ? Color.gratisAcid : Color.gratisMuted)
+                #else
                 .foregroundStyle(mediaSession.canSeek ? Color.white : Color.gray)
+                #endif
                 .phaseAnimator(isLoading && !reduceMotion ? [false, true] : [false]) { content, dimmed in
                     content.opacity(dimmed ? 0.8 : 1)
                 } animation: { _ in

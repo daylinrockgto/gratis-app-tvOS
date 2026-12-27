@@ -64,7 +64,10 @@ struct GratisServerPresetView: View {
         switch event {
         case let .connected(server), let .duplicateServer(server):
             UIDevice.feedback(.success)
+            #if !targetEnvironment(macCatalyst)
+            // On the Mac sign in is the page itself, not a sheet over it.
             router.route(to: .userSignIn(server: server))
+            #endif
             Notifications[.didConnectToServer].post(server)
 
         case .error:

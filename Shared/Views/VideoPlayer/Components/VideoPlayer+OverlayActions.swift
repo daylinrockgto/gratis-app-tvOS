@@ -163,7 +163,7 @@ extension VideoPlayer {
                 .padding(.horizontal, viewLayout.isLarge ? 28 : 20)
                 .padding(.vertical, viewLayout.isLarge ? 16 : 10)
                 .frame(minHeight: 44)
-                .background(isFocused ? Color.gratisAcid : .white, in: Capsule())
+                .background(isFocused ? Color.gratisAcid : .gratisHighlight, in: Capsule())
                 .contentShape(Capsule())
                 .scaleEffect(isFocused && !reduceMotion ? 1.08 : 1)
                 .shadow(color: .black.opacity(isFocused ? 0.5 : 0.2), radius: isFocused ? 12 : 4)

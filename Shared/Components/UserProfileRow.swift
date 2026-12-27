@@ -44,6 +44,10 @@ extension SettingsView {
                         }
                     }
                     .frame(width: 50, height: 50)
+                    #if targetEnvironment(macCatalyst)
+                    // Gratis: the Mac's rows are as tall as the picture.
+                    .padding(.vertical, 8)
+                    #endif
 
                     Text(user.name ?? L10n.unknown)
                         .fontWeight(.semibold)

@@ -132,11 +132,14 @@ struct SettingsView: View {
     @ContentBuilder
     private var customizeSection: some View {
         Section {
-            #if os(iOS)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
             Picker(L10n.appearance, selection: $appearance)
             #endif
 
+            // Gratis: the Mac app has one look. See ThemePreferencesEnvironment.
+            #if !targetEnvironment(macCatalyst)
             ColorPicker(L10n.accentColor, selection: $accentColor, supportsOpacity: false)
+            #endif
 
             ChevronButton(L10n.advanced) {
                 router.route(to: .customizeSettingsView)
