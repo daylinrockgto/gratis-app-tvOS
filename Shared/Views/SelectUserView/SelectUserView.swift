@@ -126,7 +126,11 @@ struct SelectUserView: View {
 
     private func addUser(server: ServerState) {
         UIDevice.impact(.light)
+        #if targetEnvironment(macCatalyst)
+        router.route(to: .userSignIn(server: server), style: .fullscreen)
+        #else
         router.route(to: .userSignIn(server: server))
+        #endif
     }
 
     private func delete(user: UserState) {
@@ -271,6 +275,28 @@ struct SelectUserView: View {
         #endif
     }
 
+    #if targetEnvironment(macCatalyst)
+    /// Gratis: the Mac's own pages for the first sign in and for picking a user. See GratisMacSignIn.swift.
+    @ContentBuilder
+    private var gratisMacContentView: some View {
+        let server = selectedServer ?? viewModel.servers.keys.first
+
+        if userItems.isEmpty, let server {
+            WithLocalUserAuthentication {
+                UserSignInView(server: server, isFirstPage: true)
+            }
+            .id(server.id)
+        } else {
+            GratisMacUserPicker(
+                users: userItems,
+                select: { select(user: $0) },
+                delete: { delete(user: $0) },
+                add: server.map { server in { addUser(server: server) } }
+            )
+        }
+    }
+    #endif
+
     @ContentBuilder
     private var userToolbar: some View {
         Toolbar(
@@ -305,7 +331,11 @@ struct SelectUserView: View {
                             .coordinatedFocus(.fallback)
                         #endif
                 } else {
+                    #if targetEnvironment(macCatalyst)
+                    gratisMacContentView
+                    #else
                     contentView
+                    #endif
                 }
             }
         }
@@ -334,9 +364,18 @@ struct SelectUserView: View {
             Task { @MainActor in
                 guard let request = userSessionManager.consumeReauthenticationRequest() else { return }
 
+                #if targetEnvironment(macCatalyst)
+                router.route(to: .userSignIn(server: request.server, user: request.user), style: .fullscreen)
+                #else
                 router.route(to: .userSignIn(server: request.server, user: request.user))
+                #endif
             }
         }
+        #if targetEnvironment(macCatalyst)
+        .onAppear {
+            GratisMacToolbar.shared.remove()
+        }
+        #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
                 if viewModel.servers.isNotEmpty {

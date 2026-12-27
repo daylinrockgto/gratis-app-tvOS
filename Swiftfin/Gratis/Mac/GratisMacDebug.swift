@@ -26,6 +26,7 @@ import UIKit
 /// - `tap <x> <y>`, `taptap <x> <y>`, `drag <x> <y> <x> <y>` (inside UIKit, see `GratisMacDebugTouch`)
 /// - `over`, `away` (a pointer over every row of cards, or none), `down <points>` (scrolls the page)
 /// - `draw <name>` (the page, or the sheet over it, as UIKit draws it), `tree` (its views, to `tree.txt`)
+/// - `go <page>` (see `route`), `tab <index>`, `dismiss` (the sheet), `signout`, `colors`
 /// - `size <width> <height>`, `fullscreen`, `close` (the window), `quit`
 @MainActor
 enum GratisMacDebug {
@@ -176,6 +177,23 @@ enum GratisMacDebug {
                 .Mac(systemFrame: CGRect(origin: frame.origin, size: CGSize(width: numbers[0], height: numbers[1])))
             )
 
+        case "go":
+            guard let route = route(words.first ?? "") else { return "no such page" }
+
+            GratisMacNavigation.shared.open(route)
+
+        case "tab":
+            GratisMacNavigation.shared.select(Int(numbers.first ?? 0))
+
+        case "dismiss":
+            GratisMacDebugTouch.frontController?.dismiss(animated: false)
+
+        case "signout":
+            await Container.shared.userSessionManager().signOut(reason: .explicit)
+
+        case "colors":
+            return colors()
+
         case "fullscreen":
             GratisMacAppKit.toggleFullScreen()
 
@@ -216,6 +234,49 @@ enum GratisMacDebug {
         }
 
         return nil
+    }
+
+    private static func route(_ name: String) -> NavigationRoute? {
+        let session = Container.shared.currentUserSession()
+
+        return switch name {
+        case "settings": .settings
+        case "about": .aboutApp
+        case "appSettings": .appSettings
+        case "customize": .customizeSettingsView
+        case "poster": .posterSettings
+        case "library": .librarySettings
+        case "items": .itemSettings
+        case "indicators": .indicatorSettings
+        case "filters": .savedFilters
+        case "player": .videoPlayerSettings
+        case "quality": .playbackQualitySettings
+        case "gestures": .gestureSettings
+        case "experimental": .experimentalSettings
+        case "log": .log
+        case "permissions": .appPermissions
+        case "licences": .gratisLicences
+        case "security": .localUserSecurity
+        case "user": session.map { .localUserSettings(user: $0.userData) }
+        case "server": session.map { .editLocalServer(server: $0.server) }
+        case "password": session.map { .resetUserPassword(userID: $0.user.id) }
+        case "code": session.map { .quickConnect(client: $0.client) { _ in } }
+        case "signin": session.map { session in .userSignIn(server: session.server) }
+        default: .item(id: name)
+        }
+    }
+
+    /// What AppKit draws its own menus and selections with in this app.
+    private static func colors() -> String {
+        guard let colors = NSClassFromString("NSColor") as? NSObject.Type else { return "none" }
+
+        return ["controlAccentColor", "selectedContentBackgroundColor", "selectedMenuItemTextColor", "windowBackgroundColor"].map { name in
+            let color = colors.perform(NSSelectorFromString(name))?.takeUnretainedValue() as? NSObject
+            let space = (NSClassFromString("NSColorSpace") as? NSObject.Type)?
+                .perform(NSSelectorFromString("sRGBColorSpace"))?.takeUnretainedValue()
+            let plain = color?.perform(NSSelectorFromString("colorUsingColorSpace:"), with: space)?.takeUnretainedValue()
+            return "\(name) \(plain.map { "\($0)" } ?? "-")"
+        }.joined(separator: "; ")
     }
 
     private static func tallest(in view: UIView) -> UIScrollView? {

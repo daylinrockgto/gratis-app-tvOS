@@ -32,6 +32,17 @@ enum GratisMacDebugTouch {
         return view
     }
 
+    /// The sheet or page over the window's own page, if there is one.
+    static var frontController: UIViewController? {
+        var responder: UIResponder? = front is UIWindow ? nil : front
+
+        while let next = responder, !(next is UIViewController) {
+            responder = next.next
+        }
+
+        return responder as? UIViewController
+    }
+
     /// Presses at a place in the window, and lifts there or at the end of a drag. Returns the view that took it.
     static func press(at start: CGPoint, to end: CGPoint? = nil, count: Int = 1, hold: Duration = .milliseconds(50)) async -> String {
         guard let front,

@@ -53,7 +53,10 @@ private struct StoredThemePreferencesModifier: ViewModifier {
     }
 
     private var theme: AppTheme.Value {
-        #if os(tvOS)
+        // Gratis: the Mac app is acid on ink too, with no other appearance or accent to pick.
+        #if targetEnvironment(macCatalyst)
+        AppTheme.Value(appearance: .dark, accentColor: .jellyfinPurple)
+        #elseif os(tvOS)
         AppTheme.Value(appearance: .dark, accentColor: userID == nil ? .jellyfinPurple : userAccentColor)
         #else
         if userID != nil {

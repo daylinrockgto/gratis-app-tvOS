@@ -20,6 +20,8 @@ struct GratisMacWindow: ViewModifier {
         content
             // The Mac's own button is a grey bezel. The pages are drawn for buttons that are only their label.
                 .buttonStyle(.borderless)
+                .foregroundStyle(Color.gratisText, Color.gratisMuted, Color.gratisFaint)
+                .scrollContentBackground(.hidden)
                 .background {
                     WindowReader()
                 }
@@ -46,11 +48,22 @@ struct GratisMacWindow: ViewModifier {
 
             guard let window, let scene = window.windowScene else { return }
 
-            window.backgroundColor = UIColor(Color.gratisInk)
+            window.backgroundColor = .gratisInk
+            GratisMacPalette.darken(window)
             scene.title = GratisBrand.name
             scene.sizeRestrictions?.minimumSize = GratisMacWindow.smallest
             scene.titlebar?.titleVisibility = .hidden
             scene.titlebar?.separatorStyle = .none
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+
+            let isWide = bounds.width >= 1040
+
+            if GratisMacToolbar.shared.layout.isWide != isWide {
+                GratisMacToolbar.shared.layout.isWide = isWide
+            }
         }
     }
 }

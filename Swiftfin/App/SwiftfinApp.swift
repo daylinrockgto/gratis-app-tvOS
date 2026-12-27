@@ -13,6 +13,11 @@ import UIKit
 struct SwiftfinApp: App {
 
     init() {
+        #if targetEnvironment(macCatalyst)
+        // Gratis: the Mac's greys become the Gratis colours, before the first view asks for one.
+        GratisMacPalette.install()
+        #endif
+
         Self.configure()
 
         UIScrollView.appearance().keyboardDismissMode = .onDrag

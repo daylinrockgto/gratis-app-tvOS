@@ -16,6 +16,9 @@ final class GratisMacNavigation {
 
     static let shared = GratisMacNavigation()
 
+    /// Home, Media and Search, as places in the tab coordinator.
+    static let pageOrder = [0, 2, 1]
+
     private(set) weak var tabs: TabCoordinator?
 
     /// Someone is signed in and the tabs are up.
@@ -27,6 +30,10 @@ final class GratisMacNavigation {
 
     func register(_ tabs: TabCoordinator) {
         self.tabs = tabs
+        GratisMacToolbar.shared.install(
+            tabs,
+            in: UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first
+        )
     }
 
     func select(_ index: Int) {

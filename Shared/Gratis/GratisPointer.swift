@@ -36,7 +36,9 @@ extension View {
     @ContentBuilder
     func gratisPageBackground() -> some View {
         #if targetEnvironment(macCatalyst)
-        containerBackground(Color.gratisInk, for: .navigation)
+        containerBackground(for: .navigation) {
+            GratisMacBackdrop()
+        }
         #else
         self
         #endif
@@ -48,6 +50,7 @@ extension View {
         #if targetEnvironment(macCatalyst)
         frame(minWidth: 620, idealWidth: 620, minHeight: 640, idealHeight: 640)
             .presentationSizing(.fitted)
+            .presentationBackground(Color.gratisInk)
             .gratisPlainButtons()
         #else
         self
@@ -59,6 +62,9 @@ extension View {
     func gratisPlainButtons() -> some View {
         #if targetEnvironment(macCatalyst)
         buttonStyle(.borderless)
+            .foregroundStyle(Color.gratisText, Color.gratisMuted, Color.gratisFaint)
+            .scrollContentBackground(.hidden)
+            .tint(Color.gratisAcid)
         #else
         self
         #endif

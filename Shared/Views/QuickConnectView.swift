@@ -53,7 +53,11 @@ struct QuickConnectView: View {
             if let error {
                 ErrorView(error: error)
             } else if let code {
+                #if targetEnvironment(macCatalyst)
+                GratisMacQuickConnectCode(code: code)
+                #else
                 pollingView(code: code)
+                #endif
             } else {
                 ProgressView()
             }

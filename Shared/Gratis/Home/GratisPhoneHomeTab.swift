@@ -47,6 +47,10 @@ private struct GratisPhoneHomePage: View {
                         .ignoresSafeArea()
                 }
             }
+            #if targetEnvironment(macCatalyst)
+            // The mark is in the window's bar.
+            .toolbar(.hidden, for: .navigationBar)
+            #else
             .toolbar(removing: .title)
             .toolbar {
                 // The mark is not a button, so it gets no glass behind it.
@@ -61,6 +65,7 @@ private struct GratisPhoneHomePage: View {
                     }
                 }
             }
+            #endif
             .onAppear {
                 GratisQualityCap.refreshInBackground()
             }

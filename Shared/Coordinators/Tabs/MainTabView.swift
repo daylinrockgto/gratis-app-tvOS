@@ -80,7 +80,10 @@ struct MainTabView: View {
             tab.item
                 .content
                 .withViewContext(.isTabRoot)
-                #if os(iOS)
+                // Gratis: on the Mac the pages and the user are in the window's own bar. See GratisMacToolbar.swift.
+                #if targetEnvironment(macCatalyst)
+                .toolbarVisibility(.hidden, for: .tabBar)
+                #elseif os(iOS)
                 .if(tabCoordinator.tabs.first?.item.id == tab.item.id) { view in
                     view.topBarTrailing {
                         FirstTabSettingsBarButton()
