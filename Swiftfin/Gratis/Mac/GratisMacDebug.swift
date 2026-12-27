@@ -177,6 +177,10 @@ enum GratisMacDebug {
         case "size":
             guard numbers.count == 2 else { return "needs width height" }
 
+            let limits = scene?.sizeRestrictions
+            limits?.minimumSize = CGSize(width: numbers[0], height: numbers[1])
+            limits?.maximumSize = CGSize(width: numbers[0], height: numbers[1])
+
             return GratisMacAppKit.resize(to: CGSize(width: numbers[0], height: numbers[1]))
 
         case "go":

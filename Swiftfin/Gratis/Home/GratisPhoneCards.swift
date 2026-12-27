@@ -230,7 +230,7 @@ struct GratisPhoneCardMarks: View {
             if indicators.contains(.favorited), item.userData?.isFavorite == true {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.pink)
+                    .foregroundStyle(Color.gratisFavorite)
                     .shadow(color: .black.opacity(0.6), radius: 2)
                     .padding(8)
                     .accessibilityLabel(L10n.favorited)

@@ -78,7 +78,7 @@ struct PosterIndicatorsOverlay: View {
         }
 
         if showsFavoriteIndicator {
-            QuadrantItem(color: .pink) {
+            QuadrantItem(color: .gratisFavorite) {
                 Text(Image(systemName: "heart.fill"))
                     .accessibilityLabel(L10n.favorited)
             }

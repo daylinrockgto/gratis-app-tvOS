@@ -50,6 +50,15 @@ extension Color {
 
     /// Ink `#080A08`, the background and anything drawn on acid.
     static let gratisInk = Color(uiColor: .gratisInk)
+
+    /// The heart of a favorite. The Mac app has no color but acid.
+    static var gratisFavorite: Color {
+        #if targetEnvironment(macCatalyst)
+        .gratisAcid
+        #else
+        .pink
+        #endif
+    }
 }
 
 extension UIColor {
