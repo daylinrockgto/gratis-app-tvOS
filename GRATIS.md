@@ -1933,8 +1933,10 @@ Run on 2026-12-26 on a Mac mini (M4) with macOS 27.3.1, as the test account, fro
 | Full screen | In and out with F, a double press and Escape |
 | Closing the window during a film | With the red button and with Command W the film stops, then the app quits |
 | Display sleep | The display is kept awake while a film plays, as macOS reports it |
+| The Gratis look, seen in the app's own pictures | First start, sign in, choosing a user, Home, Media, Search and its filters, a title's page at rest and scrolled, the player and its Info, Settings and ten pages under it, in a window of 1280 by 832 and the first few again at 900 by 640. No page in the Mac's greys was left among them |
+| Signing out and in again | The bar goes with the user and comes back |
 
-Not checked: how HDR looks, sound by ear, surround over HDMI, a real mouse and trackpad, an Intel Mac, and a build signed for the App Store or TestFlight.
+Not checked: how menus that open from the page look, the pages for managing a server and live TV, how HDR looks, sound by ear, surround over HDMI, a real mouse and trackpad, an Intel Mac, and a build signed for the App Store or TestFlight.
 
 ## Upstream updates
 
