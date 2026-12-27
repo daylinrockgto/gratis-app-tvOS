@@ -1858,21 +1858,42 @@ macOS opens the keychain only to an app signed with a provisioning profile. A bu
 
 ### How it behaves
 
-- **Window**: no title, the tabs in the toolbar, ink to the edges, at least 860 by 560. While a film plays the tabs are away, and the close, minimise and zoom buttons go with the player's controls. Closing the window ends the film and quits the app.
+- **Window**: no title, the pages in the window's bar, ink to the edges, at least 860 by 560. While a film plays the tabs are away, and the close, minimise and zoom buttons go with the player's controls. Closing the window ends the film and quits the app.
 - **Mouse in the player**: one click plays or pauses, a double click goes in or out of full screen, a move brings the controls up. The pointer hides with the controls.
 - **Mouse on the pages**: arrows at both ends of a row of cards, because a mouse wheel does not scroll sideways. A card comes forward a little under the pointer.
 - **Keys in the player**: space plays or pauses, left and right jump, up and down change the volume, M mutes, S skips an intro, recap or credits, F is full screen, Z fills the screen, Escape leaves full screen and then the player. Command with left and right goes to the previous and next item.
 - **Keys on the pages**: Command 1 Home, Command 2 Media, Command F Search with the field ready to type in, Command [ back, Command , Settings.
 - **Not there**: Google Cast and Picture in Picture. Neither library has a Catalyst version.
 
+### How it looks
+
+A Mac build of an iPad app comes in the Mac's own greys: its switch for tabs, its form rows, its buttons, its menus. None of that is left. The colors are those of the Gratis website's theme, and `GratisMacPalette.swift` is the one place for them.
+
+- **Colors**: `GratisMacPalette.install()` answers for UIKit's system backgrounds, fills, labels and separators, and for the backgrounds of form rows, so upstream's pages take the Gratis surfaces without a change in them. The window is always dark, so Settings has no Appearance and no Accent color on the Mac.
+- **The Mac's own accent** (menus, selected text) is `gratis-mac-accent`, a darker acid, because AppKit draws white words on it. It is named in `Swiftfin/Resources/Mac/Mac-Info.plist`.
+- **Bar**: `GratisMacToolbar.swift` draws the mark, the maker line, the pages and the user's picture, which opens Settings. It is a real toolbar, so an empty place moves the window. The maker line goes when the window is under 1040 wide. The pages before sign in have no bar. `GratisMacBarShade` puts ink under it, so it can be read over a picture.
+- **Sign in**: `GratisMacSignIn.swift` has the website's page: the lockup, the users, the panel, the server's disclaimer and the maker line. A copy with a server in it opens straight there.
+- **Media**: every library with its own Gratis art. **Search**: a question and titles to pick from until something is typed.
+- **A title's page**: the picture ends in ink, not in a color taken from it, and every button of the row has the same shape.
+- **Spinners, progress and favorites** are acid.
+
 ### Upstream files the Mac app touches
 
 | File | Why |
 | --- | --- |
 | `Swiftfin.xcodeproj/project.pbxproj` | Mac Catalyst is on for the iPhone and iPad target, with the Mac's own plist, entitlements, product name and build number. Google Cast, OpenGL ES and BlurHashKit are linked on iOS only |
-| `Swiftfin/App/SwiftfinApp.swift` | The window's look and size, the menu bar, and bars that stay in the page |
+| `Swiftfin/App/SwiftfinApp.swift` | The window's look, size and colors, the menu bar, and bars that stay in the page |
 | `Shared/Coordinators/Navigation/NavigationInjectionView.swift` | Ink behind pages, a page's size for sheets and no grey button bezels, in the Mac app only |
-| `Shared/Coordinators/Tabs/MainTabView.swift` | Hands its tabs to the menu bar |
+| `Shared/Coordinators/Tabs/MainTabView.swift` | Hands its tabs to the menu bar and the window's bar, hides the Mac's own switch for them, and puts ink under the bar |
+| `Shared/Coordinators/Tabs/TabItem.swift` | The Media tab opens `GratisMacMediaPage` |
+| `Shared/Coordinators/Root/ThemePreferencesEnvironment.swift`, `Shared/Views/SettingsView/SettingsView.swift` | Always dark and acid on a Mac, so neither is offered |
+| `Shared/Views/SelectUserView/SelectUserView.swift`, `Shared/Views/UserSignInView.swift`, `Shared/Views/QuickConnectView.swift` | The Mac's pages for choosing a user, signing in and the Quick Connect code |
+| `Shared/Views/SearchView.swift` | `GratisMacSuggestions` before anything is typed |
+| `Shared/Components/UserProfileRow.swift` | Room around the user's row in Settings |
+| `Shared/Views/ItemView/Components/Headers/RegularEnhancedHeaderContentGroup.swift`, `Shared/Views/ItemView/Components/ScrollViews/BlurredNavigationBarScrollView.swift` | Ink behind a title's words and under the bar in place of upstream's blur |
+| `Shared/Views/ItemView/Components/ActionButtons/PlaybackActionButton.swift`, `Shared/Views/ItemView/Components/ActionButtons/TrailersActionButton.swift` | The row's two menus have the shape of its buttons |
+| `Shared/Objects/ItemActionButton.swift`, `Shared/Components/PosterIndicators/PosterIndicatorsOverlay.swift` | `Color.gratisFavorite`: acid on a Mac, pink as before everywhere else |
+| `Swiftfin/Views/VideoPlayer/PlaybackControls/Components/PlaybackProgress.swift` | The film's progress is acid |
 | `Shared/Components/PosterHStack.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCollection.swift` | `gratisRowArrows()`, the arrows on a row of cards |
 | `Shared/Components/PosterButton.swift` | `gratisPointerLift()`, a card under the pointer |
 | `Shared/Components/BaseItemDtoPosterLabel.swift`, `Shared/Views/ItemView/Components/ItemView+Description.swift`, `Shared/Views/ItemView/Components/ItemView+MetadataHStack.swift`, `Shared/Views/ItemView/Components/PlayButton.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCard.swift` | `gratisFootnote` and `gratisCaption` in place of the footnote and caption fonts, which are ten points on a Mac. The same fonts as before everywhere else |
@@ -1885,7 +1906,7 @@ macOS opens the keychain only to an app signed with a provisioning profile. A bu
 | `Shared/Views/VideoPlayer/Container/VideoPlayer+Container.swift` | `GratisMacPlayerPointer`, what the pointer does in the player |
 | `Swiftfin/Views/VideoPlayer/Gestures/VideoPlayerContainerView+TapGesture.swift`, `Swiftfin/Views/VideoPlayer/Gestures/VideoPlayerContainerView+PanGesture.swift` | A click goes to `GratisMacPlayer`, and a drag does nothing |
 | `Swiftfin/Views/VideoPlayer/VideoPlayer+KeyCommands.swift` | The keys are in the menu bar on a Mac |
-| `Translations/en.lproj/Localizable.strings`, `Shared/Strings/Strings.swift` | The menu names, `gratisMac...` |
+| `Translations/en.lproj/Localizable.strings`, `Shared/Strings/Strings.swift` | The Mac app's own words, `gratisMac...` |
 
 ### Checking it with nobody at the Mac
 

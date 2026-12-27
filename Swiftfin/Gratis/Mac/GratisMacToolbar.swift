@@ -30,6 +30,19 @@ final class GratisMacToolbar: NSObject {
 
     /// The website shows the maker line where the window is wide enough for it.
     let layout = GratisMacToolbarLayout()
+    private var brandWidth: NSLayoutConstraint?
+
+    /// Without its line the mark takes less of the bar, which keeps the pages in the middle.
+    func setWide(_ isWide: Bool) {
+        guard layout.isWide != isWide else { return }
+
+        layout.isWide = isWide
+        brandWidth?.constant = Self.brandWidth(isWide: isWide)
+    }
+
+    private static func brandWidth(isWide: Bool) -> CGFloat {
+        isWide ? 250 : 40
+    }
 
     func install(_ tabs: TabCoordinator, in scene: UIWindowScene?) {
         guard let scene, let titlebar = scene.titlebar else { return }
@@ -60,8 +73,14 @@ final class GratisMacToolbar: NSObject {
         let host = UIHostingController(rootView: AnyView(content().environment(\.colorScheme, .dark)))
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
+        let width = host.view.widthAnchor.constraint(equalToConstant: size.width)
+
+        if identifier == Self.brand {
+            brandWidth = width
+        }
+
         NSLayoutConstraint.activate([
-            host.view.widthAnchor.constraint(equalToConstant: size.width),
+            width,
             host.view.heightAnchor.constraint(equalToConstant: size.height),
         ])
         hosts[identifier.rawValue] = host
@@ -117,7 +136,7 @@ extension GratisMacToolbar: NSToolbarDelegate {
 
         switch itemIdentifier {
         case Self.brand:
-            return item(itemIdentifier, size: CGSize(width: 250, height: 36)) {
+            return item(itemIdentifier, size: CGSize(width: Self.brandWidth(isWide: layout.isWide), height: 36)) {
                 GratisMacToolbarBrand(layout: layout)
             }
 

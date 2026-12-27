@@ -59,11 +59,7 @@ struct GratisMacWindow: ViewModifier {
         override func layoutSubviews() {
             super.layoutSubviews()
 
-            let isWide = bounds.width >= 1040
-
-            if GratisMacToolbar.shared.layout.isWide != isWide {
-                GratisMacToolbar.shared.layout.isWide = isWide
-            }
+            GratisMacToolbar.shared.setWide(bounds.width >= 1040)
         }
     }
 }
