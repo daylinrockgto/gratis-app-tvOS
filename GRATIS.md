@@ -1892,6 +1892,7 @@ A Mac build of an iPad app comes in the Mac's own greys: its switch for tabs, it
 | `Shared/Components/UserProfileRow.swift` | Room around the user's row in Settings |
 | `Shared/Views/ItemView/Components/Headers/RegularEnhancedHeaderContentGroup.swift`, `Shared/Views/ItemView/Components/ScrollViews/BlurredNavigationBarScrollView.swift` | Ink behind a title's words and under the bar in place of upstream's blur |
 | `Shared/Views/ItemView/Components/ActionButtons/PlaybackActionButton.swift`, `Shared/Views/ItemView/Components/ActionButtons/TrailersActionButton.swift` | The row's two menus have the shape of its buttons |
+| `Shared/Extensions/ViewExtensions/Backport/GlassEffect.swift` | `GratisMacGlass`, a Gratis surface in place of glass |
 | `Shared/Objects/ItemActionButton.swift`, `Shared/Components/PosterIndicators/PosterIndicatorsOverlay.swift` | `Color.gratisFavorite`: acid on a Mac, pink as before everywhere else |
 | `Swiftfin/Views/VideoPlayer/PlaybackControls/Components/PlaybackProgress.swift` | The film's progress is acid |
 | `Shared/Components/PosterHStack.swift`, `Shared/Objects/ContentGroup/SeriesEpisodeContentGroup/SeriesEpisodeContentGroup+EpisodeCollection.swift` | `gratisRowArrows()`, the arrows on a row of cards |

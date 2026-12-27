@@ -274,4 +274,31 @@ struct GratisMacButtonStyle: ButtonStyle {
         }
     }
 }
+
+/// What stands in for glass: a raised Gratis surface with a fine edge, that lets a little of a picture through.
+struct GratisMacGlass<Outline: Shape>: ViewModifier {
+
+    let isVisible: Bool
+    let tint: Color?
+    let shape: Outline
+
+    @ContentBuilder
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if isVisible {
+                    shape
+                        .fill(Color.gratisRaised.opacity(0.84))
+                        .overlay {
+                            if let tint {
+                                shape.fill(tint)
+                            }
+                        }
+                        .overlay {
+                            shape.stroke(Color.gratisEdge, lineWidth: 1)
+                        }
+                }
+            }
+    }
+}
 #endif

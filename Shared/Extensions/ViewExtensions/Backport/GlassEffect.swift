@@ -103,11 +103,16 @@ struct BackportGlassEffectModifier<BackgroundShape: Shape>: ViewModifier {
 
     @ContentBuilder
     private func platformAppearanceBody(_ content: some View) -> some View {
+        #if targetEnvironment(macCatalyst)
+        // Gratis: glass is the Mac's grey on ink. The Mac app has the website's surfaces.
+        content.modifier(GratisMacGlass(isVisible: glass.isVisible, tint: resolvedTint, shape: shape))
+        #else
         if #available(iOS 26.0, *), UIDevice.supportsLiquidGlass {
             glassBody(content)
         } else {
             legacyBody(content)
         }
+        #endif
     }
 
     private var resolvedTint: Color? {

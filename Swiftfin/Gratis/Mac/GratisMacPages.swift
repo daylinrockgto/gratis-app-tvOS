@@ -175,6 +175,8 @@ struct GratisMacHeaderShade: View {
                 startPoint: .leading,
                 endPoint: .trailing
             )
+            // The picture goes on under the bar.
+            .padding(.top, -120)
 
             LinearGradient(
                 stops: [
