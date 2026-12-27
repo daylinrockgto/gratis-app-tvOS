@@ -57,7 +57,7 @@ struct PlaybackAdjustmentSlider: View {
                 Slider(value: sliderValue, in: range, step: step)
             }
         }
-        .tint(.white)
+        .tint(.gratisHighlight)
         #endif
     }
 

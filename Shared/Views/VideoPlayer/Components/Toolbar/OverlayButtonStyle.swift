@@ -90,7 +90,7 @@ extension VideoPlayer.PlaybackControls {
         private func label(_ configuration: Configuration) -> some View {
             configuration.label
                 #if targetEnvironment(macCatalyst)
-                .foregroundStyle(gratisIsPrimary ? Color.gratisInk : Color.gratisText)
+                    .foregroundStyle(gratisIsPrimary ? Color.gratisInk : Color.gratisText)
                 #endif
                 .foregroundStyle(isEnabled ? isFocused ? AnyShapeStyle(Color.black) : AnyShapeStyle(HierarchicalShapeStyle.primary) :
                     AnyShapeStyle(Color.gray)

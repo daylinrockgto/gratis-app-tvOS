@@ -15,7 +15,7 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
     }
 
     static func capsule(
-        selectionTint: Color = .white,
+        selectionTint: Color = .gratisHighlight,
         focusTint: Color? = nil,
         isSelectionActive: Bool = true,
         anchor: HorizontalEdge? = nil
@@ -96,7 +96,7 @@ struct CapsuleButtonStyle: ButtonStyle {
     @Environment(\.font)
     private var font
 
-    var selectionTint: Color = .white
+    var selectionTint: Color = .gratisHighlight
     var focusTint: Color?
     var isSelectionActive: Bool = true
     var anchor: HorizontalEdge?
