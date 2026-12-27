@@ -5,6 +5,7 @@
 //
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
+
 #if targetEnvironment(macCatalyst)
 import FactoryKit
 import SwiftUI

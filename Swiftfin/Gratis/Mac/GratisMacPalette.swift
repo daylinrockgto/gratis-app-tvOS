@@ -5,6 +5,7 @@
 //
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
+
 #if targetEnvironment(macCatalyst)
 import SwiftUI
 import UIKit
@@ -211,6 +212,7 @@ struct GratisMacButtonStyle: ButtonStyle {
 
     var isPrimary = true
 
+    @ContentBuilder
     func makeBody(configuration: Configuration) -> some View {
         Label(isPrimary: isPrimary, configuration: configuration)
     }

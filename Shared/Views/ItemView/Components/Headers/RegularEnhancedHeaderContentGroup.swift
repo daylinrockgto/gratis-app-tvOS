@@ -64,6 +64,15 @@ extension ItemView {
                 }
             }
 
+            // Gratis: a window has the room to keep the logo off the button under it.
+            private var gratisTitleSpacing: CGFloat {
+                #if targetEnvironment(macCatalyst)
+                16
+                #else
+                5
+                #endif
+            }
+
             private var logoHeight: CGFloat {
                 viewLayout.value(standard: 70, large: 100)
             }
@@ -128,7 +137,7 @@ extension ItemView {
 
             @ContentBuilder
             private var overlay: some View {
-                VStack(alignment: .leading, spacing: viewLayout.value(standard: 5, large: 30)) {
+                VStack(alignment: .leading, spacing: viewLayout.value(standard: gratisTitleSpacing, large: 30)) {
                     title
 
                     detailsRow
@@ -162,6 +171,7 @@ extension ItemView {
                 .if(!viewLayout.isLarge) { content in
                     content
                         .edgePadding(.bottom)
+                        #if !targetEnvironment(macCatalyst)
                         .background(
                             alignment: .bottom,
                             extendedBy: materialInsets
@@ -174,6 +184,7 @@ extension ItemView {
                                 }
                                 .offset(x: materialHorizontalOffset)
                         }
+                        #endif
                 }
             }
 
@@ -225,7 +236,12 @@ extension ItemView {
                             .clipped()
                             .backport
                             .backgroundExtensionEffect()
+                            #if targetEnvironment(macCatalyst)
+                            // Gratis: the picture ends in the page's own ink, not in a color taken from it.
+                            .overlay { GratisMacHeaderShade() }
+                            #else
                             .bottomEdgeGradient(bottomColor: resolvedColor.wrappedValue)
+                            #endif
                             .accessibilityHidden(true)
                         }
                     }

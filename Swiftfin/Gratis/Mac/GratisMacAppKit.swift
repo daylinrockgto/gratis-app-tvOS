@@ -45,6 +45,20 @@ enum GratisMacAppKit {
         window.perform(selector, with: nil)
     }
 
+    #if DEBUG
+    /// Gives the window a size, as a drag of its corner does. For the steps of `GratisMacDebug`.
+    static func resize(to size: CGSize) -> String {
+        guard let window, let frame = window.value(forKey: "frame") as? CGRect else { return "no window" }
+
+        typealias SetFrame = @convention(c) (NSObject, Selector, CGRect, Bool) -> Void
+        let selector = NSSelectorFromString("setFrame:display:")
+        let wanted = CGRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height)
+        unsafeBitCast(window.method(for: selector), to: SetFrame.self)(window, selector, wanted, true)
+
+        return "\((window.value(forKey: "frame") as? CGRect)?.size ?? .zero)"
+    }
+    #endif
+
     /// Asks the window to close, as its red button does.
     static func closeWindow() {
         window?.perform(NSSelectorFromString("performClose:"), with: nil)

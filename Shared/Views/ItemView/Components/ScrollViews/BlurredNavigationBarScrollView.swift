@@ -37,6 +37,8 @@ extension ItemView {
             .scrollIndicators(.hidden)
             .backport
             .scrollEdgeEffectStyle(.soft, for: .top)
+            // Gratis: on the Mac the whole window has ink under its bar. See GratisMacBarShade.
+            #if !targetEnvironment(macCatalyst)
             .overlay(alignment: .top) {
                 Rectangle()
                     .fill(Material.ultraThin)
@@ -55,6 +57,7 @@ extension ItemView {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
+            #endif
         }
     }
 }

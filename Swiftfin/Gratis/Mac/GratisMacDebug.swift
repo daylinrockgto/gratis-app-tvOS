@@ -175,12 +175,9 @@ enum GratisMacDebug {
             )
 
         case "size":
-            guard numbers.count == 2, let scene else { return "needs width height" }
+            guard numbers.count == 2 else { return "needs width height" }
 
-            let frame = scene.effectiveGeometry.systemFrame
-            scene.requestGeometryUpdate(
-                .Mac(systemFrame: CGRect(origin: frame.origin, size: CGSize(width: numbers[0], height: numbers[1])))
-            )
+            return GratisMacAppKit.resize(to: CGSize(width: numbers[0], height: numbers[1]))
 
         case "go":
             guard let route = route(words.first ?? "") else { return "no such page" }
@@ -197,7 +194,9 @@ enum GratisMacDebug {
             await Container.shared.userSessionManager().signOut(reason: .explicit)
 
         case "bar":
-            return GratisMacToolbar.shared.debugItems.map { "\($0.frame) \($0.view.bounds.size) \($0.view.window.map { "\(type(of: $0))" } ?? "no window")" }
+            return GratisMacToolbar.shared
+                .debugItems
+                .map { "\($0.frame) \($0.view.bounds.size) \($0.view.window.map { "\(type(of: $0))" } ?? "no window")" }
                 .joined(separator: "; ")
 
         case "colors":
@@ -279,13 +278,16 @@ enum GratisMacDebug {
     private static func colors() -> String {
         guard let colors = NSClassFromString("NSColor") as? NSObject.Type else { return "none" }
 
-        return ["controlAccentColor", "selectedContentBackgroundColor", "selectedMenuItemTextColor", "windowBackgroundColor"].map { name in
-            let color = colors.perform(NSSelectorFromString(name))?.takeUnretainedValue() as? NSObject
-            let space = (NSClassFromString("NSColorSpace") as? NSObject.Type)?
-                .perform(NSSelectorFromString("sRGBColorSpace"))?.takeUnretainedValue()
-            let plain = color?.perform(NSSelectorFromString("colorUsingColorSpace:"), with: space)?.takeUnretainedValue()
-            return "\(name) \(plain.map { "\($0)" } ?? "-")"
-        }.joined(separator: "; ")
+        return ["controlAccentColor", "selectedContentBackgroundColor", "selectedMenuItemTextColor", "windowBackgroundColor"]
+            .map { name in
+                let color = colors.perform(NSSelectorFromString(name))?.takeUnretainedValue() as? NSObject
+                let space = (NSClassFromString("NSColorSpace") as? NSObject.Type)?
+                    .perform(NSSelectorFromString("sRGBColorSpace"))?
+                    .takeUnretainedValue()
+                let plain = color?.perform(NSSelectorFromString("colorUsingColorSpace:"), with: space)?.takeUnretainedValue()
+                return "\(name) \(plain.map { "\($0)" } ?? "-")"
+            }
+            .joined(separator: "; ")
     }
 
     private static func tallest(in view: UIView) -> UIScrollView? {

@@ -139,6 +139,9 @@ struct MainTabView: View {
         // when the iPad is turned and takes a fifth of the page.
         tabView()
             .tabViewStyle(.tabBarOnly)
+            #if targetEnvironment(macCatalyst)
+            .overlay(alignment: .top) { GratisMacBarShade() }
+            #endif
         #endif
     }
 

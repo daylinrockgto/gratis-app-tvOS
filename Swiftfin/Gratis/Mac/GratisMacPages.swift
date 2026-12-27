@@ -5,6 +5,7 @@
 //
 // Copyright (c) 2026 Jellyfin & Jellyfin Contributors
 //
+
 #if targetEnvironment(macCatalyst)
 import JellyfinAPI
 import SwiftUI
@@ -134,6 +135,59 @@ private struct GratisMacMediaTile: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(element.displayTitle)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Ink under the window's bar, so its words can be read over any picture that scrolls below them.
+struct GratisMacBarShade: View {
+
+    @ContentBuilder
+    var body: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .gratisInk.opacity(0.94), location: 0),
+                .init(color: .gratisInk.opacity(0.84), location: 0.6),
+                .init(color: .gratisInk.opacity(0.52), location: 0.82),
+                .init(color: .gratisInk.opacity(0), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .frame(height: 56)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Ink over the foot and the left of a title's picture, where its logo and words stand.
+struct GratisMacHeaderShade: View {
+
+    @ContentBuilder
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                stops: [
+                    .init(color: .gratisInk.opacity(0.72), location: 0),
+                    .init(color: .gratisInk.opacity(0.34), location: 0.36),
+                    .init(color: .gratisInk.opacity(0), location: 0.7),
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+
+            LinearGradient(
+                stops: [
+                    .init(color: .gratisInk.opacity(0), location: 0.3),
+                    .init(color: .gratisInk.opacity(0.58), location: 0.68),
+                    .init(color: .gratisInk.opacity(0.94), location: 0.92),
+                    .init(color: .gratisInk, location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .allowsHitTesting(false)
     }
 }
 

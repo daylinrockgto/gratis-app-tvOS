@@ -162,6 +162,12 @@ extension ItemActionButtons {
             .if(!isInMenu && viewLayout.isLarge) { menu in
                 menu.menuStyle(.button)
             }
+            #if targetEnvironment(macCatalyst)
+            // Gratis: the Mac draws a menu as its own small button. This one is one of the row's buttons.
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            #endif
         }
     }
 }
